@@ -1,0 +1,38 @@
+#pragma once
+
+#include <memory>
+#include <span>
+
+struct SDL_AudioStream;
+struct SDL_Color;
+struct SDL_Renderer;
+struct SDL_Window;
+struct SDL_IOStream;
+struct TTF_Font;
+struct TTF_Text;
+struct TTF_TextEngine;
+
+struct SDLDeleter {
+	void operator()(SDL_AudioStream *) const;
+	void operator()(SDL_Renderer *) const;
+	void operator()(SDL_Window *) const;
+	void operator()(TTF_Font *) const;
+	void operator()(TTF_Text *) const;
+	void operator()(TTF_TextEngine *) const;
+};
+
+template <typename T>
+concept SDLDeletable = requires(T *v) {
+	{ SDLDeleter{}(v) };
+};
+
+template <SDLDeletable T>
+using UniqueSDLPtr = std::unique_ptr<T, SDLDeleter>;
+
+// NOTE: what follows are a few useful overloads of SDL functions.
+// That is why they are using SDL naming conventions.
+
+bool SDL_SetRenderDrawColor(SDL_Renderer *renderer, SDL_Color color);
+bool TTF_SetTextColor(TTF_Text *text, SDL_Color color);
+
+SDL_IOStream *SDL_IOFromConstMem(std::span<const char> mem);

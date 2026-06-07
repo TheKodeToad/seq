@@ -1,0 +1,145 @@
+#pragma once
+
+#include <cassert>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_pixels.h>
+#include <SDL3/SDL_rect.h>
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_scancode.h>
+
+#include "piano_roll.hpp"
+#include "src/core/channel.hpp"
+#include "src/core/project.hpp"
+#include "src/result.hpp"
+#include "src/sdl_util.hpp"
+#include "toolbar.hpp"
+
+class EditorInstance;
+union SDL_Event;
+struct SDL_Renderer;
+struct TTF_Font;
+struct TTF_TextEngine;
+
+struct ColorScheme {
+	SDL_Color bg{};
+	SDL_Color piano_key{}, piano_key_hover;
+	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
+	SDL_Color piano_roll_bg{};
+	SDL_Color piano_roll_grid{};
+};
+
+class EditorProgram {
+public:
+	EditorProgram() = default;
+
+	EditorProgram(const EditorProgram &) = delete;
+
+	EditorProgram(EditorProgram &&) = delete;
+
+	Result<Unit, std::string> init();
+
+	int exec(int argc, const char **argv);
+
+	Result<Unit, std::string> spawn_instance();
+
+	const ColorScheme &colors() const {
+		return _colors;
+	}
+
+	TTF_Font *ui_font() const {
+		return _ui_font.get();
+	}
+
+private:
+	EditorInstance *find_instance(std::uint64_t id);
+
+	std::vector<EditorInstance> _instances;
+	ColorScheme _colors;
+	UniqueSDLPtr<TTF_Font> _ui_font;
+};
+
+// EditorInstance represents an instance of the editor program.
+class EditorInstance {
+public:
+	EditorInstance() = default;
+
+	EditorInstance(const EditorInstance &) = delete;
+
+	EditorInstance(EditorInstance &&) = default;
+
+	EditorInstance &operator=(const EditorInstance &other) = delete;
+
+	EditorInstance &operator=(EditorInstance &&) = default;
+
+	Result<Unit, std::string> init();
+
+	// render processes the frame, and returns false if the instance should be closed.
+	bool render(EditorProgram &prg);
+
+	void handle_event(EditorProgram &prg, SDL_Event event);
+
+	SDL_Window *window() const {
+		return _window.get();
+	}
+
+	SDL_Renderer *renderer() const {
+		return _renderer.get();
+	}
+
+	TTF_TextEngine *text_engine() const {
+		return _text_engine.get();
+	}
+
+	bool key_down(SDL_Scancode code) const {
+		assert(code > 0 && code < SDL_SCANCODE_COUNT);
+		return _keyboard[code];
+	}
+
+	SDL_MouseButtonFlags mouse_buttons() const {
+		return _mouse_buttons;
+	}
+
+	bool mouse_button_down(int button) const {
+		return (mouse_buttons() & SDL_BUTTON_MASK(button)) != 0;
+	}
+
+	SDL_MouseButtonFlags pressed_mouse_buttons() const {
+		return _pressed_mouse_buttons;
+	}
+
+	bool mouse_button_pressed(int button) {
+		return (pressed_mouse_buttons() & SDL_BUTTON_MASK(button)) != 0;
+	}
+
+	const SDL_FPoint &mouse_pos() const {
+		return _mouse_pos;
+	}
+
+	// mouse_wheel returns the mouse wheel motion. The value is reset to 0 after every frame.
+	const SDL_FPoint &mouse_wheel() const {
+		return _mouse_wheel;
+	}
+
+	Channel main_channel;
+	Project project;
+
+private:
+	UniqueSDLPtr<SDL_Window> _window;
+	UniqueSDLPtr<SDL_Renderer> _renderer;
+	UniqueSDLPtr<TTF_TextEngine> _text_engine;
+	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
+
+	bool _close_requested = false;
+	bool _keyboard[SDL_SCANCODE_COUNT]{};
+	SDL_MouseButtonFlags _mouse_buttons = 0;
+	SDL_MouseButtonFlags _pressed_mouse_buttons = 0;
+	SDL_FPoint _mouse_pos{0, 0};
+	SDL_FPoint _mouse_wheel{0, 0};
+
+	Toolbar _toolbar;
+	PianoRoll _piano_roll;
+};

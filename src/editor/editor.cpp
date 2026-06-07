@@ -1,0 +1,245 @@
+#include <cstdio>
+#include <cstdlib>
+
+#include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
+#include <fmt/base.h>
+#include <fmt/format.h>
+
+#include "editor.hpp"
+#include "src/resources.hpp"
+#include "src/scope_guard.hpp"
+
+int main(int argc, const char **argv) {
+	SDL_SetAppMetadata("seq", "N/A", "io.toadlabs.seq");
+
+#ifndef NDEBUG
+	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+#endif
+
+	bool ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO);
+	if (!ok) {
+		fmt::println(stderr, "SDL_Init failed: {}", SDL_GetError());
+		return EXIT_FAILURE;
+	}
+	AT_SCOPE_END(SDL_Quit);
+
+	ok = TTF_Init();
+	if (!ok) {
+		fmt::println(stderr, "TTF_Init failed: {}", SDL_GetError());
+		return EXIT_FAILURE;
+	}
+	AT_SCOPE_END(TTF_Quit);
+
+	EditorProgram prg;
+
+	auto init_result = prg.init();
+	if (!init_result.ok()) {
+		fmt::println(stderr, "EditorProgram::init failed: {}", init_result.error());
+		return EXIT_FAILURE;
+	}
+
+	return prg.exec(argc, argv);
+}
+
+Result<Unit, std::string> EditorProgram::init() {
+	_instances.reserve(128);
+
+	_colors.bg = SDL_Color{20, 20, 20, 255};
+	_colors.piano_key = SDL_Color{255, 255, 255, 255};
+	_colors.piano_key_hover = SDL_Color{230, 230, 230, 255};
+	_colors.piano_key_sharp = SDL_Color{0, 0, 0, 255};
+	_colors.piano_key_sharp_hover = SDL_Color{35, 35, 35, 255};
+	_colors.piano_roll_bg = SDL_Color{50, 50, 50, 255};
+	_colors.piano_roll_grid = SDL_Color{0, 0, 0, 255};
+
+	auto ui_font_resource = resource_by_name("OpenSans-Regular.ttf");
+	assert(ui_font_resource.has_value());
+
+	TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font_resource.value()), true, 12);
+	if (ui_font == nullptr) {
+		return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
+	}
+	_ui_font.reset(ui_font);
+
+	auto instance_result = spawn_instance();
+	if (!instance_result.ok()) {
+		return err(fmt::format("failed to spawn initial instance: {}", instance_result.error()));
+	}
+
+	return Unit{};
+}
+
+int EditorProgram::exec(int, const char **) {
+	while (!_instances.empty()) {
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			switch (event.type) {
+			// global
+			case SDL_EVENT_QUIT:
+				for (auto &inst : _instances) {
+					inst.handle_event(*this, event);
+				}
+				break;
+			// per-window
+			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+			case SDL_EVENT_MOUSE_MOTION:
+			case SDL_EVENT_MOUSE_WHEEL:
+			case SDL_EVENT_MOUSE_BUTTON_UP:
+			case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			case SDL_EVENT_KEY_DOWN:
+			case SDL_EVENT_KEY_UP:
+				if (event.window.windowID != 0) {
+					EditorInstance *inst = find_instance(event.window.windowID);
+					assert(inst != nullptr);
+					inst->handle_event(*this, event);
+				}
+				break;
+			}
+		}
+
+		for (std::size_t i = 0; i < _instances.size(); ++i) {
+			auto &inst = _instances[i];
+			bool keep = inst.render(*this);
+			if (!keep) {
+				// swap and pop removal
+				inst = std::move(_instances.back());
+				_instances.pop_back();
+			}
+		}
+	}
+
+	return EXIT_SUCCESS;
+}
+
+Result<Unit, std::string> EditorProgram::spawn_instance() {
+	auto &instance = _instances.emplace_back();
+
+	auto init_result = instance.init();
+	if (!init_result.ok()) {
+		_instances.pop_back();
+		return err(init_result.error());
+	}
+
+	return Unit{};
+}
+
+EditorInstance *EditorProgram::find_instance(std::uint64_t id) {
+	for (auto &inst : _instances) {
+		if (SDL_GetWindowID(inst.window()) == id) {
+			return &inst;
+		}
+	}
+
+	return nullptr;
+}
+
+constexpr int samples_per_second = 44'100;
+constexpr int buffer_size = samples_per_second / 5;
+
+Result<Unit, std::string> EditorInstance::init() {
+	SDL_Window *window = SDL_CreateWindow("seq", 800, 600, SDL_WINDOW_RESIZABLE);
+	if (window == nullptr) {
+		return err(fmt::format("failed to create window: {}", SDL_GetError()));
+#include "toolbar.hpp"
+	}
+	_window.reset(window);
+
+	SDL_Renderer *renderer = SDL_CreateRenderer(window, nullptr);
+	if (renderer == nullptr) {
+		return err(fmt::format("failed to create renderer: {}", SDL_GetError()));
+	}
+	_renderer.reset(renderer);
+
+	// SDL_SetRenderVSync(renderer, 1);
+
+	TTF_TextEngine *text_engine = TTF_CreateRendererTextEngine(renderer);
+	if (text_engine == nullptr) {
+		return err(fmt::format("failed to create text engine: {}", SDL_GetError()));
+	}
+	_text_engine.reset(text_engine);
+
+	SDL_AudioSpec spec{
+		.format = SDL_AUDIO_S16,
+		.channels = 1,
+		.freq = samples_per_second,
+	};
+	SDL_AudioDeviceID audio_device_id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+	if (audio_device_id == 0) {
+		return err(fmt::format("failed to create audio device: {}", SDL_GetError()));
+	}
+
+	SDL_AudioStream *audio_stream = SDL_OpenAudioDeviceStream(audio_device_id, &spec, nullptr, nullptr);
+	if (audio_stream == nullptr) {
+		return err(fmt::format("failed to create audio stream: {}", SDL_GetError()));
+	}
+	_audio_stream.reset(audio_stream);
+
+	SDL_ResumeAudioStreamDevice(audio_stream);
+
+	return Unit{};
+}
+
+bool EditorInstance::render(EditorProgram &prg) {
+	if (_close_requested) {
+		return false;
+	}
+
+	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
+	if (queued < buffer_size) {
+		int needed = buffer_size - queued;
+		std::vector<std::int16_t> samples(needed);
+
+		for (int i = 0; i < needed; ++i) {
+			samples[i] = main_channel.next_sample(samples_per_second);
+		}
+
+		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), samples.size() * sizeof(int16_t));
+	}
+
+	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
+	SDL_RenderClear(renderer());
+
+	int screen_w, screen_h;
+	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
+
+	constexpr int toolbar_height = 40;
+
+	_toolbar.render(prg, *this, SDL_FRect{0, 0, float(screen_w), float(screen_h)});
+	_piano_roll.render(prg, *this, SDL_FRect{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)});
+
+	SDL_RenderPresent(renderer());
+
+	_pressed_mouse_buttons = 0;
+	_mouse_wheel = SDL_FPoint{0, 0};
+	return true;
+}
+
+void EditorInstance::handle_event(EditorProgram &, SDL_Event event) {
+	switch (event.type) {
+	case SDL_EVENT_QUIT:
+	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+		_close_requested = true;
+		break;
+	case SDL_EVENT_KEY_DOWN:
+		_keyboard[event.key.scancode] = true;
+		break;
+	case SDL_EVENT_KEY_UP:
+		_keyboard[event.key.scancode] = false;
+		break;
+	case SDL_EVENT_MOUSE_BUTTON_DOWN:
+		_mouse_buttons |= SDL_BUTTON_MASK(event.button.button);
+		_pressed_mouse_buttons |= SDL_BUTTON_MASK(event.button.button);
+		break;
+	case SDL_EVENT_MOUSE_BUTTON_UP:
+		_mouse_buttons &= ~SDL_BUTTON_MASK(event.button.button);
+		break;
+	case SDL_EVENT_MOUSE_MOTION:
+		_mouse_pos = SDL_FPoint{event.motion.x, event.motion.y};
+		break;
+	case SDL_EVENT_MOUSE_WHEEL:
+		_mouse_wheel.x += event.wheel.x;
+		_mouse_wheel.y += event.wheel.y;
+		break;
+	}
+}

@@ -1,0 +1,13 @@
+BasedOnStyle: LLVM
+UseTab: ForContinuationAndIndentation
+IndentWidth: 8
+ContinuationIndentWidth: 8
+TabWidth: 8
+ColumnLimit: 0
+AlignAfterOpenBracket: BlockIndent
+AlignConsecutiveMacros: AcrossComments
+BinPackParameters: false
+InsertBraces: true
+BreakBeforeBinaryOperators: All
+AlignOperands: false
+AccessModifierOffset: -8
