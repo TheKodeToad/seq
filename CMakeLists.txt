@@ -4,6 +4,7 @@ project(seq LANGUAGES C CXX)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 find_package(SDL3 REQUIRED)
 find_package(SDL3_ttf REQUIRED)
@@ -32,9 +33,9 @@ add_executable(seq
 	src/core/key.hpp
 	src/core/project.cpp
 	src/core/project.hpp
+	src/misc.hpp
 	src/resources.cpp
 	src/resources.hpp
-	src/result.hpp
 	src/sdl_util.cpp
 	src/sdl_util.hpp
 	${PROJECT_BINARY_DIR}/resources.gen.hpp
@@ -43,7 +44,11 @@ target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf fmt::fmt)
 target_compile_options(seq PRIVATE -Wall -Wextra -Wpedantic)
 
 option(ASAN "Use address sanitizer in Debug Builds" ON)
-if (ASAN AND CMAKE_BUILD_TYPE STREQUAL "Debug")
-	target_compile_options(seq PRIVATE -fsanitize=address,undefined)
-	target_link_options(seq PRIVATE -fsanitize=address,undefined)
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+	if (ASAN)
+		target_compile_options(seq PRIVATE -fsanitize=address,undefined)
+		target_link_options(seq PRIVATE -fsanitize=address,undefined)
+	endif()
+
+	target_compile_options(seq PRIVATE -D_GLIBCXX_DEBUG)
 endif()

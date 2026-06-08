@@ -13,7 +13,9 @@ public:
 
 	ScopeGuard(ScopeGuard &&) = delete;
 
-	~ScopeGuard() { _func(); }
+	~ScopeGuard() {
+		_func();
+	}
 
 	ScopeGuard operator=(const ScopeGuard &) = delete;
 
@@ -29,124 +31,21 @@ private:
 #define AT_SCOPE_END_JOIN_(a, b)      a##b
 #define AT_SCOPE_END_VARNAME_(suffix) AT_SCOPE_END_JOIN_(scope_guard_, suffix)
 
-inline struct {
-} opt_none;
-
-// Opt represents an optional value.
-// Unlike std::optional, references are supported and the * and -> operators are not.
-template <typename T>
-class Opt {
-public:
-	Opt(decltype(opt_none)) : _has_val{false} {}
-
-	Opt(const T &val) : _has_val{true}, _val{val} {}
-
-	Opt(T &&val) : _has_val{true}, _val{std::move(val)} {}
-
-	~Opt() {
-		if (_has_val) {
-			_val.~T();
-		}
-	}
-
-	Opt &operator=(const Opt &other) {
-		if (other._has_val) {
-			if (_has_val) {
-				_val = other._val;
-			} else {
-				new (&_val) T{other._val};
-			}
-
-			_has_val = true;
-		} else {
-			if (_has_val) {
-				_val.~T();
-			}
-
-			_has_val = false;
-		}
-
-		return *this;
-	}
-
-	Opt &operator =(Opt &&other) {
-		if (other._has_val) {
-			if (_has_val) {
-				_val = std::move(other._val);
-			} else {
-				new (&_val) T{std::move(other._val)};
-			}
-
-			_has_val = true;
-		} else {
-			if (_has_val) {
-				_val.~T();
-			}
-
-			_has_val = false;
-		}
-
-		return *this;
-	}
-
-	bool present() const {
-		return _has_val;
-	}
-
-	T &value() {
-		assert(present());
-		return _val;
-	}
-
-	const T &value() const {
-		assert(present());
-		return _val;
-	}
-
-private:
-	bool _has_val;
-	union {
-		T _val;
-	};
-};
-
-template <typename T>
-class Opt<T &> {
-public:
-	Opt(T &val): _val{&val} {}
-	Opt(decltype(opt_none)): _val{nullptr} {}
-
-	bool present() {
-		return _val != nullptr;
-	}
-
-	T &value() {
-		assert(present());
-		return *_val;
-	}
-
-	const T &value() const {
-		assert(present());
-		return *_val;
-	}
-
-private:
-	T *_val;
-};
-
 template <typename T>
 struct ErrMarker {
 	T val;
 };
 
+// Result represents a success or error value.
+// Unlike std::expected, * and -> are not supported.
 template <typename TValue = Unit, typename TErr = Unit>
 class [[nodiscard]] Result {
 public:
 	Result(const TValue &val) : _is_ok{true}, _val{val} {}
 
-	Result(TValue &&val): _is_ok{true}, _val{std::move(val)} {}
+	Result(TValue &&val) : _is_ok{true}, _val{std::move(val)} {}
 
-	Result(ErrMarker<TErr> &&err) : _is_ok{false}, _err{std::move(err.val)} {}
+	Result(ErrMarker<TErr> &&err) noexcept : _is_ok{false}, _err{std::move(err.val)} {}
 
 	Result(const Result &other) : _is_ok{other._is_ok} {
 		if (_is_ok) {
@@ -156,7 +55,7 @@ public:
 		}
 	}
 
-	Result(Result &&other) : _is_ok(other._is_ok) {
+	Result(Result &&other) noexcept : _is_ok(other._is_ok) {
 		if (_is_ok) {
 			_val = std::move(other._val);
 		} else {
@@ -196,7 +95,7 @@ public:
 		return *this;
 	}
 
-	Result &operator=(Result &&other) {
+	Result &operator=(Result &&other) noexcept {
 		if (other._is_ok) {
 			if (_is_ok) {
 				_val = std::move(other._val);

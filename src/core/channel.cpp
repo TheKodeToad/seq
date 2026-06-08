@@ -12,7 +12,7 @@ static SampleInt add_saturating(SampleInt left, SampleInt right) {
 	if (left > SampleIntLimits::max() - right) {
 		return SampleIntLimits::max();
 	} else {
-		return left + right;
+		return SampleInt(left + right);
 	}
 }
 
@@ -21,19 +21,19 @@ SampleInt Channel::next_sample(int total_per_second) {
 
 	SampleInt result = 0;
 
-	for (int i = 0; i < int(_key_state.size()); ++i) {
-		const auto &state = _key_state[i];
+	for (auto i = KeyIndex(0); i < key_index_max; ++i) {
+		const auto &state = _key_state[std::size_t(i)];
 		if (!state.pressed) {
 			continue;
 		}
 
 		const Key &key = key_by_index(i);
 
-		SampleInt amp = SampleIntLimits::max() * state.volume;
+		auto amp = SampleInt(SampleIntLimits::max() * state.volume);
 		double interval = double(total_per_second) / (440 * key.freq_factor);
 		int pressed_time = _time - state.pressed_at;
 
-		SampleInt sample = std::sin((pressed_time / interval) * std::numbers::pi * 2) * amp;
+		auto sample = SampleInt(std::sin((pressed_time / interval) * std::numbers::pi * 2) * amp);
 		result = add_saturating(result, sample);
 		// if (std::fmod(pressed_time, interval) < interval * duty_cycle) {
 		// 	result += amp;
@@ -51,14 +51,14 @@ SampleInt Channel::next_sample(int total_per_second) {
 	return result;
 }
 
-void Channel::press_key(int idx, double volume) {
-	_key_state[idx] = KeyState{
+void Channel::press_key(KeyIndex idx, double volume) {
+	_key_state[std::size_t(idx)] = KeyState{
 		.pressed = true,
 		.volume = volume,
 		.pressed_at = _time,
 	};
 }
 
-void Channel::release_key(int idx) {
-	_key_state[idx].pressed = false;
+void Channel::release_key(KeyIndex idx) {
+	_key_state[std::size_t(idx)].pressed = false;
 }

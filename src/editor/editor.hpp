@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <utility>
 
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pixels.h>
@@ -36,10 +37,6 @@ class EditorProgram {
 public:
 	EditorProgram() = default;
 
-	EditorProgram(const EditorProgram &) = delete;
-
-	EditorProgram(EditorProgram &&) = delete;
-
 	Result<Unit, std::string> init();
 
 	int exec(int argc, const char **argv);
@@ -55,7 +52,7 @@ public:
 	}
 
 private:
-	Opt<EditorInstance &> find_instance(std::uint64_t id);
+	std::pair<EditorInstance *, bool> find_instance(std::uint64_t id);
 
 	std::vector<EditorInstance> _instances;
 	ColorScheme _colors;
@@ -66,14 +63,6 @@ private:
 class EditorInstance {
 public:
 	EditorInstance() = default;
-
-	EditorInstance(const EditorInstance &) = delete;
-
-	EditorInstance(EditorInstance &&) = default;
-
-	EditorInstance &operator=(const EditorInstance &other) = delete;
-
-	EditorInstance &operator=(EditorInstance &&) = default;
 
 	Result<Unit, std::string> init();
 
@@ -111,7 +100,7 @@ public:
 		return _pressed_mouse_buttons;
 	}
 
-	bool mouse_button_pressed(int button) {
+	bool mouse_button_pressed(int button) const {
 		return (pressed_mouse_buttons() & SDL_BUTTON_MASK(button)) != 0;
 	}
 
@@ -134,7 +123,7 @@ private:
 	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
 
 	bool _close_requested = false;
-	bool _keyboard[SDL_SCANCODE_COUNT]{};
+	std::array<bool, SDL_SCANCODE_COUNT> _keyboard{};
 	SDL_MouseButtonFlags _mouse_buttons = 0;
 	SDL_MouseButtonFlags _pressed_mouse_buttons = 0;
 	SDL_FPoint _mouse_pos{0, 0};

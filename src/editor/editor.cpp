@@ -53,7 +53,8 @@ Result<Unit, std::string> EditorProgram::init() {
 	_colors.piano_roll_bg = SDL_Color{50, 50, 50, 255};
 	_colors.piano_roll_grid = SDL_Color{0, 0, 0, 255};
 
-	std::span<const char> ui_font_resource = resource_by_name("OpenSans-Regular.ttf").value();
+	auto [ui_font_resource, ui_font_resource_found] = resource_by_name("OpenSans-Regular.ttf");
+	assert(ui_font_resource_found);
 	TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font_resource), true, 12);
 	if (ui_font == nullptr) {
 		return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
@@ -88,9 +89,12 @@ int EditorProgram::exec(int, const char **) {
 			case SDL_EVENT_KEY_DOWN:
 			case SDL_EVENT_KEY_UP:
 				if (event.window.windowID != 0) {
-					EditorInstance &inst = find_instance(event.window.windowID).value();
-					inst.handle_event(*this, event);
+					auto [inst, found_inst] = find_instance(event.window.windowID);
+					assert(found_inst);
+					inst->handle_event(*this, event);
 				}
+				break;
+			default:
 				break;
 			}
 		}
@@ -121,14 +125,14 @@ Result<Unit, std::string> EditorProgram::spawn_instance() {
 	return Unit{};
 }
 
-Opt<EditorInstance &> EditorProgram::find_instance(std::uint64_t id) {
+std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id) {
 	for (auto &inst : _instances) {
 		if (SDL_GetWindowID(inst.window()) == id) {
-			return inst;
+			return {&inst, true};
 		}
 	}
 
-	return opt_none;
+	return {nullptr, false};
 }
 
 constexpr int samples_per_second = 44'100;
@@ -191,13 +195,13 @@ bool EditorInstance::render(EditorProgram &prg) {
 			samples[i] = main_channel.next_sample(samples_per_second);
 		}
 
-		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), samples.size() * sizeof(int16_t));
+		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(samples.size() * sizeof(int16_t)));
 	}
 
 	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
 	SDL_RenderClear(renderer());
 
-	int screen_w, screen_h;
+	int screen_w = 0, screen_h = 0;
 	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
 
 	constexpr int toolbar_height = 40;
@@ -237,6 +241,8 @@ void EditorInstance::handle_event(EditorProgram &, SDL_Event event) {
 	case SDL_EVENT_MOUSE_WHEEL:
 		_mouse_wheel.x += event.wheel.x;
 		_mouse_wheel.y += event.wheel.y;
+		break;
+	default:
 		break;
 	}
 }

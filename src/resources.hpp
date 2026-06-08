@@ -2,7 +2,6 @@
 
 #include <span>
 #include <string_view>
+#include <utility>
 
-#include "src/misc.hpp"
-
-Opt<std::span<const char>> resource_by_name(std::string_view name);
+std::pair<std::span<const char>, bool> resource_by_name(std::string_view name);

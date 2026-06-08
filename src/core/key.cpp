@@ -58,6 +58,9 @@ static consteval std::array<Key, N> compute_key_table() {
 		case 11:
 			key.note_name = "B";
 			break;
+		default:
+			assert(false);
+			break;
 		}
 
 		key.freq_factor = freq;
@@ -67,9 +70,9 @@ static consteval std::array<Key, N> compute_key_table() {
 	return result;
 }
 
-constexpr auto key_table = compute_key_table<key_index_max + 1>();
+constexpr auto key_table = compute_key_table<std::size_t(key_index_max) + 1>();
 
 const Key &key_by_index(KeyIndex idx) {
-	assert(idx >= 0 && idx < key_index_max);
-	return key_table[idx];
+	assert(idx >= static_cast<KeyIndex>(0) && idx <= key_index_max);
+	return key_table[std::size_t(idx)];
 }
