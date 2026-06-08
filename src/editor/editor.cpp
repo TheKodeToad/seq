@@ -7,8 +7,8 @@
 #include <fmt/format.h>
 
 #include "editor.hpp"
+#include "src/misc.hpp"
 #include "src/resources.hpp"
-#include "src/scope_guard.hpp"
 
 int main(int argc, const char **argv) {
 	SDL_SetAppMetadata("seq", "N/A", "io.toadlabs.seq");
@@ -53,10 +53,8 @@ Result<Unit, std::string> EditorProgram::init() {
 	_colors.piano_roll_bg = SDL_Color{50, 50, 50, 255};
 	_colors.piano_roll_grid = SDL_Color{0, 0, 0, 255};
 
-	auto ui_font_resource = resource_by_name("OpenSans-Regular.ttf");
-	assert(ui_font_resource.has_value());
-
-	TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font_resource.value()), true, 12);
+	std::span<const char> ui_font_resource = resource_by_name("OpenSans-Regular.ttf").value();
+	TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font_resource), true, 12);
 	if (ui_font == nullptr) {
 		return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
 	}
@@ -90,9 +88,8 @@ int EditorProgram::exec(int, const char **) {
 			case SDL_EVENT_KEY_DOWN:
 			case SDL_EVENT_KEY_UP:
 				if (event.window.windowID != 0) {
-					EditorInstance *inst = find_instance(event.window.windowID);
-					assert(inst != nullptr);
-					inst->handle_event(*this, event);
+					EditorInstance &inst = find_instance(event.window.windowID).value();
+					inst.handle_event(*this, event);
 				}
 				break;
 			}
@@ -124,14 +121,14 @@ Result<Unit, std::string> EditorProgram::spawn_instance() {
 	return Unit{};
 }
 
-EditorInstance *EditorProgram::find_instance(std::uint64_t id) {
+Opt<EditorInstance &> EditorProgram::find_instance(std::uint64_t id) {
 	for (auto &inst : _instances) {
 		if (SDL_GetWindowID(inst.window()) == id) {
-			return &inst;
+			return inst;
 		}
 	}
 
-	return nullptr;
+	return opt_none;
 }
 
 constexpr int samples_per_second = 44'100;

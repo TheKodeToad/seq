@@ -5,10 +5,10 @@
 
 #include "key.hpp"
 
+using SampleInt = std::int16_t;
+
 class Channel {
 public:
-	using SampleInt = std::int16_t;
-
 	SampleInt next_sample(int total_per_second);
 
 	double freq = 440;
@@ -29,5 +29,5 @@ private:
 		double volume;
 		int pressed_at;
 	};
-	std::array<KeyState, key_table_size> _key_state;
+	std::array<KeyState, key_index_max + 1> _key_state;
 };

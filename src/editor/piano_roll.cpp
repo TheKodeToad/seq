@@ -40,7 +40,7 @@ void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect regio
 }
 
 void PianoRoll::render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect region) {
-	for_each_row(region, [&](float y, int key_idx) {
+	for_each_row(region, [&](float y, KeyIndex key_idx) {
 		const Key &key = key_by_index(key_idx);
 
 		SDL_FRect key_rect{region.x, y, region.w, float(_y_scale)};
@@ -134,7 +134,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 		_last_note_extent = abs_floating_note_extent;
 		_has_floating_note = false;
 
-		if (_floating_note_y >= 0 && _floating_note_y < key_table_size) {
+		if (_floating_note_y >= 0 && _floating_note_y <= key_index_max) {
 			int note_start_x = _floating_note_x;
 			if (_floating_note_extent < 0) {
 				note_start_x += _floating_note_extent;
@@ -188,6 +188,10 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	}
 
 	for_each_col(region, [&](float x, int cell_x) {
+		const ProjectTrack::Column &track_col = track.column(cell_x);
+		for (int y = 0; y < ProjectTrack::max_column_notes; ++i) {
+		}
+
 		for_each_row(region, [&](float y, int cell_y) {
 			ProjectTrack::Cell cell = track.cell_at(cell_x, cell_y);
 
@@ -239,7 +243,7 @@ void PianoRoll::handle_scroll(EditorInstance &inst, SDL_FRect region) {
 		_y_scroll = 0;
 	}
 
-	int max_y_scroll = _y_scale * key_table_size - region.h;
+	int max_y_scroll = _y_scale * (key_index_max + 1) - region.h;
 	if (_y_scroll > max_y_scroll) {
 		_y_scroll = max_y_scroll;
 	}
@@ -264,7 +268,7 @@ void PianoRoll::for_each_row(SDL_FRect region, const T &func) {
 		if (cell_y < 0) {
 			continue;
 		}
-		if (cell_y >= key_table_size) {
+		if (cell_y > key_index_max) {
 			break;
 		}
 

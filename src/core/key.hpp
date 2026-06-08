@@ -16,8 +16,11 @@ struct Key {
 	std::string display_name() const;
 };
 
-// key_table_size is the number of precomputed keys.
-constexpr int key_table_size = 12 * 9;
-// key_by_index returns a precomputed key by its index starting at C0.
-// The highest key that can be indexed is KEY_TABLE_SIZE - 1.
-const Key &key_by_index(int idx);
+// KeyIndex represents the index of a key starting at C0 and ending at B8 (key_index_max).
+using KeyIndex = int;
+
+// key_index_max is the highest value that should be passed as a KeyIndex.
+constexpr KeyIndex key_index_max = (12 * 9) - 1;
+
+// key_by_index returns a key by its index (computed at compile time).
+const Key &key_by_index(KeyIndex idx);

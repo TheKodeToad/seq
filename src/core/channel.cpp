@@ -6,9 +6,9 @@
 
 #include "channel.hpp"
 
-using SampleIntLimits = std::numeric_limits<Channel::SampleInt>;
+using SampleIntLimits = std::numeric_limits<SampleInt>;
 
-static Channel::SampleInt add_saturating(Channel::SampleInt left, Channel::SampleInt right) {
+static SampleInt add_saturating(SampleInt left, SampleInt right) {
 	if (left > SampleIntLimits::max() - right) {
 		return SampleIntLimits::max();
 	} else {
@@ -16,7 +16,7 @@ static Channel::SampleInt add_saturating(Channel::SampleInt left, Channel::Sampl
 	}
 }
 
-Channel::SampleInt Channel::next_sample(int total_per_second) {
+SampleInt Channel::next_sample(int total_per_second) {
 	++_time;
 
 	SampleInt result = 0;

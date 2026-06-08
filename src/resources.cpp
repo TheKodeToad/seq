@@ -29,10 +29,10 @@ static std::unordered_map<std::string_view, Resource> compute_resource_lookup() 
 
 static const auto resource_lookup = compute_resource_lookup();
 
-std::optional<std::span<const char>> resource_by_name(std::string_view name) {
+Opt<std::span<const char>> resource_by_name(std::string_view name) {
 	auto iter = resource_lookup.find(name);
-	if (iter ==  resource_lookup.end()) {
-		return std::nullopt;
+	if (iter == resource_lookup.end()) {
+		return opt_none;
 	}
 
 	const auto &resource = iter->second;

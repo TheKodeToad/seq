@@ -14,7 +14,7 @@
 #include "piano_roll.hpp"
 #include "src/core/channel.hpp"
 #include "src/core/project.hpp"
-#include "src/result.hpp"
+#include "src/misc.hpp"
 #include "src/sdl_util.hpp"
 #include "toolbar.hpp"
 
@@ -55,7 +55,7 @@ public:
 	}
 
 private:
-	EditorInstance *find_instance(std::uint64_t id);
+	Opt<EditorInstance &> find_instance(std::uint64_t id);
 
 	std::vector<EditorInstance> _instances;
 	ColorScheme _colors;

@@ -11,10 +11,10 @@ std::string Key::display_name() const {
 }
 
 template <int N>
-static constexpr std::array<Key, N> compute_key_table() {
+static consteval std::array<Key, N> compute_key_table() {
 	std::array<Key, N> result;
 
-	constexpr double SEMITONE = 1.0594630943592953;
+	constexpr double semitone = 1.0594630943592953;
 	double freq = 0.037162722343835034;
 
 	for (int i = 0; i < N; ++i) {
@@ -61,15 +61,15 @@ static constexpr std::array<Key, N> compute_key_table() {
 		}
 
 		key.freq_factor = freq;
-		freq *= SEMITONE;
+		freq *= semitone;
 	}
 
 	return result;
 }
 
-constexpr auto key_table = compute_key_table<key_table_size>();
+constexpr auto key_table = compute_key_table<key_index_max + 1>();
 
-const Key &key_by_index(int idx) {
-	assert(idx >= 0 && idx < key_table_size);
+const Key &key_by_index(KeyIndex idx) {
+	assert(idx >= 0 && idx < key_index_max);
 	return key_table[idx];
 }
