@@ -8,34 +8,39 @@ ProjectTrack::ProjectTrack() {
 #endif
 }
 
-const ProjectTrack::Column &ProjectTrack::column(int col_idx) const {
-	assert(col_idx >= 0);
-
-	if (col_idx >= int(_grid.size())) {
-		static const Column empty{};
-		return empty;
+ProjectTrack::Column ProjectTrack::notes_starting_at(int col) const {
+	if (col >= int(_grid.size())) {
+		return {};
 	}
 
-	return _grid[col_idx];
+	return _grid[col];
 }
 
-void ProjectTrack::place_note(int col_idx, Note note) {
-	assert(col_idx >= 0);
-
-	if (col_idx >= int(_grid.size())) {
-		_grid.resize(col_idx + 1);
+void ProjectTrack::place_note(int col, Note note) {
+	if (col >= int(_grid.size())) {
+		_grid.resize(col + 1);
 	}
 
-	Column &col = _grid[col_idx];
+	Column &notes = _grid[col];
 
 	Note *free_cell = nullptr;
-	for (auto &cell : col) {
+	for (auto &cell : notes) {
+		if (cell.key == note.key) {
+			cell.duration = 0;
+		}
+
 		if (cell.duration == 0) {
-			free_cell = &cell;
+			if (free_cell == nullptr) {
+				free_cell = &cell;
+			}
 		}
 	}
 
 	if (free_cell != nullptr) {
 		*free_cell = std::move(note);
 	}
+}
+
+void ProjectTrack::remove_note(int col, int idx) {
+	_grid[col][idx].duration = 0;
 }

@@ -33,7 +33,8 @@ add_executable(seq
 	src/core/key.hpp
 	src/core/project.cpp
 	src/core/project.hpp
-	src/misc.hpp
+	src/misc/misc.hpp
+	src/misc/result.hpp
 	src/resources.cpp
 	src/resources.hpp
 	src/sdl_util.cpp

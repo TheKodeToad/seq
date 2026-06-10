@@ -5,6 +5,7 @@ Checks:
   - 'modernize-*'
   - 'readability-*'
   - 'misc-*'
+  - '-bugprone-easily-swappable-parameters'
   - '-modernize-use-trailing-return-type'
   - '-modernize-use-nodiscard'
   - '-modernize-use-designated-initializers'
@@ -19,6 +20,7 @@ Checks:
   - '-readability-named-parameter'
   - '-readability-isolate-declaration'
   - '-readability-else-after-return'
+  - '-readability-math-missing-parentheses'
   - '-misc-use-anonymous-namespace'
   - '-misc-non-private-member-variables-in-classes'
 CheckOptions:

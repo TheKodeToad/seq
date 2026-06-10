@@ -5,6 +5,7 @@
 #include <fmt/format.h>
 
 #include "key.hpp"
+#include "src/misc/misc.hpp"
 
 std::string Key::display_name() const {
 	return fmt::format("{}{}", note_name, octave);
@@ -70,9 +71,8 @@ static consteval std::array<Key, N> compute_key_table() {
 	return result;
 }
 
-constexpr auto key_table = compute_key_table<std::size_t(key_index_max) + 1>();
+constexpr auto key_table = compute_key_table<usize(key_index_max) + 1>();
 
 const Key &key_by_index(KeyIndex idx) {
-	assert(idx >= static_cast<KeyIndex>(0) && idx <= key_index_max);
-	return key_table[std::size_t(idx)];
+	return key_table[usize(idx)];
 }

@@ -25,14 +25,8 @@ enum class KeyIndex : std::int8_t {};
 constexpr auto key_index_max = KeyIndex((12 * 9) - 1);
 
 template <typename T>
-bool key_index_valid(T value) {
-	return value > 0 && value <= T(key_index_max);
-}
-
-template <typename T>
-KeyIndex to_key_index(T value) {
-	assert(key_index_valid(value));
-	return KeyIndex(value);
+bool valid_key_index(T value) {
+	return value >= 0 && value <= T(key_index_max);
 }
 
 inline KeyIndex &operator++(KeyIndex &idx) {

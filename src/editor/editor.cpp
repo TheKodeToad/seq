@@ -7,7 +7,7 @@
 #include <fmt/format.h>
 
 #include "editor.hpp"
-#include "src/misc.hpp"
+#include "src/misc/result.hpp"
 #include "src/resources.hpp"
 
 int main(int argc, const char **argv) {
@@ -49,13 +49,13 @@ Result<Unit, std::string> EditorProgram::init() {
 	_colors.piano_key = SDL_Color{255, 255, 255, 255};
 	_colors.piano_key_hover = SDL_Color{230, 230, 230, 255};
 	_colors.piano_key_sharp = SDL_Color{0, 0, 0, 255};
-	_colors.piano_key_sharp_hover = SDL_Color{35, 35, 35, 255};
+	_colors.piano_key_sharp_hover = SDL_Color{50, 50, 50, 255};
 	_colors.piano_roll_bg = SDL_Color{50, 50, 50, 255};
 	_colors.piano_roll_grid = SDL_Color{0, 0, 0, 255};
 
 	auto [ui_font_resource, ui_font_resource_found] = resource_by_name("OpenSans-Regular.ttf");
 	assert(ui_font_resource_found);
-	TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font_resource), true, 12);
+	TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font_resource), true, 11);
 	if (ui_font == nullptr) {
 		return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
 	}
@@ -99,7 +99,7 @@ int EditorProgram::exec(int, const char **) {
 			}
 		}
 
-		for (std::size_t i = 0; i < _instances.size(); ++i) {
+		for (usize i = 0; i < _instances.size(); ++i) {
 			auto &inst = _instances[i];
 			bool keep = inst.render(*this);
 			if (!keep) {
@@ -125,7 +125,7 @@ Result<Unit, std::string> EditorProgram::spawn_instance() {
 	return Unit{};
 }
 
-std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id) {
+std::pair<EditorInstance *, bool> EditorProgram::find_instance(u64 id) {
 	for (auto &inst : _instances) {
 		if (SDL_GetWindowID(inst.window()) == id) {
 			return {&inst, true};
@@ -136,7 +136,7 @@ std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id)
 }
 
 constexpr int samples_per_second = 44'100;
-constexpr int buffer_size = samples_per_second / 5;
+constexpr int buffer_size = samples_per_second / 10;
 
 Result<Unit, std::string> EditorInstance::init() {
 	SDL_Window *window = SDL_CreateWindow("seq", 800, 600, SDL_WINDOW_RESIZABLE);
@@ -151,8 +151,6 @@ Result<Unit, std::string> EditorInstance::init() {
 		return err(fmt::format("failed to create renderer: {}", SDL_GetError()));
 	}
 	_renderer.reset(renderer);
-
-	// SDL_SetRenderVSync(renderer, 1);
 
 	TTF_TextEngine *text_engine = TTF_CreateRendererTextEngine(renderer);
 	if (text_engine == nullptr) {
@@ -186,10 +184,13 @@ bool EditorInstance::render(EditorProgram &prg) {
 		return false;
 	}
 
+	_delta_time = double(SDL_GetTicksNS() - _last_timestamp) / 1'000'000'000.0;
+	_last_timestamp = SDL_GetTicksNS();
+
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < buffer_size) {
 		int needed = buffer_size - queued;
-		std::vector<std::int16_t> samples(needed);
+		std::vector<i16> samples(needed);
 
 		for (int i = 0; i < needed; ++i) {
 			samples[i] = main_channel.next_sample(samples_per_second);
@@ -213,6 +214,7 @@ bool EditorInstance::render(EditorProgram &prg) {
 
 	_pressed_mouse_buttons = 0;
 	_mouse_wheel = SDL_FPoint{0, 0};
+	_mouse_moved = SDL_FPoint{0, 0};
 	return true;
 }
 
@@ -236,6 +238,8 @@ void EditorInstance::handle_event(EditorProgram &, SDL_Event event) {
 		_mouse_buttons &= ~SDL_BUTTON_MASK(event.button.button);
 		break;
 	case SDL_EVENT_MOUSE_MOTION:
+		_mouse_moved.x += event.motion.xrel; 
+		_mouse_moved.y += event.motion.yrel;
 		_mouse_pos = SDL_FPoint{event.motion.x, event.motion.y};
 		break;
 	case SDL_EVENT_MOUSE_WHEEL:

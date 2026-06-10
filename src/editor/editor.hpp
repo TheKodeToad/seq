@@ -3,8 +3,8 @@
 #include <cassert>
 #include <cstdint>
 #include <string>
-#include <vector>
 #include <utility>
+#include <vector>
 
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pixels.h>
@@ -15,7 +15,7 @@
 #include "piano_roll.hpp"
 #include "src/core/channel.hpp"
 #include "src/core/project.hpp"
-#include "src/misc.hpp"
+#include "src/misc/result.hpp"
 #include "src/sdl_util.hpp"
 #include "toolbar.hpp"
 
@@ -83,8 +83,11 @@ public:
 		return _text_engine.get();
 	}
 
+	double delta_time() const {
+		return _delta_time;
+	}
+
 	bool key_down(SDL_Scancode code) const {
-		assert(code > 0 && code < SDL_SCANCODE_COUNT);
 		return _keyboard[code];
 	}
 
@@ -108,6 +111,10 @@ public:
 		return _mouse_pos;
 	}
 
+	const SDL_FPoint &mouse_moved() const {
+		return _mouse_moved;
+	}
+
 	// mouse_wheel returns the mouse wheel motion. The value is reset to 0 after every frame.
 	const SDL_FPoint &mouse_wheel() const {
 		return _mouse_wheel;
@@ -122,11 +129,14 @@ private:
 	UniqueSDLPtr<TTF_TextEngine> _text_engine;
 	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
 
+	std::uint64_t _last_timestamp = 0;
+	double _delta_time = 0;
 	bool _close_requested = false;
 	std::array<bool, SDL_SCANCODE_COUNT> _keyboard{};
 	SDL_MouseButtonFlags _mouse_buttons = 0;
 	SDL_MouseButtonFlags _pressed_mouse_buttons = 0;
 	SDL_FPoint _mouse_pos{0, 0};
+	SDL_FPoint _mouse_moved{0, 0};
 	SDL_FPoint _mouse_wheel{0, 0};
 
 	Toolbar _toolbar;

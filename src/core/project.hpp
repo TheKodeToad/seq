@@ -1,29 +1,34 @@
 #pragma once
 
 #include <array>
-#include <cstdint>
+#include <limits>
+#include <utility>
 #include <vector>
 
 #include "key.hpp"
+#include "src/misc/misc.hpp"
 
 class ProjectTrack {
 public:
 	ProjectTrack();
 
+	using NoteDuration = u8;
+	static constexpr NoteDuration note_duration_max = std::numeric_limits<NoteDuration>::max();
+
 	struct Note {
+		// duration is the duration of the note (may be 0).
+		NoteDuration duration;
 		KeyIndex key;
-		// duration is the duration of the note, or 0 if there is no note.
-		std::uint8_t duration;
 	};
 
 	static constexpr int max_column_notes = 16;
 	using Column = std::array<Note, max_column_notes>;
 
-	// column returns the column of notes at the provided x position.
-	// It is legal to pass 0 or above, but no negative indices are allowed.
-	const Column &column(int col_idx) const;
+	Column notes_starting_at(int col) const;
 
-	void place_note(int col_idx, Note note);
+	void place_note(int start_col, Note note);
+
+	void remove_note(int start_col, int idx);
 
 private:
 	std::vector<Column> _grid;
