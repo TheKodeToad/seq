@@ -3,12 +3,13 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
+#include <SDL3_image/SDL_image.h>
 #include <fmt/base.h>
 #include <fmt/format.h>
 
 #include "editor.hpp"
+#include "resources.hpp"
 #include "src/misc/result.hpp"
-#include "src/resources.hpp"
 
 int main(int argc, const char **argv) {
 	SDL_SetAppMetadata("seq", "N/A", "io.toadlabs.seq");
@@ -45,7 +46,7 @@ int main(int argc, const char **argv) {
 Result<Unit, std::string> EditorProgram::init() {
 	_instances.reserve(128);
 
-	_colors.bg = SDL_Color{20, 20, 20, 255};
+	_colors.bg = SDL_Color{30, 30, 30, 255};
 	_colors.piano_key = SDL_Color{255, 255, 255, 255};
 	_colors.piano_key_hover = SDL_Color{230, 230, 230, 255};
 	_colors.piano_key_sharp = SDL_Color{0, 0, 0, 255};
@@ -53,13 +54,16 @@ Result<Unit, std::string> EditorProgram::init() {
 	_colors.piano_roll_bg = SDL_Color{50, 50, 50, 255};
 	_colors.piano_roll_grid = SDL_Color{0, 0, 0, 255};
 
-	auto [ui_font_resource, ui_font_resource_found] = resource_by_name("OpenSans-Regular.ttf");
-	assert(ui_font_resource_found);
-	TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font_resource), true, 11);
-	if (ui_font == nullptr) {
-		return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
+	for (const auto &res : editor_resources()) {
+		if (res.name == "OpenSans-Regular.ttf") {
+			TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 11);
+			if (ui_font == nullptr) {
+				return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
+			}
+			_ui_font.reset(ui_font);
+			break;
+		}
 	}
-	_ui_font.reset(ui_font);
 
 	auto instance_result = spawn_instance();
 	if (!instance_result.ok()) {
@@ -138,6 +142,24 @@ std::pair<EditorInstance *, bool> EditorProgram::find_instance(u64 id) {
 constexpr int samples_per_second = 44'100;
 constexpr int buffer_size = samples_per_second / 10;
 
+static Result<SDL_Texture *, std::string> create_invalid_texture(SDL_Renderer *renderer) {
+	SDL_Texture *result = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STATIC, 1, 1);
+	if (result == nullptr) {
+		return err(std::string{SDL_GetError()});
+	}
+
+	SDL_Rect rect{0, 0, result->w, result->h};
+	u32 color = 0xFF00FFFF;
+
+	bool ok = SDL_UpdateTexture(result, &rect, &color, sizeof color);
+	if (!ok) {
+		return err(std::string{SDL_GetError()});
+	}
+
+	return result;
+
+}
+
 Result<Unit, std::string> EditorInstance::init() {
 	SDL_Window *window = SDL_CreateWindow("seq", 800, 600, SDL_WINDOW_RESIZABLE);
 	if (window == nullptr) {
@@ -176,6 +198,24 @@ Result<Unit, std::string> EditorInstance::init() {
 
 	SDL_ResumeAudioStreamDevice(audio_stream);
 
+	for (const auto &res : editor_resources()) {
+		if (res.name.ends_with(".png")) {
+			SDL_Texture *texture = IMG_LoadTexture_IO(renderer, SDL_IOFromConstMem(res.data), true);
+			if (texture == nullptr) {
+				return err(fmt::format("failed to load texture from resource {}: {}", res.name, SDL_GetError()));
+			}
+
+			_textures[res.name].reset(texture);
+		}
+	}
+
+	auto invalid_texture = create_invalid_texture(renderer);
+	if (!invalid_texture.ok()) {
+		return err(fmt::format("failed to make invalid texture: {}", invalid_texture.error()));
+	}
+
+	_invalid_texture.reset(invalid_texture.value());
+
 	return Unit{};
 }
 
@@ -205,7 +245,7 @@ bool EditorInstance::render(EditorProgram &prg) {
 	int screen_w = 0, screen_h = 0;
 	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
 
-	constexpr int toolbar_height = 40;
+	constexpr int toolbar_height = 32;
 
 	_toolbar.render(prg, *this, SDL_FRect{0, 0, float(screen_w), float(screen_h)});
 	_piano_roll.render(prg, *this, SDL_FRect{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)});
@@ -238,7 +278,7 @@ void EditorInstance::handle_event(EditorProgram &, SDL_Event event) {
 		_mouse_buttons &= ~SDL_BUTTON_MASK(event.button.button);
 		break;
 	case SDL_EVENT_MOUSE_MOTION:
-		_mouse_moved.x += event.motion.xrel; 
+		_mouse_moved.x += event.motion.xrel;
 		_mouse_moved.y += event.motion.yrel;
 		_mouse_pos = SDL_FPoint{event.motion.x, event.motion.y};
 		break;
@@ -248,5 +288,13 @@ void EditorInstance::handle_event(EditorProgram &, SDL_Event event) {
 		break;
 	default:
 		break;
+	}
+}
+
+SDL_Texture *EditorInstance::texture(std::string_view name) const {
+	if (auto iter = _textures.find(name); iter != _textures.end()) {
+		return iter->second.get();
+	} else {
+		return _invalid_texture.get();
 	}
 }

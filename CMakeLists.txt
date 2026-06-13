@@ -8,40 +8,50 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 find_package(SDL3 REQUIRED)
 find_package(SDL3_ttf REQUIRED)
+find_package(SDL3_image REQUIRED)
 add_subdirectory(external/fmt)
 
 add_subdirectory(tools)
 
+set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
+set(EDITOR_RESOURCES 
+	OpenSans-Regular.ttf
+	pause.png
+	play.png
+)
+set(EDITOR_RESOURCES_PREFIXED ${EDITOR_RESOURCES})
+list(TRANSFORM EDITOR_RESOURCES_PREFIXED PREPEND ${EDITOR_RES_DIR}/)
+
 add_custom_command(
-	OUTPUT ${PROJECT_BINARY_DIR}/resources.gen.hpp
-	DEPENDS resource_bundler res/OpenSans-Regular.ttf
-	COMMAND resource_bundler ${PROJECT_BINARY_DIR}/resources.gen.hpp OpenSans-Regular.ttf
-	WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/res
+	OUTPUT ${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
+	DEPENDS resource_bundler ${EDITOR_RESOURCES_PREFIXED}
+	COMMAND resource_bundler ${PROJECT_BINARY_DIR}/editor_resources.gen.hpp editor_resources_array ${EDITOR_RESOURCES}
+	WORKING_DIRECTORY ${EDITOR_RES_DIR}
 	VERBATIM
 )
 
 add_executable(seq 
-	src/editor/editor.cpp
-	src/editor/editor.hpp
-	src/editor/piano_roll.cpp
-	src/editor/piano_roll.hpp
-	src/editor/toolbar.cpp
-	src/editor/toolbar.hpp
-	src/core/channel.cpp
 	src/core/channel.hpp
 	src/core/key.cpp
 	src/core/key.hpp
 	src/core/project.cpp
 	src/core/project.hpp
+	src/editor/editor.cpp
+	src/editor/editor.hpp
+	src/editor/piano_roll.cpp
+	src/editor/piano_roll.hpp
+	src/editor/resources.cpp
+	src/editor/resources.hpp
+	src/editor/sdl_util.cpp
+	src/editor/sdl_util.hpp
+	src/editor/toolbar.cpp
+	src/editor/toolbar.hpp
+	src/core/channel.cpp
 	src/misc/misc.hpp
 	src/misc/result.hpp
-	src/resources.cpp
-	src/resources.hpp
-	src/sdl_util.cpp
-	src/sdl_util.hpp
-	${PROJECT_BINARY_DIR}/resources.gen.hpp
+	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 )
-target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf fmt::fmt)
+target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt)
 target_compile_options(seq PRIVATE -Wall -Wextra -Wpedantic)
 
 option(ASAN "Use address sanitizer in Debug Builds" ON)

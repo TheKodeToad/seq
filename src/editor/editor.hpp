@@ -2,7 +2,8 @@
 
 #include <cassert>
 #include <cstdint>
-#include <string>
+#include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -13,10 +14,10 @@
 #include <SDL3/SDL_scancode.h>
 
 #include "piano_roll.hpp"
+#include "sdl_util.hpp"
 #include "src/core/channel.hpp"
 #include "src/core/project.hpp"
 #include "src/misc/result.hpp"
-#include "src/sdl_util.hpp"
 #include "toolbar.hpp"
 
 class EditorInstance;
@@ -27,7 +28,7 @@ struct TTF_TextEngine;
 
 struct ColorScheme {
 	SDL_Color bg{};
-	SDL_Color piano_key{}, piano_key_hover;
+	SDL_Color piano_key{}, piano_key_hover{};
 	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
 	SDL_Color piano_roll_bg{};
 	SDL_Color piano_roll_grid{};
@@ -83,6 +84,8 @@ public:
 		return _text_engine.get();
 	}
 
+	SDL_Texture *texture(std::string_view name) const;
+
 	double delta_time() const {
 		return _delta_time;
 	}
@@ -128,6 +131,9 @@ private:
 	UniqueSDLPtr<SDL_Renderer> _renderer;
 	UniqueSDLPtr<TTF_TextEngine> _text_engine;
 	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
+
+	std::unordered_map<std::string_view, UniqueSDLPtr<SDL_Texture>> _textures;
+	UniqueSDLPtr<SDL_Texture> _invalid_texture;
 
 	std::uint64_t _last_timestamp = 0;
 	double _delta_time = 0;

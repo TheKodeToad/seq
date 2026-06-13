@@ -1,11 +1,18 @@
 #pragma once
 
+#include <utility>
+
 #include "misc.hpp"
 
 template <typename T>
 struct ErrMarker {
 	T val;
 };
+
+template <typename T>
+inline ErrMarker<T> err(T val) {
+	return ErrMarker<T>{std::move(val)};
+}
 
 // Result represents a success or error value.
 // Unlike std::expected, * and -> are not supported.
@@ -121,8 +128,3 @@ private:
 		TErr _err;
 	};
 };
-
-template <typename T>
-inline ErrMarker<T> err(T val) {
-	return ErrMarker<T>{std::move(val)};
-}

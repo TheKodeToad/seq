@@ -1,7 +1,7 @@
 #include <fstream>
 #include <iostream>
 
-static bool write_resource_bundle(std::ostream &out, char **resources, int resource_count) {
+static bool write_resources_header(std::ostream &out, const char *identifier, char **resources, int resource_count) {
 	for (int i = 0; i < resource_count; ++i) {
 		const char *resource_name = resources[i];
 		std::ifstream resource{resource_name};
@@ -10,29 +10,35 @@ static bool write_resource_bundle(std::ostream &out, char **resources, int resou
 			return false;
 		}
 
-		out << '{';
-		out << '"' << resource_name << '"';
-		out << ',';
+		out << "static const auto " << identifier << "_data_" << i << " = std::to_array<char>({";
 
 		char buf[8192];
-		size_t total = 0;
+		std::size_t total = 0;
 
-		out << '{';
 		while (!resource.eof()) {
 			resource.read(buf, sizeof buf);
-			for (size_t i = 0; i < resource.gcount(); ++i) {
+			for (std::size_t i = 0; i < resource.gcount(); ++i) {
 				out << int(buf[i]) << ',';
 			}
 		}
 
-		out << '}';
-
-		out << '}';
+		out << "});";
 
 		if (out.bad()) {
-			std::cerr << "error copying resource data to bundle\n";
+			std::cerr << "error copying resource data to header\n";
 			return false;
 		}
+	}
+
+	out << "static const auto " << identifier << " = std::to_array<Resource>({";
+	for (int i = 0; i < resource_count; ++i) {
+		out << "{\"" << resources[i] << "\", " << identifier << "_data_" << i << "},";
+	}
+	out << "});";
+
+	if (out.bad()) {
+		std::cerr << "error writing resource array to header\n";
+		return false;
 	}
 
 	return true;
@@ -43,11 +49,12 @@ int main(int argc, char **argv) {
 	++argv;
 
 	if (argc < 2) {
-		fprintf(stderr, "usage: <output> <resource>...\n");
+		std::cerr << "usage: <output> <identifier> <resource>...\n";
 		return EXIT_FAILURE;
 	}
 
 	const char *out_filename = argv[0];
+	const char *identifier = argv[1];
 
 	std::ofstream out{out_filename};
 	if (!out.is_open()) {
@@ -55,7 +62,7 @@ int main(int argc, char **argv) {
 		return EXIT_FAILURE;
 	}
 
-	bool success = write_resource_bundle(out, &argv[1], argc - 1);
+	bool success = write_resources_header(out, identifier, argv + 2, argc - 2);
 
 	// NOTE: we're only bothering to close this file to make sure everything is written
 	out.clear(out.rdstate() & ~std::ios::failbit);

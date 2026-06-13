@@ -7,9 +7,9 @@
 
 #include "editor.hpp"
 #include "piano_roll.hpp"
+#include "sdl_util.hpp"
 #include "src/core/key.hpp"
 #include "src/misc/misc.hpp"
-#include "src/sdl_util.hpp"
 
 void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 	handle_scroll(inst, bounds);
