@@ -44,15 +44,19 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 	SDL_SetRenderDrawColor(inst.renderer(), prg.colors().bg);
 	SDL_RenderFillRect(inst.renderer(), &ctx.bounds);
 
-	std::string_view icon = inst.playing ? "pause.png" : "play.png";
+	std::string_view icon = inst.playing() ? "pause.png" : "play.png";
 	bool play_pause_pressed = toolbar_button(ctx, icon);
 	if (play_pause_pressed) {
-		inst.playing = !inst.playing;
+		if (inst.playing()) {
+			inst.pause();
+		} else {
+			inst.play();	
+		}
 	}
 
 	bool rewind_pressed = toolbar_button(ctx, "rewind.png");
 	if (rewind_pressed) {
-		inst.playing = false;
+		inst.pause();
 		inst.move_playhead(0);
 	}
 }

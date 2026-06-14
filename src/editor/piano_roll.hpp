@@ -6,7 +6,7 @@
 #include "src/core/key.hpp"
 #include "src/misc/misc.hpp"
 
-class Channel;
+class ChannelState;
 class EditorProgram;
 class EditorInstance;
 struct SDL_Renderer;
@@ -39,9 +39,9 @@ private:
 	template <typename T>
 	void for_each_row(SDL_FRect bounds, const T &func) const;
 
-	void replace_preview_key(Channel &channel, KeyIndex key);
+	void replace_preview_key(ChannelState &channel, KeyIndex key);
 
-	void clear_preview_key(Channel &channel);
+	void clear_preview_key(ChannelState &channel);
 
 	TTF_Text *make_key_text(EditorProgram &prg, EditorInstance &inst, KeyIndex idx, const Key &key);
 

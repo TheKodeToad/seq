@@ -5,11 +5,12 @@
 #include <vector>
 
 #include "key.hpp"
+#include "src/core/sound.hpp"
 #include "src/misc/misc.hpp"
 
-class ProjectTrack {
+class ProjectChannel {
 public:
-	ProjectTrack();
+	ProjectChannel();
 
 	using NoteDuration = u8;
 	static constexpr NoteDuration note_duration_max = std::numeric_limits<NoteDuration>::max();
@@ -29,12 +30,18 @@ public:
 
 	void remove_note(int start_col, int idx);
 
+	Voice voice{VoiceType::sawtooth};
+
 private:
 	std::vector<Column> _grid;
 };
 
 class Project {
 public:
-	ProjectTrack main_track;
-	int bpm;
+	ProjectChannel main_channel;
+	int bpm = 480;
+
+	int samples_per_beat(int samples_per_second) const {
+		return samples_per_second * 60 / bpm;
+	}
 };

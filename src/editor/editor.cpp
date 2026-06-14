@@ -318,28 +318,32 @@ SDL_Texture *EditorInstance::texture(std::string_view name) const {
 	}
 }
 
-void EditorInstance::tick_playhead() {
-	if (!playing) {
-		return;
-	}
-	++_playhead_sub;
+static void play_notes_at_playhead(EditorInstance &inst) {
+	int beat_rate = inst.project.samples_per_beat(samples_per_second);
 
-	if (_playhead_sub > (samples_per_second / 8)) {
-		++_playhead;
-		_playhead_sub = 0;
-
-		for (auto idx = KeyIndex(0); idx <= key_index_max; ++idx) {
-			main_channel.release_key(idx);
+	for (auto note : inst.project.main_channel.notes_starting_at(inst.playhead())) {
+		if (note.duration == 0) {
+			continue;
 		}
 
-		for (auto note : project.main_track.notes_starting_at(_playhead)) {
-			if (note.duration == 0) {
-				continue;
-			}
-			main_channel.press_key(note.key, 0.1);
-		}
-
+		inst.main_channel.press_key(note.key, 0.1, beat_rate * note.duration);
 	}
+}
+
+void EditorInstance::play() {
+	_playing = true;
+	play_notes_at_playhead(*this);
+
+}
+
+void EditorInstance::pause() {
+	_playing = false;
+	main_channel.release_all();
+}
+
+float EditorInstance::playhead_fractional() const {
+	float sub = float(_playhead_sub) / float(project.samples_per_beat(samples_per_second));
+	return float(_playhead) + sub;
 }
 
 void EditorInstance::update_sound() {
@@ -349,10 +353,25 @@ void EditorInstance::update_sound() {
 		std::vector<i16> samples(needed);
 
 		for (int i = 0; i < needed; ++i) {
-			samples[i] = main_channel.next_sample(samples_per_second);
+			samples[i] = main_channel.next_sample(samples_per_second, project.main_channel.voice);
 			tick_playhead();
 		}
 
 		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(samples.size() * sizeof(int16_t)));
+	}
+}
+
+void EditorInstance::tick_playhead() {
+	if (!playing()) {
+		return;
+	}
+	++_playhead_sub;
+
+	int beat_rate = project.samples_per_beat(samples_per_second);
+	if (_playhead_sub > beat_rate) {
+		++_playhead;
+		_playhead_sub = 0;
+
+		play_notes_at_playhead(*this);
 	}
 }

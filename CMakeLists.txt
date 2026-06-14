@@ -32,11 +32,12 @@ add_custom_command(
 )
 
 add_executable(seq 
-	src/core/channel.hpp
 	src/core/key.cpp
 	src/core/key.hpp
 	src/core/project.cpp
 	src/core/project.hpp
+	src/core/sound.hpp
+	src/core/sound.cpp
 	src/editor/editor.cpp
 	src/editor/editor.hpp
 	src/editor/piano_roll.cpp
@@ -47,7 +48,6 @@ add_executable(seq
 	src/editor/sdl_util.hpp
 	src/editor/toolbar.cpp
 	src/editor/toolbar.hpp
-	src/core/channel.cpp
 	src/misc/misc.hpp
 	src/misc/result.hpp
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp

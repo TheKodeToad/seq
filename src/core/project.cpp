@@ -2,13 +2,13 @@
 
 #include "project.hpp"
 
-ProjectTrack::ProjectTrack() {
+ProjectChannel::ProjectChannel() {
 #ifdef NDEBUG
 	_grid.reserve(4096);
 #endif
 }
 
-ProjectTrack::Column ProjectTrack::notes_starting_at(int col) const {
+ProjectChannel::Column ProjectChannel::notes_starting_at(int col) const {
 	if (col >= int(_grid.size())) {
 		return {};
 	}
@@ -16,7 +16,7 @@ ProjectTrack::Column ProjectTrack::notes_starting_at(int col) const {
 	return _grid[col];
 }
 
-void ProjectTrack::place_note(int col, Note note) {
+void ProjectChannel::place_note(int col, Note note) {
 	if (col >= int(_grid.size())) {
 		_grid.resize(col + 1);
 	}
@@ -41,6 +41,6 @@ void ProjectTrack::place_note(int col, Note note) {
 	}
 }
 
-void ProjectTrack::remove_note(int col, int idx) {
+void ProjectChannel::remove_note(int col, int idx) {
 	_grid[col][idx].duration = 0;
 }

@@ -15,8 +15,8 @@
 
 #include "piano_roll.hpp"
 #include "sdl_util.hpp"
-#include "src/core/channel.hpp"
 #include "src/core/project.hpp"
+#include "src/core/sound.hpp"
 #include "src/misc/result.hpp"
 
 class EditorInstance;
@@ -126,14 +126,22 @@ public:
 		return _mouse_wheel;
 	}
 
-	Channel main_channel;
+	ChannelState main_channel;
 	Project project;
 
-	bool playing = false;
+	bool playing() const {
+		return _playing;
+	}
+
+	void play();
+
+	void pause();
 
 	int playhead() const {
 		return _playhead;
 	}
+
+	float playhead_fractional() const;
 
 	void move_playhead(int pos) {
 		_playhead = pos;
@@ -166,6 +174,7 @@ private:
 	SDL_FPoint _mouse_moved{0, 0};
 	SDL_FPoint _mouse_wheel{0, 0};
 
+	bool _playing = false;
 	int _playhead = 0;
 	int _playhead_sub = 0;
 
