@@ -18,6 +18,7 @@ int main(int argc, const char **argv) {
 #ifndef NDEBUG
 	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
 #endif
+	SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
 
 	bool ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO);
 	if (!ok) {
@@ -49,6 +50,7 @@ Result<Unit, std::string> EditorProgram::init() {
 
 	_colors = ColorScheme{
 		.bg = {30, 30, 30, 255},
+		.bg_hover = {60, 60, 60, 255},
 		.fg = {255, 255, 255, 255},
 		.piano_key = {255, 255, 255, 255},
 		.piano_key_hover = {230, 230, 230, 255},
@@ -251,7 +253,7 @@ bool EditorInstance::render(EditorProgram &prg) {
 	toolbar(prg, *this, SDL_FRect{0, 0, float(screen_w), float(screen_h)});
 	_piano_roll.render(prg, *this, SDL_FRect{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)});
 
-	SDL_RenderDebugTextFormat(renderer(), 0, 0, "FPS: %d", _fps);
+	// SDL_RenderDebugTextFormat(renderer(), 0, 0, "FPS: %d", _fps);
 
 	SDL_RenderPresent(renderer());
 
@@ -316,6 +318,30 @@ SDL_Texture *EditorInstance::texture(std::string_view name) const {
 	}
 }
 
+void EditorInstance::tick_playhead() {
+	if (!playing) {
+		return;
+	}
+	++_playhead_sub;
+
+	if (_playhead_sub > (samples_per_second / 8)) {
+		++_playhead;
+		_playhead_sub = 0;
+
+		for (auto idx = KeyIndex(0); idx <= key_index_max; ++idx) {
+			main_channel.release_key(idx);
+		}
+
+		for (auto note : project.main_track.notes_starting_at(_playhead)) {
+			if (note.duration == 0) {
+				continue;
+			}
+			main_channel.press_key(note.key, 0.1);
+		}
+
+	}
+}
+
 void EditorInstance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < buffer_size) {
@@ -324,14 +350,7 @@ void EditorInstance::update_sound() {
 
 		for (int i = 0; i < needed; ++i) {
 			samples[i] = main_channel.next_sample(samples_per_second);
-
-			if (playing) {
-				++_playhead_sub;
-				if (_playhead_sub > samples_per_second) {
-					++_playhead;
-					_playhead_sub = 0;
-				}
-			}
+			tick_playhead();
 		}
 
 		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(samples.size() * sizeof(int16_t)));

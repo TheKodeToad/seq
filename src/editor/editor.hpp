@@ -26,7 +26,7 @@ struct TTF_Font;
 struct TTF_TextEngine;
 
 struct ColorScheme {
-	SDL_Color bg{}, fg{};
+	SDL_Color bg{}, bg_hover{}, fg{};
 	SDL_Color piano_key{}, piano_key_hover{};
 	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
 	SDL_Color piano_roll_bg{};
@@ -135,8 +135,14 @@ public:
 		return _playhead;
 	}
 
+	void move_playhead(int pos) {
+		_playhead = pos;
+		_playhead_sub = 0;
+	}
+
 private:
 	void update_sound();
+	void tick_playhead();
 
 	UniqueSDLPtr<SDL_Window> _window;
 	UniqueSDLPtr<SDL_Renderer> _renderer;

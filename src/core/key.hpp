@@ -26,7 +26,7 @@ constexpr auto key_index_max = KeyIndex((12 * 9) - 1);
 
 template <typename T>
 bool valid_key_index(T value) {
-	return value >= 0 && value <= T(key_index_max);
+	return value >= T(0) && value <= T(key_index_max);
 }
 
 inline KeyIndex &operator++(KeyIndex &idx) {
