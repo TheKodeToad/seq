@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <cstddef>
 
 #include "key.hpp"
 #include "src/misc/misc.hpp"

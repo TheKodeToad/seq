@@ -126,7 +126,6 @@ public:
 		return _mouse_wheel;
 	}
 
-	ChannelState main_channel;
 	Project project;
 
 	bool playing() const {

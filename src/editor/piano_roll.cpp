@@ -278,21 +278,6 @@ void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	SDL_SetRenderDrawColor(inst.renderer(), 50, 50, 225, 255);
 	SDL_RenderRect(inst.renderer(), &bounds);
 
-	constexpr float handle_padding = 2;
-	constexpr float handle_width = 2;
-
-	SDL_FRect left_handle{
-		bounds.x + handle_padding,
-		bounds.y + handle_padding,
-		handle_width,
-		bounds.h - (handle_padding * 2),
-	};
-	SDL_FRect right_handle = left_handle;
-	right_handle.x = bounds.x + bounds.w - handle_padding - handle_width;
-
-	SDL_RenderFillRect(inst.renderer(), &left_handle);
-	SDL_RenderFillRect(inst.renderer(), &right_handle);
-
 	constexpr int min_width_for_label = 34;
 	if (!valid_key_index(row) || bounds.w < min_width_for_label) {
 		return;
@@ -308,7 +293,7 @@ void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 
 	TTF_DrawRendererText(
 		text,
-		std::round(bounds.x + (handle_padding * 2) + handle_width),
+		std::round(bounds.x + 3),
 		std::round(bounds.y + (bounds.h - float(font_height)) / 2)
 	);
 }
