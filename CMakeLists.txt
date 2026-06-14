@@ -15,7 +15,7 @@ add_subdirectory(tools)
 
 set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
 set(EDITOR_RESOURCES 
-	OpenSans-Regular.ttf
+	ui_font.ttf
 	pause.png
 	play.png
 )

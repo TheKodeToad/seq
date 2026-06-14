@@ -2,13 +2,14 @@
 #include <cstdlib>
 
 #include <SDL3/SDL.h>
-#include <SDL3_ttf/SDL_ttf.h>
 #include <SDL3_image/SDL_image.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <fmt/base.h>
 #include <fmt/format.h>
 
 #include "editor.hpp"
 #include "resources.hpp"
+#include "src/editor/toolbar.hpp"
 #include "src/misc/result.hpp"
 
 int main(int argc, const char **argv) {
@@ -35,7 +36,7 @@ int main(int argc, const char **argv) {
 	EditorProgram prg;
 
 	auto init_result = prg.init();
-	if (!init_result.ok()) {
+	if (!init_result.is_ok()) {
 		fmt::println(stderr, "EditorProgram::init failed: {}", init_result.error());
 		return EXIT_FAILURE;
 	}
@@ -46,16 +47,19 @@ int main(int argc, const char **argv) {
 Result<Unit, std::string> EditorProgram::init() {
 	_instances.reserve(128);
 
-	_colors.bg = SDL_Color{30, 30, 30, 255};
-	_colors.piano_key = SDL_Color{255, 255, 255, 255};
-	_colors.piano_key_hover = SDL_Color{230, 230, 230, 255};
-	_colors.piano_key_sharp = SDL_Color{0, 0, 0, 255};
-	_colors.piano_key_sharp_hover = SDL_Color{50, 50, 50, 255};
-	_colors.piano_roll_bg = SDL_Color{50, 50, 50, 255};
-	_colors.piano_roll_grid = SDL_Color{0, 0, 0, 255};
+	_colors = ColorScheme{
+		.bg = {30, 30, 30, 255},
+		.fg = {255, 255, 255, 255},
+		.piano_key = {255, 255, 255, 255},
+		.piano_key_hover = {230, 230, 230, 255},
+		.piano_key_sharp = {0, 0, 0, 255},
+		.piano_key_sharp_hover = {50, 50, 50, 255},
+		.piano_roll_bg = {50, 50, 50, 255},
+		.piano_roll_grid = {0, 0, 0, 255},
+	};
 
 	for (const auto &res : editor_resources()) {
-		if (res.name == "OpenSans-Regular.ttf") {
+		if (res.name == "ui_font.ttf") {
 			TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 11);
 			if (ui_font == nullptr) {
 				return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
@@ -65,8 +69,12 @@ Result<Unit, std::string> EditorProgram::init() {
 		}
 	}
 
+	if (_ui_font == nullptr) {
+		return err(std::string{"ui font not found"});
+	}
+
 	auto instance_result = spawn_instance();
-	if (!instance_result.ok()) {
+	if (!instance_result.is_ok()) {
 		return err(fmt::format("failed to spawn initial instance: {}", instance_result.error()));
 	}
 
@@ -121,7 +129,7 @@ Result<Unit, std::string> EditorProgram::spawn_instance() {
 	auto &instance = _instances.emplace_back();
 
 	auto init_result = instance.init();
-	if (!init_result.ok()) {
+	if (!init_result.is_ok()) {
 		_instances.pop_back();
 		return err(init_result.error());
 	}
@@ -157,14 +165,12 @@ static Result<SDL_Texture *, std::string> create_invalid_texture(SDL_Renderer *r
 	}
 
 	return result;
-
 }
 
 Result<Unit, std::string> EditorInstance::init() {
 	SDL_Window *window = SDL_CreateWindow("seq", 800, 600, SDL_WINDOW_RESIZABLE);
 	if (window == nullptr) {
 		return err(fmt::format("failed to create window: {}", SDL_GetError()));
-#include "toolbar.hpp"
 	}
 	_window.reset(window);
 
@@ -205,12 +211,14 @@ Result<Unit, std::string> EditorInstance::init() {
 				return err(fmt::format("failed to load texture from resource {}: {}", res.name, SDL_GetError()));
 			}
 
+			SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+
 			_textures[res.name].reset(texture);
 		}
 	}
 
 	auto invalid_texture = create_invalid_texture(renderer);
-	if (!invalid_texture.ok()) {
+	if (!invalid_texture.is_ok()) {
 		return err(fmt::format("failed to make invalid texture: {}", invalid_texture.error()));
 	}
 
@@ -224,20 +232,13 @@ bool EditorInstance::render(EditorProgram &prg) {
 		return false;
 	}
 
-	_delta_time = double(SDL_GetTicksNS() - _last_timestamp) / 1'000'000'000.0;
-	_last_timestamp = SDL_GetTicksNS();
-
-	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
-	if (queued < buffer_size) {
-		int needed = buffer_size - queued;
-		std::vector<i16> samples(needed);
-
-		for (int i = 0; i < needed; ++i) {
-			samples[i] = main_channel.next_sample(samples_per_second);
-		}
-
-		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(samples.size() * sizeof(int16_t)));
+	u64 pre_frame_ns = SDL_GetTicksNS();
+	if (_last_timestamp != 0) {
+		_delta_time = double(pre_frame_ns - _last_timestamp) / 1'000'000'000.0;
 	}
+	_last_timestamp = pre_frame_ns;
+
+	update_sound();
 
 	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
 	SDL_RenderClear(renderer());
@@ -247,14 +248,30 @@ bool EditorInstance::render(EditorProgram &prg) {
 
 	constexpr int toolbar_height = 32;
 
-	_toolbar.render(prg, *this, SDL_FRect{0, 0, float(screen_w), float(screen_h)});
+	toolbar(prg, *this, SDL_FRect{0, 0, float(screen_w), float(screen_h)});
 	_piano_roll.render(prg, *this, SDL_FRect{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)});
+
+	SDL_RenderDebugTextFormat(renderer(), 0, 0, "FPS: %d", _fps);
 
 	SDL_RenderPresent(renderer());
 
 	_pressed_mouse_buttons = 0;
 	_mouse_wheel = SDL_FPoint{0, 0};
 	_mouse_moved = SDL_FPoint{0, 0};
+
+	u32 post_frame_ms = SDL_GetTicks();
+
+	if (_last_fps_sample == 0) {
+		_last_fps_sample = post_frame_ms;
+	}
+
+	++_fps_counter;
+	if (SDL_GetTicks() - _last_fps_sample >= 1000) {
+		_last_fps_sample = post_frame_ms;
+		_fps = _fps_counter;
+		_fps_counter = 0;
+	}
+
 	return true;
 }
 
@@ -296,5 +313,27 @@ SDL_Texture *EditorInstance::texture(std::string_view name) const {
 		return iter->second.get();
 	} else {
 		return _invalid_texture.get();
+	}
+}
+
+void EditorInstance::update_sound() {
+	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
+	if (queued < buffer_size) {
+		int needed = buffer_size - queued;
+		std::vector<i16> samples(needed);
+
+		for (int i = 0; i < needed; ++i) {
+			samples[i] = main_channel.next_sample(samples_per_second);
+
+			if (playing) {
+				++_playhead_sub;
+				if (_playhead_sub > samples_per_second) {
+					++_playhead;
+					_playhead_sub = 0;
+				}
+			}
+		}
+
+		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(samples.size() * sizeof(int16_t)));
 	}
 }

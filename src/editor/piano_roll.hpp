@@ -1,21 +1,49 @@
 #pragma once
 
-#include "src/core/key.hpp"
+#include <array>
 
+#include "sdl_util.hpp"
+#include "src/core/key.hpp"
+#include "src/misc/misc.hpp"
+
+class Channel;
 class EditorProgram;
 class EditorInstance;
 struct SDL_Renderer;
 struct SDL_FPoint;
 struct SDL_FRect;
+struct TTF_Text;
 
 class PianoRoll {
 public:
 	void render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
 
 private:
-	void render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) const;
+	void render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+
 	void render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+
+	void render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row);
+
 	void handle_scroll(EditorInstance &inst, SDL_FRect bounds);
+
+	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
+
+	int hovered_col(SDL_FPoint mouse_pos, SDL_FRect bounds) const;
+
+	int hovered_row(SDL_FPoint mouse_pos, SDL_FRect bounds) const;
+
+	template <typename T>
+	void for_each_col(SDL_FRect bounds, const T &func) const;
+
+	template <typename T>
+	void for_each_row(SDL_FRect bounds, const T &func) const;
+
+	void replace_preview_key(Channel &channel, KeyIndex key);
+
+	void clear_preview_key(Channel &channel);
+
+	TTF_Text *make_key_text(EditorProgram &prg, EditorInstance &inst, KeyIndex idx, const Key &key);
 
 	int _x_scale = 35;
 	int _y_scale = 15;
@@ -30,23 +58,8 @@ private:
 	int _target_x_scroll = _x_scroll;
 	int _target_y_scroll = _y_scroll;
 
-	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
-
-	int hovered_col(SDL_FPoint mouse_pos, SDL_FRect bounds) const;
-
-	int hovered_row(SDL_FPoint mouse_pos, SDL_FRect bounds) const;
-
-	template <typename T>
-	void for_each_col(SDL_FRect bounds, const T &func) const;
-
-	template <typename T>
-	void for_each_row(SDL_FRect bounds, const T &func) const;
-
 	bool _playing_preview_key = false;
 	KeyIndex _preview_key{0};
-
-	void replace_preview_key(EditorInstance &inst, KeyIndex key);
-	void clear_preview_key(EditorInstance &inst);
 
 	int _last_note_extent = 0;
 	bool _has_floating_note = false;
@@ -54,4 +67,6 @@ private:
 	int _floating_note_row = 0;
 	int _floating_note_extent = 0;
 	bool _floating_note_extent_changed = false;
+
+	std::array<UniqueSDLPtr<TTF_Text>, usize(key_index_max) + 1> _key_text_cache{};
 };

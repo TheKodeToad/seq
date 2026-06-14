@@ -97,27 +97,27 @@ public:
 		return *this;
 	}
 
-	bool ok() const {
+	bool is_ok() const {
 		return _is_ok;
 	}
 
 	TValue &value() {
-		assert(ok());
+		assert(is_ok());
 		return _val;
 	}
 
 	const TValue &value() const {
-		assert(ok());
+		assert(is_ok());
 		return _val;
 	}
 
 	TErr &error() {
-		assert(!ok());
+		assert(!is_ok());
 		return _err;
 	}
 
 	const TErr &error() const {
-		assert(!ok());
+		assert(!is_ok());
 		return _err;
 	}
 

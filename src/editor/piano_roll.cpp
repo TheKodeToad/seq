@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -18,9 +19,9 @@ void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bound
 	bool should_play_preview = (SDL_PointInRectFloat(&inst.mouse_pos(), &bounds) && inst.mouse_button_pressed(SDL_BUTTON_LEFT))
 		|| (inst.mouse_button_down(SDL_BUTTON_LEFT) && _playing_preview_key);
 	if (should_play_preview && valid_key_index(hovered_row)) {
-		replace_preview_key(inst, KeyIndex(hovered_row));
+		replace_preview_key(inst.main_channel, KeyIndex(hovered_row));
 	} else {
-		clear_preview_key(inst);
+		clear_preview_key(inst.main_channel);
 	}
 
 	constexpr int keys_width = 40;
@@ -48,7 +49,7 @@ void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bound
 	SDL_SetRenderDrawColor(inst.renderer(), 255, 255, 255, 255);
 }
 
-void PianoRoll::render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) const {
+void PianoRoll::render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 	SDL_Rect bounds_rect{
 		int(bounds.x),
 		int(bounds.y),
@@ -87,18 +88,7 @@ void PianoRoll::render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 
 		SDL_RenderFillRect(inst.renderer(), &key_rect);
 
-		std::string key_display_name = key.display_name();
-		TTF_Text *text = TTF_CreateText(
-			inst.text_engine(),
-			prg.ui_font(),
-			key_display_name.c_str(),
-			key_display_name.length()
-		);
-		if (text == nullptr) {
-			// FIXME: is there a better error handling strategy here?
-			throw std::runtime_error{fmt::format("TTF_CreateText failed: {}", SDL_GetError())};
-		}
-		AT_SCOPE_END([&] { TTF_DestroyText(text); });
+		TTF_Text *text = make_key_text(prg, inst, key_idx, key);
 		int font_height = TTF_GetFontHeight(prg.ui_font());
 
 		SDL_Color key_fg_color;
@@ -134,57 +124,6 @@ SDL_FRect PianoRoll::note_bounds(SDL_FRect grid_bounds, int col, int row, int wi
 	return result;
 }
 
-static void render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row) {
-	SDL_SetRenderDrawColor(inst.renderer(), 80, 80, 255, 255);
-	SDL_RenderFillRect(inst.renderer(), &bounds);
-
-	SDL_SetRenderDrawColor(inst.renderer(), 50, 50, 225, 255);
-	SDL_RenderRect(inst.renderer(), &bounds);
-
-	constexpr float handle_padding = 2;
-	constexpr float handle_width = 2;
-
-	SDL_FRect left_handle{
-		bounds.x + handle_padding,
-		bounds.y + handle_padding,
-		handle_width,
-		bounds.h - (handle_padding * 2),
-	};
-	SDL_FRect right_handle = left_handle;
-	right_handle.x = bounds.x + bounds.w - handle_padding - handle_width;
-
-	SDL_RenderFillRect(inst.renderer(), &left_handle);
-	SDL_RenderFillRect(inst.renderer(), &right_handle);
-
-	constexpr int min_width_for_label = 34;
-	if (!valid_key_index(row) || bounds.w < min_width_for_label) {
-		return;
-	}
-
-	auto key_idx = KeyIndex(row);
-	const Key &key = key_by_index(key_idx);
-
-	std::string key_display_name = key.display_name();
-	TTF_Text *text = TTF_CreateText(
-		inst.text_engine(),
-		prg.ui_font(),
-		key_display_name.data(),
-		key_display_name.length()
-	);
-	if (text == nullptr) {
-		// FIXME: is there a better error handling strategy here?
-		throw std::runtime_error{fmt::format("TTF_CreateText failed: {}", SDL_GetError())};
-	}
-	AT_SCOPE_END([&] { TTF_DestroyText(text); });
-	int font_height = TTF_GetFontHeight(prg.ui_font());
-
-	TTF_DrawRendererText(
-		text,
-		std::round(bounds.x + (handle_padding * 2) + handle_width),
-		std::round(bounds.y + (bounds.h - float(font_height)) / 2)
-	);
-}
-
 void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 	SDL_Rect bounds_rect{
 		int(bounds.x),
@@ -196,6 +135,8 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	AT_SCOPE_END([&] { SDL_SetRenderClipRect(inst.renderer(), nullptr); });
 
 	ProjectTrack &track = inst.project.main_track;
+
+	// draw grid lines
 
 	SDL_SetRenderDrawColor(inst.renderer(), prg.colors().piano_roll_bg);
 	SDL_RenderFillRect(inst.renderer(), &bounds);
@@ -232,6 +173,14 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 
 			SDL_FRect note_bounds = this->note_bounds(bounds, col, int(note.key), note.duration);
 
+			if (note_bounds.y + note_bounds.h < bounds.y) {
+				continue;
+			}
+
+			if (note_bounds.y > bounds.y + bounds.h) {
+				continue;
+			}
+
 			if (
 				inst.mouse_button_down(SDL_BUTTON_RIGHT)
 				&& SDL_PointInRectFloat(&inst.mouse_pos(), &note_bounds)
@@ -245,6 +194,8 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 
 		return true;
 	});
+
+	// update/render floating note
 
 	int hovered_col = this->hovered_col(inst.mouse_pos(), bounds);
 	int hovered_row = this->hovered_row(inst.mouse_pos(), bounds);
@@ -302,6 +253,64 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 		SDL_FRect note_bounds = this->note_bounds(bounds, note_start_col, _floating_note_row, std::abs(_floating_note_extent) + 1);
 		render_note(prg, inst, note_bounds, _floating_note_row);
 	}
+
+	// render playhead
+
+	constexpr int playhead_thickness = 1;
+	int playhead_x = _x_scale * inst.playhead() - _x_scroll;
+
+	if (playhead_x + playhead_thickness >= 0) {
+		SDL_FRect playhead_bounds{
+			bounds.x + float(playhead_x - playhead_thickness),
+			bounds.y,
+			playhead_thickness * 2,
+			bounds.h,
+		};
+		SDL_SetRenderDrawColor(inst.renderer(), 80, 255, 80, 255);
+		SDL_RenderFillRect(inst.renderer(), &playhead_bounds);
+	}
+}
+
+void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row) {
+	SDL_SetRenderDrawColor(inst.renderer(), 80, 80, 255, 255);
+	SDL_RenderFillRect(inst.renderer(), &bounds);
+
+	SDL_SetRenderDrawColor(inst.renderer(), 50, 50, 225, 255);
+	SDL_RenderRect(inst.renderer(), &bounds);
+
+	constexpr float handle_padding = 2;
+	constexpr float handle_width = 2;
+
+	SDL_FRect left_handle{
+		bounds.x + handle_padding,
+		bounds.y + handle_padding,
+		handle_width,
+		bounds.h - (handle_padding * 2),
+	};
+	SDL_FRect right_handle = left_handle;
+	right_handle.x = bounds.x + bounds.w - handle_padding - handle_width;
+
+	SDL_RenderFillRect(inst.renderer(), &left_handle);
+	SDL_RenderFillRect(inst.renderer(), &right_handle);
+
+	constexpr int min_width_for_label = 34;
+	if (!valid_key_index(row) || bounds.w < min_width_for_label) {
+		return;
+	}
+
+	auto key_idx = KeyIndex(row);
+	const Key &key = key_by_index(key_idx);
+
+	TTF_Text *text = make_key_text(prg, inst, key_idx, key);
+	int font_height = TTF_GetFontHeight(prg.ui_font());
+
+	TTF_SetTextColor(text, prg.colors().fg);
+
+	TTF_DrawRendererText(
+		text,
+		std::round(bounds.x + (handle_padding * 2) + handle_width),
+		std::round(bounds.y + (bounds.h - float(font_height)) / 2)
+	);
 }
 
 void PianoRoll::handle_scroll(EditorInstance &inst, SDL_FRect bounds) {
@@ -342,11 +351,11 @@ void PianoRoll::handle_scroll(EditorInstance &inst, SDL_FRect bounds) {
 
 	_x_scroll_anim = step_scroll(_x_scroll_anim, _target_x_scroll, inst.delta_time());
 	_y_scroll_anim = step_scroll(_y_scroll_anim, _target_y_scroll, inst.delta_time());
-	_x_scroll = int(std::ceil(_x_scroll_anim));
-	_y_scroll = int(std::ceil(_y_scroll_anim));
+	_x_scroll = int(std::floor(_x_scroll_anim));
+	_y_scroll = int(std::floor(_y_scroll_anim));
 
 	_x_scale_anim = step_scroll(_x_scale_anim, _target_x_scale, inst.delta_time());
-	_x_scale = int(std::ceil(_x_scale_anim));
+	_x_scale = int(std::floor(_x_scale_anim));
 }
 
 int PianoRoll::hovered_col(SDL_FPoint mouse_pos, SDL_FRect bounds) const {
@@ -379,19 +388,43 @@ void PianoRoll::for_each_row(SDL_FRect bounds, const T &func) const {
 	}
 }
 
-void PianoRoll::replace_preview_key(EditorInstance &inst, KeyIndex key) {
+void PianoRoll::replace_preview_key(Channel &channel, KeyIndex key) {
 	if (!_playing_preview_key || key != _preview_key) {
-		clear_preview_key(inst);
+		clear_preview_key(channel);
 
-		inst.main_channel.press_key(key, .1);
+		channel.press_key(key, .1);
 		_preview_key = key;
 		_playing_preview_key = true;
 	}
 }
 
-void PianoRoll::clear_preview_key(EditorInstance &inst) {
+void PianoRoll::clear_preview_key(Channel &channel) {
 	if (_playing_preview_key) {
-		inst.main_channel.release_key(_preview_key);
+		channel.release_key(_preview_key);
 		_playing_preview_key = false;
 	}
+}
+
+// make_key_text prepares key text for rendering, caching the result (with a lot of notes in view it can become very laggy).
+TTF_Text *PianoRoll::make_key_text(EditorProgram &prg, EditorInstance &inst, KeyIndex idx, const Key &key) {
+	auto &entry = _key_text_cache[usize(idx)];
+
+	if (entry == nullptr) {
+		std::string display_name{key.display_name()};
+		TTF_Text *result = TTF_CreateText(
+			inst.text_engine(),
+			prg.ui_font(),
+			display_name.data(),
+			display_name.size()
+		);
+
+		if (result == nullptr) {
+			throw std::runtime_error{fmt::format("TTF_CreateText failed for make_key_text: {}", SDL_GetError())};
+		}
+
+		entry.reset(result);
+		return result;
+	}
+
+	return entry.get();
 }

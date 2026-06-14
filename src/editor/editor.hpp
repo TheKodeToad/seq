@@ -18,7 +18,6 @@
 #include "src/core/channel.hpp"
 #include "src/core/project.hpp"
 #include "src/misc/result.hpp"
-#include "toolbar.hpp"
 
 class EditorInstance;
 union SDL_Event;
@@ -27,7 +26,7 @@ struct TTF_Font;
 struct TTF_TextEngine;
 
 struct ColorScheme {
-	SDL_Color bg{};
+	SDL_Color bg{}, fg{};
 	SDL_Color piano_key{}, piano_key_hover{};
 	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
 	SDL_Color piano_roll_bg{};
@@ -90,6 +89,10 @@ public:
 		return _delta_time;
 	}
 
+	int fps() const {
+		return _fps;
+	}
+
 	bool key_down(SDL_Scancode code) const {
 		return _keyboard[code];
 	}
@@ -126,7 +129,15 @@ public:
 	Channel main_channel;
 	Project project;
 
+	bool playing = false;
+
+	int playhead() const {
+		return _playhead;
+	}
+
 private:
+	void update_sound();
+
 	UniqueSDLPtr<SDL_Window> _window;
 	UniqueSDLPtr<SDL_Renderer> _renderer;
 	UniqueSDLPtr<TTF_TextEngine> _text_engine;
@@ -135,8 +146,12 @@ private:
 	std::unordered_map<std::string_view, UniqueSDLPtr<SDL_Texture>> _textures;
 	UniqueSDLPtr<SDL_Texture> _invalid_texture;
 
-	std::uint64_t _last_timestamp = 0;
+	u64 _last_timestamp = 0;
 	double _delta_time = 0;
+	int _fps = 0;
+	int _fps_counter = 0;
+	u64 _last_fps_sample = 0;
+
 	bool _close_requested = false;
 	std::array<bool, SDL_SCANCODE_COUNT> _keyboard{};
 	SDL_MouseButtonFlags _mouse_buttons = 0;
@@ -145,6 +160,8 @@ private:
 	SDL_FPoint _mouse_moved{0, 0};
 	SDL_FPoint _mouse_wheel{0, 0};
 
-	Toolbar _toolbar;
+	int _playhead = 0;
+	int _playhead_sub = 0;
+
 	PianoRoll _piano_roll;
 };

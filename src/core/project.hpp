@@ -36,4 +36,5 @@ private:
 class Project {
 public:
 	ProjectTrack main_track;
+	int bpm;
 };
