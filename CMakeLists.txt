@@ -15,10 +15,17 @@ add_subdirectory(tools)
 
 set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
 set(EDITOR_RESOURCES 
-	ui_font.ttf
+	ui.ttf
+	add.png
+	file_new.png
+	file_open.png
+	file_save.png
+	undo.png
+	redo.png
 	pause.png
 	play.png
 	rewind.png
+	wave_pulse.png
 )
 set(EDITOR_RESOURCES_PREFIXED ${EDITOR_RESOURCES})
 list(TRANSFORM EDITOR_RESOURCES_PREFIXED PREPEND ${EDITOR_RES_DIR}/)
@@ -34,14 +41,14 @@ add_custom_command(
 add_executable(seq 
 	src/core/key.cpp
 	src/core/key.hpp
-	src/core/project.cpp
-	src/core/project.hpp
 	src/core/sound.hpp
 	src/core/sound.cpp
 	src/editor/editor.cpp
 	src/editor/editor.hpp
 	src/editor/piano_roll.cpp
 	src/editor/piano_roll.hpp
+	src/editor/project.cpp
+	src/editor/project.hpp
 	src/editor/resources.cpp
 	src/editor/resources.hpp
 	src/editor/sdl_util.cpp

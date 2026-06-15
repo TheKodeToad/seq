@@ -2,9 +2,10 @@
 
 #include <array>
 #include <limits>
+#include <span>
 #include <vector>
 
-#include "key.hpp"
+#include "src/core/key.hpp"
 #include "src/core/sound.hpp"
 #include "src/misc/misc.hpp"
 
@@ -30,7 +31,8 @@ public:
 
 	void remove_note(int start_col, int idx);
 
-	Voice voice{VoiceType::sawtooth};
+	Voice voice{VoiceType::triangle};
+	ChannelState state;
 
 private:
 	std::vector<Column> _grid;
@@ -38,10 +40,30 @@ private:
 
 class Project {
 public:
-	ProjectChannel main_channel;
+	Project();
+
 	int bpm = 480;
 
 	int samples_per_beat(int samples_per_second) const {
 		return samples_per_second * 60 / bpm;
 	}
+
+	std::span<ProjectChannel> channels() {
+		return _channels;
+	}
+
+	std::span<const ProjectChannel> channels() const {
+		return _channels;
+	}
+
+	ProjectChannel &add_channel() {
+		return _channels.emplace_back();
+	}
+
+	void remove_channel(usize idx) {
+		_channels.erase(_channels.begin() + idx);
+	}
+
+private:
+	std::vector<ProjectChannel> _channels;
 };

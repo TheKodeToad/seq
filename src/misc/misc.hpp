@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 
 using u8 = std::uint8_t;
 using u16 = std::uint16_t;
@@ -11,6 +12,7 @@ using i16 = std::int16_t;
 using i32 = std::int32_t;
 using i64 = std::int64_t;
 using usize = std::size_t;
+using iptrdiff = std::ptrdiff_t;
 
 struct Unit {};
 
@@ -40,3 +42,12 @@ private:
 	ScopeGuard AT_SCOPE_END_VARNAME_(__COUNTER__) { func }
 #define AT_SCOPE_END_JOIN_(a, b)      a##b
 #define AT_SCOPE_END_VARNAME_(suffix) AT_SCOPE_END_JOIN_(scope_guard_, suffix)
+
+template <typename T>
+static T add_saturating(T left, T right) {
+	if (left > std::numeric_limits<T>::max() - right) {
+		return std::numeric_limits<T>::max();
+	} else {
+		return T(left + right);
+	}
+}

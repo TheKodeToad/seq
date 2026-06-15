@@ -44,3 +44,7 @@ void ProjectChannel::place_note(int col, Note note) {
 void ProjectChannel::remove_note(int col, int idx) {
 	_grid[col][idx].duration = 0;
 }
+
+Project::Project() {
+	_channels.emplace_back();
+}

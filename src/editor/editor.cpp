@@ -52,6 +52,7 @@ Result<Unit, std::string> EditorProgram::init() {
 		.bg = {30, 30, 30, 255},
 		.bg_hover = {60, 60, 60, 255},
 		.fg = {255, 255, 255, 255},
+		.fg_faded = {150, 150, 150, 255},
 		.piano_key = {255, 255, 255, 255},
 		.piano_key_hover = {230, 230, 230, 255},
 		.piano_key_sharp = {0, 0, 0, 255},
@@ -61,7 +62,7 @@ Result<Unit, std::string> EditorProgram::init() {
 	};
 
 	for (const auto &res : editor_resources()) {
-		if (res.name == "ui_font.ttf") {
+		if (res.name == "ui.ttf") {
 			TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 11);
 			if (ui_font == nullptr) {
 				return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
@@ -101,13 +102,13 @@ int EditorProgram::exec(int, const char **) {
 			case SDL_EVENT_MOUSE_BUTTON_UP:
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			case SDL_EVENT_KEY_DOWN:
-			case SDL_EVENT_KEY_UP:
-				if (event.window.windowID != 0) {
-					auto [inst, found_inst] = find_instance(event.window.windowID);
-					assert(found_inst);
+			case SDL_EVENT_KEY_UP: {
+				auto [inst, found_inst] = find_instance(event.window.windowID);
+				if (found_inst) {
 					inst->handle_event(*this, event);
 				}
 				break;
+			}
 			default:
 				break;
 			}
@@ -182,6 +183,8 @@ Result<Unit, std::string> EditorInstance::init() {
 	}
 	_renderer.reset(renderer);
 
+	SDL_SetRenderVSync(renderer, 1);
+
 	TTF_TextEngine *text_engine = TTF_CreateRendererTextEngine(renderer);
 	if (text_engine == nullptr) {
 		return err(fmt::format("failed to create text engine: {}", SDL_GetError()));
@@ -250,10 +253,8 @@ bool EditorInstance::render(EditorProgram &prg) {
 
 	constexpr int toolbar_height = 32;
 
-	toolbar(prg, *this, SDL_FRect{0, 0, float(screen_w), float(screen_h)});
+	toolbar(prg, *this, SDL_FRect{0, 0, float(screen_w), toolbar_height});
 	_piano_roll.render(prg, *this, SDL_FRect{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)});
-
-	// SDL_RenderDebugTextFormat(renderer(), 0, 0, "FPS: %d", _fps);
 
 	SDL_RenderPresent(renderer());
 
@@ -321,24 +322,28 @@ SDL_Texture *EditorInstance::texture(std::string_view name) const {
 static void play_notes_at_playhead(EditorInstance &inst) {
 	int beat_rate = inst.project.samples_per_beat(samples_per_second);
 
-	for (auto note : inst.project.main_channel.notes_starting_at(inst.playhead())) {
-		if (note.duration == 0) {
-			continue;
-		}
+	for (ProjectChannel &channel : inst.project.channels()) {
+		for (auto note : channel.notes_starting_at(inst.playhead())) {
+			if (note.duration == 0) {
+				continue;
+			}
 
-		inst.main_channel.press_key(note.key, 0.1, beat_rate * note.duration);
+			channel.state.press_key(note.key, 0.1, beat_rate * note.duration);
+		}
 	}
 }
 
 void EditorInstance::play() {
 	_playing = true;
 	play_notes_at_playhead(*this);
-
 }
 
 void EditorInstance::pause() {
 	_playing = false;
-	main_channel.release_all();
+
+	for (ProjectChannel &channel : project.channels()) {
+		channel.state.release_all();
+	}
 }
 
 float EditorInstance::playhead_fractional() const {
@@ -347,13 +352,16 @@ float EditorInstance::playhead_fractional() const {
 }
 
 void EditorInstance::update_sound() {
+
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < buffer_size) {
 		int needed = buffer_size - queued;
 		std::vector<i16> samples(needed);
 
 		for (int i = 0; i < needed; ++i) {
-			samples[i] = main_channel.next_sample(samples_per_second, project.main_channel.voice);
+			for (ProjectChannel &channel : project.channels()) {
+				samples[i] = add_saturating(samples[i], channel.state.next_sample(samples_per_second, channel.voice));
+			}
 			tick_playhead();
 		}
 

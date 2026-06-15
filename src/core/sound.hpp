@@ -9,8 +9,9 @@ using SampleInt = i16;
 
 enum class VoiceType {
 	sine,
-	square,
+	pulse,
 	sawtooth,
+	triangle,
 };
 
 struct Voice {
@@ -37,5 +38,5 @@ private:
 	};
 
 	int _sample_counter = 0;
-	std::array<KeyState, usize(key_index_max) + 1> _key_state{};
+	std::array<KeyState, usize(key_index_max) + 1> _key_states{};
 };

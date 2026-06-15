@@ -15,8 +15,7 @@
 
 #include "piano_roll.hpp"
 #include "sdl_util.hpp"
-#include "src/core/project.hpp"
-#include "src/core/sound.hpp"
+#include "project.hpp"
 #include "src/misc/result.hpp"
 
 class EditorInstance;
@@ -26,7 +25,7 @@ struct TTF_Font;
 struct TTF_TextEngine;
 
 struct ColorScheme {
-	SDL_Color bg{}, bg_hover{}, fg{};
+	SDL_Color bg{}, bg_hover{}, fg{}, fg_faded{};
 	SDL_Color piano_key{}, piano_key_hover{};
 	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
 	SDL_Color piano_roll_bg{};
@@ -128,6 +127,23 @@ public:
 
 	Project project;
 
+	ProjectChannel &active_channel() {
+		return project.channels()[_active_channel_idx];
+	}
+
+	const ProjectChannel &active_channel() const {
+		return project.channels()[_active_channel_idx];
+	}
+	
+	usize active_channel_index() const {
+		return _active_channel_idx;
+	}
+
+	void set_active_channel(usize idx) {
+		assert(idx < project.channels().size());
+		_active_channel_idx = idx;
+	}
+
 	bool playing() const {
 		return _playing;
 	}
@@ -172,6 +188,8 @@ private:
 	SDL_FPoint _mouse_pos{0, 0};
 	SDL_FPoint _mouse_moved{0, 0};
 	SDL_FPoint _mouse_wheel{0, 0};
+
+	usize _active_channel_idx = 0;
 
 	bool _playing = false;
 	int _playhead = 0;
