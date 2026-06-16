@@ -127,23 +127,6 @@ public:
 
 	Project project;
 
-	ProjectChannel &active_channel() {
-		return project.channels()[_active_channel_idx];
-	}
-
-	const ProjectChannel &active_channel() const {
-		return project.channels()[_active_channel_idx];
-	}
-	
-	usize active_channel_index() const {
-		return _active_channel_idx;
-	}
-
-	void set_active_channel(usize idx) {
-		assert(idx < project.channels().size());
-		_active_channel_idx = idx;
-	}
-
 	bool playing() const {
 		return _playing;
 	}
@@ -188,8 +171,6 @@ private:
 	SDL_FPoint _mouse_pos{0, 0};
 	SDL_FPoint _mouse_moved{0, 0};
 	SDL_FPoint _mouse_wheel{0, 0};
-
-	usize _active_channel_idx = 0;
 
 	bool _playing = false;
 	int _playhead = 0;

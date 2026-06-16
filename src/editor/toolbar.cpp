@@ -14,8 +14,8 @@ static SDL_FRect toolbar_button_bounds(ToolbarRenderCtx &ctx) {
 	SDL_FRect button_bounds{
 		ctx.bounds.x + ctx.x,
 		ctx.bounds.y,
-		32,
-		32,
+		ctx.bounds.h,
+		ctx.bounds.h,
 	};
 	ctx.x += button_bounds.w;
 	return button_bounds;
@@ -55,12 +55,16 @@ static void toolbar_channel(ToolbarRenderCtx &ctx, usize idx) {
 		SDL_RenderFillRect(ctx.inst.renderer(), &rendered_button_bounds);
 	}
 
-	if (hovered && ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
-		ctx.inst.set_active_channel(idx);
+	if (hovered) {
+		if (ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
+		ctx.inst.project.set_active_channel(idx);
+		} else if (ctx.inst.mouse_button_pressed(SDL_BUTTON_RIGHT)) {
+			ctx.inst.project.delete_channel(idx);
+		}
 
 	}
 
-	if (ctx.inst.active_channel_index() == idx) {
+	if (ctx.inst.project.active_channel_index() == idx) {
 		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
 		SDL_RenderRect(ctx.inst.renderer(), &rendered_button_bounds);
 	}
@@ -101,8 +105,16 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 
 	toolbar_button(ctx, "file_open.png");
 	toolbar_button(ctx, "file_save.png");
-	toolbar_button(ctx, "undo.png");
-	toolbar_button(ctx, "redo.png");
+
+	bool undo_pressed = toolbar_button(ctx, "undo.png");
+	if (undo_pressed && inst.project.can_undo()) {
+		inst.project.undo();
+	}
+
+	bool redo_pressed = toolbar_button(ctx, "redo.png");
+	if (redo_pressed && inst.project.can_redo()) {
+		inst.project.redo();
+	}
 
 	toolbar_separator(ctx);
 
@@ -130,7 +142,7 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 
 	bool add_channel_pressed = toolbar_button(ctx, "add.png");
 	if (add_channel_pressed) {
-		inst.project.add_channel();
-		inst.set_active_channel(inst.project.channels().size() - 1);
+		inst.project.create_channel();
+		inst.project.set_active_channel(inst.project.channels().size() - 1);
 	}
 }

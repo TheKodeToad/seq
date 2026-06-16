@@ -13,7 +13,8 @@ struct TTF_Font;
 struct TTF_Text;
 struct TTF_TextEngine;
 
-struct SDLDeleter {
+class SDLDeleter {
+public:
 	void operator()(SDL_AudioStream *) const;
 	void operator()(SDL_Renderer *) const;
 	void operator()(SDL_Texture *) const;

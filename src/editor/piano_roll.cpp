@@ -19,9 +19,9 @@ void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bound
 	bool should_play_preview = (SDL_PointInRectFloat(&inst.mouse_pos(), &bounds) && inst.mouse_button_pressed(SDL_BUTTON_LEFT))
 		|| (inst.mouse_button_down(SDL_BUTTON_LEFT) && _playing_preview_key);
 	if (should_play_preview && valid_key_index(hovered_row)) {
-		replace_preview_key(inst.active_channel().state, KeyIndex(hovered_row));
+		replace_preview_key(inst.project.active_channel().state, KeyIndex(hovered_row));
 	} else {
-		clear_preview_key(inst.active_channel().state);
+		clear_preview_key(inst.project.active_channel().state);
 	}
 
 	constexpr int keys_width = 40;
@@ -134,7 +134,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	SDL_SetRenderClipRect(inst.renderer(), &bounds_rect);
 	AT_SCOPE_END([&] { SDL_SetRenderClipRect(inst.renderer(), nullptr); });
 
-	ProjectChannel &channel = inst.active_channel();
+	ProjectChannel &channel = inst.project.active_channel();
 
 	// draw grid lines
 

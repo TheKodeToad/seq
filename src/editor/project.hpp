@@ -34,13 +34,32 @@ public:
 	Voice voice{VoiceType::triangle};
 	ChannelState state;
 
+	struct Snapshot {
+		Voice voice;
+		std::vector<Column> grid;
+	};
+
+	Snapshot snapshot() const {
+		return Snapshot{voice, _grid};
+	}
+
+	void restore(const Snapshot &snapshot) {
+		voice = snapshot.voice;
+		_grid = snapshot.grid;
+	}
+
 private:
 	std::vector<Column> _grid;
 };
 
+// Project represents a project which is being edited and keeps track of edit history.
 class Project {
 public:
 	Project();
+	Project(const Project &);
+	~Project();
+
+	Project &operator=(const Project &);
 
 	int bpm = 480;
 
@@ -56,14 +75,75 @@ public:
 		return _channels;
 	}
 
-	ProjectChannel &add_channel() {
-		return _channels.emplace_back();
+	ProjectChannel &create_channel();
+
+	ProjectChannel &create_channel_untracked();
+
+	ProjectChannel &insert_channel_untracked(usize idx);
+
+	void delete_channel(usize idx);
+
+	void delete_channel_untracked(usize idx);
+
+	ProjectChannel &active_channel() {
+		return _channels[_active_channel_idx];
 	}
 
-	void remove_channel(usize idx) {
-		_channels.erase(_channels.begin() + idx);
+	usize active_channel_index() const {
+		return _active_channel_idx;
 	}
+
+	void set_active_channel(usize idx) {
+		assert(idx < channels().size());
+		_active_channel_idx = idx;
+	}
+
+	bool can_undo() const;
+
+	bool can_redo() const;
+
+	void undo();
+
+	void redo();
 
 private:
+	class Action;
+
+	void push_action(Action action);
+
+	void apply_action(const Action &action);
+
+	void rollback_action(const Action &action);
+
+	// class ApplyAction;
+	// class RollbackAction;
+	//
+	// struct CreateChannel {
+	// 	usize idx;
+	// };
+	//
+	// struct CreateNote {
+	// 	usize channel_idx;
+	// 	usize column;
+	// 	KeyIndex key;
+	// 	int duration;
+	// };
+	//
+	// struct DeleteNote {
+	// 	usize channel_idx;
+	// 	usize column;
+	// 	KeyIndex key;
+	// 	int duration;
+	// };
+	//
+	// using Action = std::variant<
+	// 	CreateChannel,
+	// 	CreateNote,
+	// 	DeleteNote>;
+	//
+
+	std::vector<Action> _actions;
+	usize _next_action = 0;
 	std::vector<ProjectChannel> _channels;
+	usize _active_channel_idx = 0;
 };
