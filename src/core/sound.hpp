@@ -1,11 +1,11 @@
 #pragma once
 
+#include <cstdint>
 #include <array>
 
 #include "key.hpp"
-#include "src/misc/misc.hpp"
 
-using SampleInt = i16;
+using SampleInt = std::uint16_t;
 
 enum class VoiceType {
 	sine,
@@ -38,5 +38,5 @@ private:
 	};
 
 	int _sample_counter = 0;
-	std::array<KeyState, usize(key_index_max) + 1> _key_states{};
+	std::array<KeyState, std::size_t(key_index_max) + 1> _key_states{};
 };

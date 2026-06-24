@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <numbers>
 
@@ -22,13 +23,13 @@ static SampleInt pulse_wave(SampleInt amp, double interval, int pressed_time) {
 }
 
 static SampleInt sawtooth_wave(SampleInt amp, double interval, int pressed_time) {
-	double factor = amp * std::fmod(pressed_time, interval) / interval;
-	return (factor * 2) - (amp / 2);
+	double offset = amp * std::fmod(pressed_time, interval) / interval;
+	return (offset * 2) - (amp / 2);
 }
 
 static SampleInt triangle_wave(SampleInt amp, double interval, int pressed_time) {
-	double factor = amp * std::abs((std::fmod(pressed_time, interval) / interval) - 0.5);
-	return (factor * 2) - (amp / 2);
+	double offset = amp * std::abs((std::fmod(pressed_time, interval) / interval) - 0.5);
+	return (offset * 2) - (amp / 2);
 }
 
 SampleInt Voice::sample(SampleInt amp, double freq, int samples_per_sec, int pressed_time) const {
@@ -53,7 +54,7 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 	SampleInt result = 0;
 
 	for (auto i = KeyIndex(0); i <= key_index_max; ++i) {
-		const auto &key_state = _key_states[usize(i)];
+		const auto &key_state = _key_states[std::size_t(i)];
 		if (key_state.volume == 0) {
 			continue;
 		}
@@ -88,7 +89,7 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 }
 
 void ChannelState::press_key(KeyIndex idx, float volume, int duration) {
-	_key_states[usize(idx)] = KeyState{
+	_key_states[std::size_t(idx)] = KeyState{
 		.volume = volume,
 		.pressed_at = _sample_counter,
 		.duration = duration,
@@ -96,7 +97,7 @@ void ChannelState::press_key(KeyIndex idx, float volume, int duration) {
 }
 
 void ChannelState::release_key(KeyIndex idx) {
-	_key_states[usize(idx)].volume = 0;
+	_key_states[std::size_t(idx)].volume = 0;
 }
 
 void ChannelState::release_all() {

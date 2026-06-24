@@ -165,8 +165,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 		}
 
 		ProjectChannel::Column col_notes = channel.notes_starting_at(col);
-		for (int i = 0; i < int(col_notes.size()); ++i) {
-			ProjectChannel::Note &note = col_notes[i];
+		for (ProjectChannel::Note &note : col_notes) {
 			if (note.duration <= 0) {
 				continue;
 			}
@@ -185,7 +184,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 				inst.mouse_button_down(SDL_BUTTON_RIGHT)
 				&& SDL_PointInRectFloat(&inst.mouse_pos(), &note_bounds)
 			) {
-				channel.remove_note(col, i);
+				channel.remove_note(inst.project, col, note.key);
 				continue;
 			}
 
@@ -220,6 +219,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 			}
 
 			channel.place_note(
+				inst.project,
 				note_start_col,
 				ProjectChannel::Note{
 					.duration = ProjectChannel::NoteDuration(abs_floating_note_extent + 1),
@@ -392,7 +392,7 @@ void PianoRoll::clear_preview_key(ChannelState &channel) {
 
 // make_key_text prepares key text for rendering, caching the result (with a lot of notes in view it can become very laggy).
 TTF_Text *PianoRoll::make_key_text(EditorProgram &prg, EditorInstance &inst, KeyIndex idx, const Key &key) {
-	auto &entry = _key_text_cache[usize(idx)];
+	auto &entry = _key_text_cache[std::size_t(idx)];
 
 	if (entry == nullptr) {
 		std::string display_name{key.display_name()};

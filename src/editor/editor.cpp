@@ -114,7 +114,7 @@ int EditorProgram::exec(int, const char **) {
 			}
 		}
 
-		for (usize i = 0; i < _instances.size(); ++i) {
+		for (std::size_t i = 0; i < _instances.size(); ++i) {
 			auto &inst = _instances[i];
 			bool keep = inst.render(*this);
 			if (!keep) {
@@ -140,7 +140,7 @@ Result<Unit, std::string> EditorProgram::spawn_instance() {
 	return Unit{};
 }
 
-std::pair<EditorInstance *, bool> EditorProgram::find_instance(u64 id) {
+std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id) {
 	for (auto &inst : _instances) {
 		if (SDL_GetWindowID(inst.window()) == id) {
 			return {&inst, true};
@@ -160,7 +160,7 @@ static Result<SDL_Texture *, std::string> create_invalid_texture(SDL_Renderer *r
 	}
 
 	SDL_Rect rect{0, 0, result->w, result->h};
-	u32 color = 0xFF00FFFF;
+	std::uint32_t color = 0xFF00FFFF;
 
 	bool ok = SDL_UpdateTexture(result, &rect, &color, sizeof color);
 	if (!ok) {
@@ -237,7 +237,7 @@ bool EditorInstance::render(EditorProgram &prg) {
 		return false;
 	}
 
-	u64 pre_frame_ns = SDL_GetTicksNS();
+	std::uint64_t pre_frame_ns = SDL_GetTicksNS();
 	if (_last_timestamp != 0) {
 		_delta_time = double(pre_frame_ns - _last_timestamp) / 1'000'000'000.0;
 	}
@@ -262,7 +262,7 @@ bool EditorInstance::render(EditorProgram &prg) {
 	_mouse_wheel = SDL_FPoint{0, 0};
 	_mouse_moved = SDL_FPoint{0, 0};
 
-	u32 post_frame_ms = SDL_GetTicks();
+	std::uint32_t post_frame_ms = SDL_GetTicks();
 
 	if (_last_fps_sample == 0) {
 		_last_fps_sample = post_frame_ms;
@@ -356,7 +356,7 @@ void EditorInstance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < buffer_size) {
 		int needed = buffer_size - queued;
-		std::vector<i16> samples(needed);
+		std::vector<std::uint16_t> samples(needed);
 
 		for (int i = 0; i < needed; ++i) {
 			for (ProjectChannel &channel : project.channels()) {
@@ -365,7 +365,7 @@ void EditorInstance::update_sound() {
 			tick_playhead();
 		}
 
-		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(samples.size() * sizeof(int16_t)));
+		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(samples.size() * sizeof(std::int16_t)));
 	}
 }
 

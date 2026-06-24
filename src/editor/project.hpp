@@ -1,19 +1,24 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <limits>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "src/core/key.hpp"
 #include "src/core/sound.hpp"
 #include "src/misc/misc.hpp"
 
+class Project;
+class ProjectChannel;
+
 class ProjectChannel {
 public:
 	ProjectChannel();
 
-	using NoteDuration = u8;
+	using NoteDuration = std::uint8_t;
 	static constexpr NoteDuration note_duration_max = std::numeric_limits<NoteDuration>::max();
 
 	struct Note {
@@ -25,11 +30,15 @@ public:
 	static constexpr int max_column_notes = 16;
 	using Column = std::array<Note, max_column_notes>;
 
-	Column notes_starting_at(int col) const;
+	Column notes_starting_at(std::size_t col) const;
 
-	void place_note(int start_col, Note note);
+	void place_note(Project &project, std::size_t start_col, Note note);
 
-	void remove_note(int start_col, int idx);
+	void place_note_untracked(std::size_t start_col, Note note);
+
+	std::pair<Note, bool> remove_note(Project &project, std::size_t start_col, KeyIndex idx);
+
+	std::pair<Note, bool> remove_note_untracked(std::size_t start_col, KeyIndex idx);
 
 	Voice voice{VoiceType::triangle};
 	ChannelState state;
@@ -39,27 +48,41 @@ public:
 		std::vector<Column> grid;
 	};
 
-	Snapshot snapshot() const {
-		return Snapshot{voice, _grid};
+	Snapshot snapshot() && {
+		return Snapshot{std::move(voice), std::move(_grid)};
 	}
 
-	void restore(const Snapshot &snapshot) {
-		voice = snapshot.voice;
-		_grid = snapshot.grid;
+	void restore(Snapshot &&snapshot) {
+		voice = std::move(snapshot.voice);
+		_grid = std::move(snapshot.grid);
 	}
 
 private:
 	std::vector<Column> _grid;
 };
 
-// Project represents a project which is being edited and keeps track of edit history.
+// Project represents a project's content as well as the in-editor state.
 class Project {
 public:
 	Project();
+
 	Project(const Project &);
+
 	~Project();
 
 	Project &operator=(const Project &);
+
+	// can_undo returns true if an undo is currently possible.
+	bool can_undo() const;
+
+	// can_redo returns true if a redo is currently possible.
+	bool can_redo() const;
+
+	// undo rolls back the last applied change to the project.
+	void undo();
+
+	// redo reapplies the last undone change to the project.
+	void redo();
 
 	int bpm = 480;
 
@@ -79,71 +102,34 @@ public:
 
 	ProjectChannel &create_channel_untracked();
 
-	ProjectChannel &insert_channel_untracked(usize idx);
+	ProjectChannel &insert_channel_untracked(std::size_t idx);
 
-	void delete_channel(usize idx);
+	void delete_channel(std::size_t idx);
 
-	void delete_channel_untracked(usize idx);
+	void delete_channel_untracked(std::size_t idx);
 
 	ProjectChannel &active_channel() {
 		return _channels[_active_channel_idx];
 	}
 
-	usize active_channel_index() const {
+	std::size_t active_channel_index() const {
 		return _active_channel_idx;
 	}
 
-	void set_active_channel(usize idx) {
+	void set_active_channel(std::size_t idx) {
 		assert(idx < channels().size());
 		_active_channel_idx = idx;
 	}
 
-	bool can_undo() const;
-
-	bool can_redo() const;
-
-	void undo();
-
-	void redo();
-
 private:
 	class Action;
+	friend ProjectChannel;
 
 	void push_action(Action action);
 
-	void apply_action(const Action &action);
-
-	void rollback_action(const Action &action);
-
-	// class ApplyAction;
-	// class RollbackAction;
-	//
-	// struct CreateChannel {
-	// 	usize idx;
-	// };
-	//
-	// struct CreateNote {
-	// 	usize channel_idx;
-	// 	usize column;
-	// 	KeyIndex key;
-	// 	int duration;
-	// };
-	//
-	// struct DeleteNote {
-	// 	usize channel_idx;
-	// 	usize column;
-	// 	KeyIndex key;
-	// 	int duration;
-	// };
-	//
-	// using Action = std::variant<
-	// 	CreateChannel,
-	// 	CreateNote,
-	// 	DeleteNote>;
-	//
-
 	std::vector<Action> _actions;
-	usize _next_action = 0;
+	std::size_t _next_action = 0;
+
 	std::vector<ProjectChannel> _channels;
-	usize _active_channel_idx = 0;
+	std::size_t _active_channel_idx = 0;
 };

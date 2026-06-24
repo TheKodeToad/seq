@@ -68,5 +68,5 @@ private:
 	int _floating_note_extent = 0;
 	bool _floating_note_extent_changed = false;
 
-	std::array<UniqueSDLPtr<TTF_Text>, usize(key_index_max) + 1> _key_text_cache{};
+	std::array<UniqueSDLPtr<TTF_Text>, std::size_t(key_index_max) + 1> _key_text_cache{};
 };

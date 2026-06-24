@@ -1,17 +1,17 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cstddef>
 
 #include <fmt/format.h>
 
 #include "key.hpp"
-#include "src/misc/misc.hpp"
 
 std::string Key::display_name() const {
 	return fmt::format("{}{}", note_name, octave);
 }
 
-template <usize N>
+template <std::size_t N>
 static consteval std::array<Key, N> compute_key_table() {
 	std::array<Key, N> result;
 
@@ -71,8 +71,8 @@ static consteval std::array<Key, N> compute_key_table() {
 	return result;
 }
 
-constexpr auto key_table = compute_key_table<usize(key_index_max) + 1>();
+constexpr auto key_table = compute_key_table<std::size_t(key_index_max) + 1>();
 
 const Key &key_by_index(KeyIndex idx) {
-	return key_table[usize(idx)];
+	return key_table[std::size_t(idx)];
 }

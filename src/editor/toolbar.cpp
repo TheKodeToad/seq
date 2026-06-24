@@ -1,3 +1,5 @@
+#include <cstddef>
+
 #include <SDL3/SDL.h>
 
 #include "editor.hpp"
@@ -37,7 +39,7 @@ static bool toolbar_button(ToolbarRenderCtx &ctx, std::string_view icon) {
 	return hovered && ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT);
 }
 
-static void toolbar_channel(ToolbarRenderCtx &ctx, usize idx) {
+static void toolbar_channel(ToolbarRenderCtx &ctx, std::size_t idx) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 
 	bool hovered = SDL_PointInRectFloat(&ctx.inst.mouse_pos(), &button_bounds);
@@ -136,7 +138,7 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 
 	toolbar_separator(ctx);
 
-	for (usize i = 0; i < inst.project.channels().size(); ++i) {
+	for (std::size_t i = 0; i < inst.project.channels().size(); ++i) {
 		toolbar_channel(ctx, i);
 	}
 

@@ -158,11 +158,11 @@ private:
 	std::unordered_map<std::string_view, UniqueSDLPtr<SDL_Texture>> _textures;
 	UniqueSDLPtr<SDL_Texture> _invalid_texture;
 
-	u64 _last_timestamp = 0;
+	std::uint64_t _last_timestamp = 0;
 	double _delta_time = 0;
 	int _fps = 0;
 	int _fps_counter = 0;
-	u64 _last_fps_sample = 0;
+	std::uint64_t _last_fps_sample = 0;
 
 	bool _close_requested = false;
 	std::array<bool, SDL_SCANCODE_COUNT> _keyboard{};
