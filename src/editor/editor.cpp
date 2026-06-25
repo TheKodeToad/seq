@@ -53,6 +53,7 @@ Result<Unit, std::string> EditorProgram::init() {
 		.bg_hover = {60, 60, 60, 255},
 		.fg = {255, 255, 255, 255},
 		.fg_faded = {150, 150, 150, 255},
+		.playhead = {80, 255, 80, 255},
 		.piano_key = {255, 255, 255, 255},
 		.piano_key_hover = {230, 230, 230, 255},
 		.piano_key_sharp = {0, 0, 0, 255},
@@ -340,6 +341,8 @@ void EditorInstance::play() {
 
 void EditorInstance::pause() {
 	_playing = false;
+	_playhead = _playhead_start;
+	_playhead_sub = 0;
 
 	for (ProjectChannel &channel : project.channels()) {
 		channel.state.release_all();
@@ -349,6 +352,20 @@ void EditorInstance::pause() {
 float EditorInstance::playhead_fractional() const {
 	float sub = float(_playhead_sub) / float(project.samples_per_beat(samples_per_second));
 	return float(_playhead) + sub;
+}
+
+void EditorInstance::seek(int pos) {
+	_playhead = pos;
+	_playhead_sub = 0;
+
+	if (_playing) {
+		for (ProjectChannel &channel : project.channels()) {
+			channel.state.release_all();
+		}
+		play_notes_at_playhead(*this);
+	} else {
+		_playhead_start = pos;
+	}
 }
 
 void EditorInstance::update_sound() {

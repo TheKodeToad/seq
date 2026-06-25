@@ -24,6 +24,7 @@ set(EDITOR_RESOURCES
 	redo.png
 	pause.png
 	play.png
+	playhead_stem.png
 	rewind.png
 	wave_pulse.png
 )

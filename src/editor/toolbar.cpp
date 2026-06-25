@@ -132,8 +132,7 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 
 	bool rewind_pressed = toolbar_button(ctx, "rewind.png");
 	if (rewind_pressed) {
-		inst.pause();
-		inst.move_playhead(0);
+		inst.seek(0);
 	}
 
 	toolbar_separator(ctx);

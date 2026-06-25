@@ -4,7 +4,6 @@
 
 #include "sdl_util.hpp"
 #include "src/core/key.hpp"
-#include "src/misc/misc.hpp"
 
 class ChannelState;
 class EditorProgram;
@@ -21,6 +20,8 @@ public:
 private:
 	void render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
 
+	void render_header(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, float playhead_offset);
+
 	void render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
 
 	void render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row);
@@ -29,9 +30,11 @@ private:
 
 	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
 
-	int hovered_col(SDL_FPoint mouse_pos, SDL_FRect bounds) const;
+	float playhead_x(float playhead) const;
 
-	int hovered_row(SDL_FPoint mouse_pos, SDL_FRect bounds) const;
+	int hovered_col(float mouse_x, SDL_FRect bounds) const;
+
+	int hovered_row(float mouse_y, SDL_FRect bounds) const;
 
 	template <typename T>
 	void for_each_col(SDL_FRect bounds, const T &func) const;
@@ -61,6 +64,8 @@ private:
 	bool _playing_preview_key = false;
 	KeyIndex _preview_key{0};
 
+	bool _seeking = false;
+		
 	int _last_note_extent = 0;
 	bool _has_floating_note = false;
 	int _floating_note_col = 0;

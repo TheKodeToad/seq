@@ -26,6 +26,7 @@ struct TTF_TextEngine;
 
 struct ColorScheme {
 	SDL_Color bg{}, bg_hover{}, fg{}, fg_faded{};
+	SDL_Color playhead{};
 	SDL_Color piano_key{}, piano_key_hover{};
 	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
 	SDL_Color piano_roll_bg{};
@@ -141,14 +142,12 @@ public:
 
 	float playhead_fractional() const;
 
-	void move_playhead(int pos) {
-		_playhead = pos;
-		_playhead_sub = 0;
-	}
+	void seek(int pos);
 
 private:
 	void update_sound();
 	void tick_playhead();
+	void release_all();
 
 	UniqueSDLPtr<SDL_Window> _window;
 	UniqueSDLPtr<SDL_Renderer> _renderer;
@@ -174,6 +173,7 @@ private:
 
 	bool _playing = false;
 	int _playhead = 0;
+	int _playhead_start = 0;
 	int _playhead_sub = 0;
 
 	PianoRoll _piano_roll;

@@ -11,7 +11,7 @@ std::string Key::display_name() const {
 	return fmt::format("{}{}", note_name, octave);
 }
 
-template <std::size_t N>
+template <int N>
 static consteval std::array<Key, N> compute_key_table() {
 	std::array<Key, N> result;
 
