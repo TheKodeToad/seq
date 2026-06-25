@@ -5,7 +5,7 @@
 
 #include "key.hpp"
 
-using SampleInt = std::uint16_t;
+using SampleInt = std::int16_t;
 
 enum class VoiceType {
 	sine,

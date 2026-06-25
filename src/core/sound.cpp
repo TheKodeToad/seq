@@ -67,22 +67,10 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 		}
 
 		auto amp = SampleInt(SampleIntLimits::max() * key_state.volume);
-		double interval = double(samples_per_sec) / (440 * key.freq_factor);
 
 		SampleInt sample = voice.sample(amp, 440 * key.freq_factor, samples_per_sec, _sample_counter);
-
 		result = add_saturating(result, sample);
-		// if (std::fmod(pressed_time, interval) < interval * duty_cycle) {
-		// 	result += amp;
-		// 	if (result < prev_result) {
-		// 		result = SampleIntLimits::max();
-		// 	}
-		// } else {
-		// 	result -= amp;
-		// 	if (result > prev_result) {
-		// 		result = SampleIntLimits::min();
-		// 	}
-		// }
+
 	}
 
 	return result;
