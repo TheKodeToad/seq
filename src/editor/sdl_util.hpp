@@ -5,6 +5,8 @@
 
 struct SDL_AudioStream;
 struct SDL_Color;
+struct SDL_FPoint;
+struct SDL_FRect;
 struct SDL_Renderer;
 struct SDL_Texture;
 struct SDL_Window;
@@ -39,3 +41,6 @@ bool SDL_SetRenderDrawColor(SDL_Renderer *renderer, SDL_Color color);
 bool TTF_SetTextColor(TTF_Text *text, SDL_Color color);
 
 SDL_IOStream *SDL_IOFromConstMem(std::span<const char> mem);
+
+// hovering_rect returns true if the SDL_FPoint in inside the specified SDL_FRect - similar to SDL_PointInRectFloat except true is not returned if point.x == rect.x + rect.w or point.y == rect.y + rect.h.
+bool hovering_rect(SDL_FPoint point, SDL_FRect rect);

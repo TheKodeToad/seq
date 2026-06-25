@@ -16,7 +16,7 @@ void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bound
 	handle_scroll(inst, bounds);
 
 	int hovered_row = this->hovered_row(inst.mouse_pos(), bounds);
-	bool should_play_preview = (SDL_PointInRectFloat(&inst.mouse_pos(), &bounds) && inst.mouse_button_pressed(SDL_BUTTON_LEFT))
+	bool should_play_preview = (hovering_rect(inst.mouse_pos(), bounds) && inst.mouse_button_pressed(SDL_BUTTON_LEFT))
 		|| (inst.mouse_button_down(SDL_BUTTON_LEFT) && _playing_preview_key);
 	if (should_play_preview && valid_key_index(hovered_row)) {
 		replace_preview_key(inst.project.active_channel().state, KeyIndex(hovered_row));
@@ -182,7 +182,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 
 			if (
 				inst.mouse_button_down(SDL_BUTTON_RIGHT)
-				&& SDL_PointInRectFloat(&inst.mouse_pos(), &note_bounds)
+				&& hovering_rect(inst.mouse_pos(), note_bounds)
 			) {
 				channel.remove_note(inst.project, col, note.key);
 				continue;
@@ -200,7 +200,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	int hovered_row = this->hovered_row(inst.mouse_pos(), bounds);
 
 	if (inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
-		if (!_has_floating_note && SDL_PointInRectFloat(&inst.mouse_pos(), &bounds)) {
+		if (!_has_floating_note && hovering_rect(inst.mouse_pos(), bounds)) {
 			_has_floating_note = true;
 			_floating_note_col = hovered_col;
 			// NOTE: floating_note_y will be updated below
@@ -299,7 +299,7 @@ void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 }
 
 void PianoRoll::handle_scroll(EditorInstance &inst, SDL_FRect bounds) {
-	if (SDL_PointInRectFloat(&inst.mouse_pos(), &bounds)) {
+	if (hovering_rect(inst.mouse_pos(), bounds)) {
 		if (inst.key_down(SDL_SCANCODE_LCTRL)) {
 			_target_x_scale += int((inst.mouse_wheel().x + inst.mouse_wheel().y) * 5);
 			_target_x_scale = std::max(_target_x_scale, 5);

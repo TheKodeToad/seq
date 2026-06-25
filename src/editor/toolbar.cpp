@@ -25,7 +25,7 @@ static SDL_FRect toolbar_button_bounds(ToolbarRenderCtx &ctx) {
 
 static bool toolbar_button(ToolbarRenderCtx &ctx, std::string_view icon) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
-	bool hovered = SDL_PointInRectFloat(&ctx.inst.mouse_pos(), &button_bounds);
+	bool hovered = hovering_rect(ctx.inst.mouse_pos(), button_bounds);
 
 	if (hovered) {
 		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
@@ -42,7 +42,7 @@ static bool toolbar_button(ToolbarRenderCtx &ctx, std::string_view icon) {
 static void toolbar_channel(ToolbarRenderCtx &ctx, std::size_t idx) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 
-	bool hovered = SDL_PointInRectFloat(&ctx.inst.mouse_pos(), &button_bounds);
+	bool hovered = hovering_rect(ctx.inst.mouse_pos(), button_bounds);
 
 	constexpr int spacing = 4;
 	SDL_FRect rendered_button_bounds{
