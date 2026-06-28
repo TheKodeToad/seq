@@ -217,7 +217,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 		}
 
 		ProjectChannel::Column col_notes = channel.notes_starting_at(col);
-		for (ProjectChannel::Note &note : col_notes) {
+		for (SequenceNote &note : col_notes) {
 			if (note.duration <= 0) {
 				continue;
 			}
@@ -273,9 +273,9 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 			channel.place_note(
 				inst.project,
 				note_start_col,
-				ProjectChannel::Note{
-					.duration = ProjectChannel::NoteDuration(abs_floating_note_extent + 1),
+				SequenceNote{
 					.key = KeyIndex(_floating_note_row),
+					.duration = SequenceNote::Duration(abs_floating_note_extent + 1),
 				}
 			);
 		}
@@ -289,8 +289,8 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 
 			_floating_note_extent = std::clamp(
 				_floating_note_extent,
-				-int(ProjectChannel::note_duration_max - 1),
-				int(ProjectChannel::note_duration_max - 1)
+				-int(SequenceNote::max_duration - 1),
+				int(SequenceNote::max_duration - 1)
 			);
 
 			// prevent clipping off the start

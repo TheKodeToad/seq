@@ -2,8 +2,6 @@
 
 #include <utility>
 
-#include "misc.hpp"
-
 template <typename T>
 struct ErrMarker {
 	T val;
@@ -16,7 +14,7 @@ inline ErrMarker<T> err(T val) {
 
 // Result represents a success or error value.
 // Unlike std::expected, * and -> are not supported.
-template <typename TValue = Unit, typename TErr = Unit>
+template <typename TValue, typename TErr>
 class [[nodiscard]] Result {
 public:
 	Result(const TValue &val) : _is_ok{true}, _val{val} {}

@@ -1,18 +1,31 @@
 #pragma once
 
-#include <cstdint>
 #include <array>
+#include <cstdint>
 
 #include "key.hpp"
 
 using SampleInt = std::int16_t;
 
-enum class VoiceType {
-	sine,
-	pulse,
-	sawtooth,
-	triangle,
+enum class VoiceType : std::uint8_t {
+	sine = 0,
+	pulse = 1,
+	sawtooth = 2,
+	triangle = 3,
 };
+
+inline bool voice_type_valid(VoiceType type) {
+	// the compiler should do a good job at optimising this
+	switch (type) {
+	case VoiceType::sine:
+	case VoiceType::pulse:
+	case VoiceType::sawtooth:
+	case VoiceType::triangle:
+		return true;
+	default:
+		return false;
+	}
+}
 
 struct Voice {
 	VoiceType type;

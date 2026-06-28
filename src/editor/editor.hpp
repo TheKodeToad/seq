@@ -126,8 +126,6 @@ public:
 		return _mouse_wheel;
 	}
 
-	Project project;
-
 	bool playing() const {
 		return _playing;
 	}
@@ -144,7 +142,15 @@ public:
 
 	void seek(int pos);
 
+	Project project;
+
+	void save();
+
 private:
+	static void handle_save_dialog(void *userdata, const char *const *filelist, int filter);
+
+	void save_as(const char *path);
+
 	void update_sound();
 	void tick_playhead();
 	void release_all();

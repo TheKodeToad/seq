@@ -1,47 +1,39 @@
 #pragma once
 
 #include <array>
-#include <cstdint>
-#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
 
 #include "src/core/key.hpp"
+#include "src/core/sequence.hpp"
 #include "src/core/sound.hpp"
-#include "src/misc/misc.hpp"
 
 class Project;
 class ProjectChannel;
 
+// ProjectChannel represents a channel in a project, as well as the in-editor state.
 class ProjectChannel {
 public:
 	ProjectChannel();
 
-	using NoteDuration = std::uint8_t;
-	static constexpr NoteDuration note_duration_max = std::numeric_limits<NoteDuration>::max();
-
-	struct Note {
-		// duration is the duration of the note (may be 0).
-		NoteDuration duration;
-		KeyIndex key;
-	};
+	Voice voice{VoiceType::triangle};
+	ChannelState state;
 
 	static constexpr int max_column_notes = 16;
-	using Column = std::array<Note, max_column_notes>;
+	using Column = std::array<SequenceNote, max_column_notes>;
+
+	std::size_t column_count() const;
 
 	Column notes_starting_at(std::size_t col) const;
 
-	void place_note(Project &project, std::size_t start_col, Note note);
+	void place_note(Project &project, std::size_t start_col, SequenceNote note);
 
-	void place_note_untracked(std::size_t start_col, Note note);
+	void place_note_untracked(std::size_t start_col, SequenceNote note);
 
-	std::pair<Note, bool> remove_note(Project &project, std::size_t start_col, KeyIndex idx);
+	std::pair<SequenceNote, bool> remove_note(Project &project, std::size_t start_col, KeyIndex idx);
 
-	std::pair<Note, bool> remove_note_untracked(std::size_t start_col, KeyIndex idx);
-
-	Voice voice{VoiceType::triangle};
-	ChannelState state;
+	std::pair<SequenceNote, bool> remove_note_untracked(std::size_t start_col, KeyIndex idx);
 
 	struct Snapshot {
 		Voice voice;
@@ -71,6 +63,10 @@ public:
 	~Project();
 
 	Project &operator=(const Project &);
+
+	bool has_unsaved_changes() const;
+
+	Result<Unit, SequenceWriteError> save(std::FILE *file);
 
 	// can_undo returns true if an undo is currently possible.
 	bool can_undo() const;
@@ -127,8 +123,9 @@ private:
 
 	void push_action(Action action);
 
-	std::vector<Action> _actions;
+	std::vector<Action> _history;
 	std::size_t _next_action = 0;
+	std::size_t _last_save = 0;
 
 	std::vector<ProjectChannel> _channels;
 	std::size_t _active_channel_idx = 0;

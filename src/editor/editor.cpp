@@ -259,6 +259,12 @@ bool EditorInstance::render(EditorProgram &prg) {
 
 	SDL_RenderPresent(renderer());
 
+	if (project.has_unsaved_changes()) {
+		SDL_SetWindowTitle(window(), "seq - Untitled *");
+	} else {
+		SDL_SetWindowTitle(window(), "seq - Untitled");
+	}
+
 	_pressed_mouse_buttons = 0;
 	_mouse_wheel = SDL_FPoint{0, 0};
 	_mouse_moved = SDL_FPoint{0, 0};
@@ -398,5 +404,44 @@ void EditorInstance::tick_playhead() {
 		_playhead_sub = 0;
 
 		play_notes_at_playhead(*this);
+	}
+}
+
+void EditorInstance::save() {
+	SDL_ShowSaveFileDialog(
+		handle_save_dialog, // callback
+		this,               // userdata
+		window(),           // window
+		nullptr,            // filters
+		0,                  // nfilters
+		nullptr            // default_location
+	);
+}
+void EditorInstance::handle_save_dialog(void *userdata, const char *const *filelist, int filter) {
+	const char *file_path = filelist[0];
+	if (file_path == nullptr) {
+		return;
+	}
+
+	auto *inst = static_cast<EditorInstance *>(userdata);
+	inst->save_as(file_path);
+}
+
+void EditorInstance::save_as(const char *path) {
+	std::FILE *file = std::fopen(path, "wb");
+	if (file == nullptr) {
+		return;
+	}
+
+	auto result = project.save(file);
+
+	if (std::fclose(file) != 0) {
+		fmt::println(stderr, "failed to close file after saving");
+		return;
+	}
+
+	if (!result.is_ok()) {
+		fmt::println(stderr, "failed to save - err code: {}", int(result.error()));
+		return;
 	}
 }

@@ -44,6 +44,8 @@ add_executable(seq
 	src/core/key.hpp
 	src/core/sound.hpp
 	src/core/sound.cpp
+	src/core/sequence.hpp
+	src/core/sequence_header_io.cpp
 	src/editor/editor.cpp
 	src/editor/editor.hpp
 	src/editor/piano_roll.cpp
@@ -61,7 +63,7 @@ add_executable(seq
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 )
 target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt)
-target_compile_options(seq PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(seq PRIVATE -Wall -Wextra -pedantic-errors)
 
 option(ASAN "Use address sanitizer in Debug Builds" ON)
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
