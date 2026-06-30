@@ -12,7 +12,6 @@
 #include "editor.hpp"
 #include "resources.hpp"
 #include "src/editor/toolbar.hpp"
-#include "src/misc/result.hpp"
 
 #define EDITOR_SAMPLES_PER_SECOND 44'100
 #define EDITOR_BUFFER_SIZE        (EDITOR_SAMPLES_PER_SECOND / 10)
@@ -61,6 +60,7 @@ static bool editor_instance_init(EditorInstance *inst) {
 
 	SDL_ResumeAudioStreamDevice(audio_stream);
 
+	inst->project = project_init();
 	inst->piano_roll = piano_roll_init();
 
 	return true;
@@ -181,17 +181,21 @@ static EditorInstance *editor_program_find_instance(EditorProgram *prg, uint64_t
 }
 
 static void editor_instance_play_notes(EditorInstance *inst) {
-	int beat_rate = inst->project.samples_per_beat(EDITOR_SAMPLES_PER_SECOND);
+	int beat_rate = project_samples_per_beat(&inst->project, EDITOR_SAMPLES_PER_SECOND);
 
-	for (ProjectChannel &channel : inst->project.channels()) {
-		for (auto note : channel.notes_starting_at(inst->playhead)) {
-			if (note.duration == 0) {
+	for (size_t i = 0; i < inst->project.channels.count; ++i) {
+		ProjectChannel *channel = &inst->project.channels.items[i];
+		ProjectChannelColumn *notes = &channel->grid.items[i];
+
+		for (size_t row = 0; row < COUNT_OF(*notes); ++row) {
+			SequenceNote *note = &(*notes)[i];
+			if (note->duration == 0) {
 				continue;
 			}
 
-			channel.state.key_states[note.key] = KeyState{
-				.pressed_at = channel.state.sample_counter,
-				.duration = beat_rate * note.duration,
+			channel->state.key_states[note->key] = KeyState{
+				.pressed_at = channel->state.sample_counter,
+				.duration = beat_rate * note->duration,
 				.volume = 0.1,
 			};
 		}
@@ -204,7 +208,7 @@ static void editor_instance_tick_playhead(EditorInstance *inst) {
 	}
 	++inst->playhead_sub;
 
-	int beat_rate = inst->project.samples_per_beat(EDITOR_SAMPLES_PER_SECOND);
+	int beat_rate = project_samples_per_beat(&inst->project, EDITOR_SAMPLES_PER_SECOND);
 	if (inst->playhead_sub > beat_rate) {
 		++inst->playhead;
 		inst->playhead_sub = 0;
@@ -222,8 +226,9 @@ static void editor_instance_update_sound(EditorInstance *inst) {
 		memset(samples, 0, sizeof samples);
 
 		for (int i = 0; i < needed; ++i) {
-			for (ProjectChannel &channel : inst->project.channels()) {
-				samples[i] = add_saturating(samples[i], channel_next_sample(&channel.state, EDITOR_SAMPLES_PER_SECOND, &channel.voice));
+			for (size_t i = 0; i < inst->project.channels.count; ++i) {
+				ProjectChannel *channel = &inst->project.channels.items[i];
+				samples[i] = add_saturating(samples[i], channel_next_sample(&channel->state, EDITOR_SAMPLES_PER_SECOND, &channel->voice));
 			}
 			editor_instance_tick_playhead(inst);
 		}
@@ -239,7 +244,7 @@ static bool editor_instance_render(EditorInstance *inst, EditorProgram *prg) {
 
 	uint64_t pre_frame_ns = SDL_GetTicksNS();
 	if (inst->last_timestamp != 0) {
-		inst->delta_time = double(pre_frame_ns - inst->last_timestamp) / 1'000'000'000.0;
+		inst->delta_time = (double)(pre_frame_ns - inst->last_timestamp) / 1'000'000'000.0;
 	}
 	inst->last_timestamp = pre_frame_ns;
 
@@ -253,7 +258,7 @@ static bool editor_instance_render(EditorInstance *inst, EditorProgram *prg) {
 
 	static const int toolbar_height = 32;
 
-	toolbar(prg, inst, SDL_FRect{0, 0, float(screen_w), toolbar_height});
+	toolbar(prg, inst, SDL_FRect{0, 0, (float)screen_w, toolbar_height});
 	piano_roll_render(
 		&inst->piano_roll,
 		prg,
@@ -268,7 +273,7 @@ static bool editor_instance_render(EditorInstance *inst, EditorProgram *prg) {
 
 	SDL_RenderPresent(inst->renderer);
 
-	if (inst->project.has_unsaved_changes()) {
+	if (project_has_unsaved_changes(&inst->project)) {
 		SDL_SetWindowTitle(inst->window, "seq - Untitled *");
 	} else {
 		SDL_SetWindowTitle(inst->window, "seq - Untitled");
@@ -409,13 +414,13 @@ void editor_instance_pause(EditorInstance *inst) {
 	inst->playhead = inst->playhead_start;
 	inst->playhead_sub = 0;
 
-	for (ProjectChannel &channel : inst->project.channels()) {
-		channel_release_all(&channel.state);
+	for (size_t i = 0; i < inst->project.channels.count; ++i) {
+		channel_release_all(&inst->project.channels.items[i].state);
 	}
 }
 
 float editor_instance_playhead_fractional(EditorInstance *inst) {
-	float sub = (float)inst->playhead_sub / (float)inst->project.samples_per_beat(EDITOR_SAMPLES_PER_SECOND);
+	float sub = (float)inst->playhead_sub / (float)project_samples_per_beat(&inst->project, EDITOR_SAMPLES_PER_SECOND);
 	return (float)inst->playhead + sub;
 }
 
@@ -424,8 +429,8 @@ void editor_instance_seek(EditorInstance *inst, int pos) {
 	inst->playhead_sub = 0;
 
 	if (inst->playing) {
-		for (ProjectChannel &channel : inst->project.channels()) {
-			channel_release_all(&channel.state);
+		for (size_t i = 0; i < inst->project.channels.count; ++i) {
+			channel_release_all(&inst->project.channels.items[i].state);
 		}
 		editor_instance_play_notes(inst);
 	} else {
@@ -439,22 +444,21 @@ static void editor_instance_handle_open_dialog(void *userdata, const char *const
 		return;
 	}
 
-	auto *inst = static_cast<EditorInstance *>(userdata);
+	EditorInstance *inst = (EditorInstance *)userdata;
 	std::FILE *file = fopen(file_path, "rb");
 	if (file == nullptr) {
 		return;
 	}
 
-	inst->project = Project{};
-	auto result = inst->project.load(file);
+	SequenceReadError result = project_load(&inst->project, file);
 
 	if (fclose(file) != 0) {
 		fprintf(stderr, "failed to close file after loading\n");
 		return;
 	}
 
-	if (!result.is_ok()) {
-		fprintf(stderr, "failed to load - err code: %d", int(result.error()));
+	if (result != SEQUENCE_READ_OK) {
+		fprintf(stderr, "failed to load - err code: %d\n", (int)result);
 		return;
 	}
 }
@@ -477,21 +481,21 @@ static void editor_instance_handle_save_dialog(void *userdata, const char *const
 		return;
 	}
 
-	auto *inst = static_cast<EditorInstance *>(userdata);
+	EditorInstance *inst = (EditorInstance *)userdata;
 	FILE *file = fopen(file_path, "wb");
 	if (file == nullptr) {
 		return;
 	}
 
-	auto result = inst->project.save(file);
+	auto result = project_save(&inst->project, file);
 
 	if (fclose(file) != 0) {
 		fprintf(stderr, "failed to close file after saving\n");
 		return;
 	}
 
-	if (!result.is_ok()) {
-		fprintf(stderr, "failed to save - err code: %d\n", (int)result.error());
+	if (result != SequenceWriteError::SEQUENCE_WRITE_OK) {
+		fprintf(stderr, "failed to save - err code: %d\n", (int)result);
 		return;
 	}
 }

@@ -4,7 +4,7 @@
 
 #include "sequence.hpp"
 
-static const std::array sequence_header_magic{'s', 'e', 'q', '\0'};
+static const char sequence_header_magic[] = {'s', 'e', 'q', '\0'};
 
 template <std::size_t N>
 static Result<std::array<char, N>, Unit> read_n(std::FILE *file) {
@@ -50,27 +50,27 @@ static Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(std::FI
 	auto bpm = read_little_endian<std::uint16_t>(file);
 	if (!bpm.is_ok()) {
 		if (feof_bool(file)) {
-			return err(invalid_header);
+			return err(SEQUENCE_READ_ERR_INVALID_HEADER);
 		} else {
-			return err(io);
+			return err(SEQUENCE_READ_ERR_IO);
 		}
 	}
 
 	// leave some room for some more stuff
 	if (std::fseek(file, 62, SEEK_CUR) != 0) {
 		if (feof_bool(file)) {
-			return err(invalid_header);
+			return err(SEQUENCE_READ_ERR_INVALID_HEADER);
 		} else {
-			return err(io);
+			return err(SEQUENCE_READ_ERR_IO);
 		}
 	}
 
 	auto channel_count = read_little_endian<std::uint8_t>(file);
 	if (!channel_count.is_ok()) {
 		if (feof_bool(file)) {
-			return err(missing_channels);
+			return err(SEQUENCE_READ_ERR_MISSING_CHANNELS);
 		} else {
-			return err(io);
+			return err(SEQUENCE_READ_ERR_IO);
 		}
 	}
 
@@ -81,14 +81,14 @@ static Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(std::FI
 		auto type = read_little_endian<VoiceType>(file);
 		if (!type.is_ok()) {
 			if (feof_bool(file)) {
-				return err(missing_channels);
+				return err(SEQUENCE_READ_ERR_MISSING_CHANNELS);
 			} else {
-				return err(io);
+				return err(SEQUENCE_READ_ERR_IO);
 			}
 		}
 
 		if (!voice_type_valid(type.value())) {
-			return err(invalid_voice_type);
+			return err(SEQUENCE_READ_ERR_INVALID_VOICE_TYPE);
 		}
 
 		channels.push_back(SequenceHeader::Channel{
@@ -106,26 +106,26 @@ static Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(std::FI
 Result<SequenceHeader, SequenceReadError> read_sequence_header(std::FILE *file) {
 	using enum SequenceReadError;
 
-	auto magic = read_n<sequence_header_magic.size()>(file);
+	auto magic = read_n<COUNT_OF(sequence_header_magic)>(file);
 	if (!magic.is_ok()) {
 		if (feof_bool(file)) {
-			return err(missing_magic);
+			return err(SEQUENCE_READ_ERR_MISSING_MAGIC);
 		} else {
-			return err(io);
+			return err(SEQUENCE_READ_ERR_IO);
 		}
 	}
 
-	if (magic.value() != sequence_header_magic) {
-		return err(missing_magic);
+	if (memcmp(magic.value().data(), sequence_header_magic, sizeof sequence_header_magic) != 0) {
+		return err(SEQUENCE_READ_ERR_MISSING_MAGIC);
 	}
 
 	// the major version should be bumped when existing files are no longer valid by the new format
 	auto version_major = read_little_endian<std::uint16_t>(file);
 	if (!version_major.is_ok()) {
 		if (feof_bool(file)) {
-			return err(missing_version);
+			return err(SEQUENCE_READ_ERR_MISSING_VERSION);
 		} else {
-			return err(io);
+			return err(SEQUENCE_READ_ERR_IO);
 		}
 	}
 
@@ -133,21 +133,21 @@ Result<SequenceHeader, SequenceReadError> read_sequence_header(std::FILE *file) 
 	auto version_minor = read_little_endian<std::uint16_t>(file);
 	if (!version_minor.is_ok()) {
 		if (feof_bool(file)) {
-			return err(missing_version);
+			return err(SEQUENCE_READ_ERR_MISSING_VERSION);
 		} else {
-			return err(io);
+			return err(SEQUENCE_READ_ERR_IO);
 		}
 	}
 
 	switch (version_major.value()) {
 	case 0:
 		if (version_minor.value() > 0) {
-			return err(unsupported_version);
+			return err(SEQUENCE_READ_ERR_UNSUPPORTED_VERSION);
 		}
 
 		return load_sequence_header_v0(file);
 	default:
-		return err(unsupported_version);
+		return err(SEQUENCE_READ_ERR_UNSUPPORTED_VERSION);
 	}
 }
 
@@ -171,23 +171,21 @@ static bool write_little_endian(std::FILE *file, T value) {
 }
 
 Result<Unit, SequenceWriteError> write_sequence_header(const SequenceHeader &header, std::FILE *file) {
-	using enum SequenceWriteError;
-
 	bool ok = write(file, sequence_header_magic);
 	if (!ok) {
-		return err(io);
+		return err(SEQUENCE_WRITE_ERR_IO);
 	}
 
 	constexpr std::uint16_t current_version_major = 0;
 	ok = write_little_endian(file, current_version_major);
 	if (!ok) {
-		return err(io);
+		return err(SEQUENCE_WRITE_ERR_IO);
 	}
 
 	constexpr std::uint16_t current_version_minor = 0;
 	ok = write_little_endian(file, current_version_minor);
 	if (!ok) {
-		return err(io);
+		return err(SEQUENCE_WRITE_ERR_IO);
 	}
 
 	write_little_endian<std::uint16_t>(file, header.bpm);
@@ -195,18 +193,18 @@ Result<Unit, SequenceWriteError> write_sequence_header(const SequenceHeader &hea
 
 	std::size_t channel_count = header.channels.size();
 	if (channel_count > std::numeric_limits<std::uint8_t>::max()) {
-		return err(too_many_channels);
+		return err(SEQUENCE_WRITE_ERR_TOO_MANY_CHANNELS);
 	}
 
 	ok = write_little_endian(file, std::uint8_t(channel_count));
 	if (!ok) {
-		return err(io);
+		return err(SEQUENCE_WRITE_ERR_IO);
 	}
 
 	for (const auto &channel : header.channels) {
 		bool ok = write_little_endian(file, channel.voice.type);
 		if (!ok) {
-			return err(io);
+			return err(SEQUENCE_WRITE_ERR_IO);
 		}
 	}
 
@@ -214,14 +212,12 @@ Result<Unit, SequenceWriteError> write_sequence_header(const SequenceHeader &hea
 }
 
 static Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::FILE *file) {
-	using enum SequenceReadError;
-
 	auto type = read_little_endian<SequenceEvent::Type>(file);
 	if (!type.is_ok()) {
 		if (feof_bool(file)) {
-			return err(end_of_events);
+			return err(SEQUENCE_READ_ERR_END_OF_EVENTS);
 		} else {
-			return err(io);
+			return err(SEQUENCE_READ_ERR_IO);
 		}
 	}
 
@@ -230,9 +226,9 @@ static Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::FILE
 		auto duration = read_little_endian<std::uint16_t>(file);
 		if (!duration.is_ok()) {
 			if (feof_bool(file)) {
-				return err(invalid_event_data);
+				return err(SEQUENCE_READ_ERR_INVALID_EVENT_DATA);
 			} else {
-				return err(io);
+				return err(SEQUENCE_READ_ERR_IO);
 			}
 		}
 
@@ -248,9 +244,9 @@ static Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::FILE
 		bool ok = channel_idx.is_ok() && key.is_ok() && duration.is_ok();
 		if (!ok) {
 			if (feof_bool(file)) {
-				return err(invalid_event_data);
+				return err(SEQUENCE_READ_ERR_INVALID_EVENT_DATA);
 			} else {
-				return err(io);
+				return err(SEQUENCE_READ_ERR_IO);
 			}
 		}
 
@@ -263,7 +259,7 @@ static Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::FILE
 		};
 	}
 	default:
-		return err(invalid_event_type);
+		return err(SEQUENCE_READ_ERR_INVALID_EVENT_TYPE);
 	}
 }
 
@@ -274,7 +270,7 @@ Result<SequenceEvent, SequenceReadError> read_sequence_event(std::FILE *file, st
 	case 0:
 		return read_sequence_event_v0(file);
 	default:
-		return err(unsupported_version);
+		return err(SEQUENCE_READ_ERR_UNSUPPORTED_VERSION);
 	}
 }
 

@@ -15,4 +15,4 @@ static T add_saturating(T left, T right) {
 	}
 }
 
-#define COUNT_OF(arr) (sizeof(arr) / sizeof *(arr))
+#define COUNT_OF(arr) (sizeof(arr) / sizeof(arr)[0])

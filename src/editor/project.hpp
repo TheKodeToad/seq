@@ -1,138 +1,83 @@
 #pragma once
 
-#include <array>
-#include <span>
-#include <utility>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
 
-#include "src/core/key.hpp"
 #include "src/core/sequence.hpp"
 #include "src/core/sound.hpp"
+#include "src/misc/containers.hpp"
 
-class Project;
-class ProjectChannel;
+struct Project;
+struct ProjectChannel;
 
-// ProjectChannel represents a channel in a project, as well as the in-editor state.
-class ProjectChannel {
-public:
-	ProjectChannel();
+#define PROJECT_CHANNEL_COLUMN_MAX_NOTES 16
 
-	Voice voice{VOICE_TYPE_TRIANGLE};
-	ChannelState state{};
+typedef SequenceNote ProjectChannelColumn[PROJECT_CHANNEL_COLUMN_MAX_NOTES];
 
-	static constexpr int max_column_notes = 16;
-	using Column = std::array<SequenceNote, max_column_notes>;
-
-	std::size_t column_count() const;
-
-	Column notes_starting_at(std::size_t col) const;
-
-	void place_note(Project &project, std::size_t start_col, SequenceNote note);
-
-	void place_note_untracked(std::size_t start_col, SequenceNote note);
-
-	std::pair<SequenceNote, bool> remove_note(Project &project, std::size_t start_col, KeyIndex idx);
-
-	std::pair<SequenceNote, bool> remove_note_untracked(std::size_t start_col, KeyIndex idx);
-
-	struct Snapshot {
-		Voice voice;
-		std::vector<Column> grid;
-	};
-
-	Snapshot snapshot() && {
-		return Snapshot{std::move(voice), std::move(_grid)};
-	}
-
-	void restore(Snapshot &&snapshot) {
-		voice = std::move(snapshot.voice);
-		_grid = std::move(snapshot.grid);
-	}
-
-private:
-	std::vector<Column> _grid;
+struct ProjectChannel {
+	Voice voice;
+	ChannelState state;
+	DynArray(ProjectChannelColumn) grid;
 };
 
-// Project represents a project's content as well as the in-editor state.
-class Project {
-public:
-	Project();
+void project_channel_deinit(ProjectChannel *channel);
 
-	Project(const Project &) = delete;
+void project_channel_create_note(ProjectChannel *channel, Project *project, size_t col, SequenceNote note);
 
-	Project(Project &&) noexcept;
+void project_channel_create_note_untracked(ProjectChannel *channel, size_t col, SequenceNote note);
 
-	~Project();
+bool project_channel_delete_note(ProjectChannel *channel, Project *project, size_t col, KeyIndex key_idx, SequenceNote *note_out);
 
-	Project &operator=(const Project &) = delete;
+bool project_channel_delete_note_untracked(ProjectChannel *channel, size_t col, KeyIndex key_idx, SequenceNote *note_out);
 
-	Project &operator=(Project &&) noexcept;
+struct ProjectAction;
 
-	bool has_unsaved_changes() const;
+struct Project {
+	int bpm;
 
-	Result<Unit, SequenceReadError> load(std::FILE *file);
+	DynArray(ProjectChannel) channels;
+	size_t active_channel_idx;
 
-	Result<Unit, SequenceWriteError> save(std::FILE *file);
-
-	// can_undo returns true if an undo is currently possible.
-	bool can_undo() const;
-
-	// can_redo returns true if a redo is currently possible.
-	bool can_redo() const;
-
-	// undo rolls back the last applied change to the project.
-	void undo();
-
-	// redo reapplies the last undone change to the project.
-	void redo();
-
-	int bpm = 480;
-
-	int samples_per_beat(int samples_per_second) const {
-		return samples_per_second * 60 / bpm;
-	}
-
-	std::span<ProjectChannel> channels() {
-		return _channels;
-	}
-
-	std::span<const ProjectChannel> channels() const {
-		return _channels;
-	}
-
-	ProjectChannel &create_channel();
-
-	ProjectChannel &create_channel_untracked();
-
-	ProjectChannel &insert_channel_untracked(std::size_t idx);
-
-	void delete_channel(std::size_t idx);
-
-	void delete_channel_untracked(std::size_t idx);
-
-	ProjectChannel &active_channel() {
-		return _channels[_active_channel_idx];
-	}
-
-	std::size_t active_channel_index() const {
-		return _active_channel_idx;
-	}
-
-	void set_active_channel(std::size_t idx) {
-		assert(idx < channels().size());
-		_active_channel_idx = idx;
-	}
-
-private:
-	class Action;
-	friend ProjectChannel;
-
-	void push_action(Action action);
-
-	std::vector<Action> _history;
-	std::size_t _next_action = 0;
-	std::size_t _last_save = 0;
-
-	std::vector<ProjectChannel> _channels;
-	std::size_t _active_channel_idx = 0;
+	DynArray(ProjectAction) history;
+	size_t history_count;
+	size_t history_cap;
+	size_t next_action;
+	size_t last_save;
 };
+
+Project project_init();
+
+void project_deinit(const Project *project);
+
+SequenceReadError project_load(Project *project, FILE *file);
+
+SequenceWriteError project_save(const Project *project, FILE *file);
+
+// project_can_undo returns true if an undo is currently possible.
+bool project_can_undo(const Project *project);
+
+// project_can_redo returns true if a redo is currently possible.
+bool project_can_redo(const Project *project);
+
+bool project_has_unsaved_changes(const Project *history);
+
+// project_undo rolls back the last applied change to the project.
+void project_undo(Project *project);
+
+// project_redo reapplies the last undone change to the project.
+void project_redo(Project *project);
+
+int project_samples_per_beat(const Project *project, int samples_per_second);
+
+bool project_can_create_channel(const Project *project);
+
+ProjectChannel *project_create_channel(Project *project);
+
+ProjectChannel *project_create_channel_untracked(Project *project);
+
+ProjectChannel *project_insert_channel_untracked(Project *project, size_t idx);
+
+void project_delete_channel(Project *project, size_t idx);
+
+void project_delete_channel_untracked(Project *project, size_t idx);

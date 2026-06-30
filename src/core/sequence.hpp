@@ -11,22 +11,24 @@
 #include "src/misc/misc.hpp"
 #include "src/misc/result.hpp"
 
-enum class SequenceReadError {
-	io,
-	missing_magic,
-	missing_version,
-	unsupported_version,
-	invalid_header,
-	missing_channels,
-	invalid_voice_type,
-	invalid_event_type,
-	invalid_event_data,
-	end_of_events,
+enum SequenceReadError {
+	SEQUENCE_READ_OK,
+	SEQUENCE_READ_ERR_IO,
+	SEQUENCE_READ_ERR_MISSING_MAGIC,
+	SEQUENCE_READ_ERR_MISSING_VERSION,
+	SEQUENCE_READ_ERR_UNSUPPORTED_VERSION,
+	SEQUENCE_READ_ERR_INVALID_HEADER,
+	SEQUENCE_READ_ERR_MISSING_CHANNELS,
+	SEQUENCE_READ_ERR_INVALID_VOICE_TYPE,
+	SEQUENCE_READ_ERR_INVALID_EVENT_TYPE,
+	SEQUENCE_READ_ERR_INVALID_EVENT_DATA,
+	SEQUENCE_READ_ERR_END_OF_EVENTS,
 };
 
-enum class SequenceWriteError {
-	io,
-	too_many_channels,
+enum SequenceWriteError {
+	SEQUENCE_WRITE_OK,
+	SEQUENCE_WRITE_ERR_IO,
+	SEQUENCE_WRITE_ERR_TOO_MANY_CHANNELS,
 };
 
 struct SequenceHeader {

@@ -80,7 +80,7 @@ struct EditorProgram {
 	ColorScheme colors;
 	TTF_Font *ui_font;
 	size_t instance_count;
-	EditorInstance instances[256];
+	EditorInstance instances[64];
 };
 
 bool editor_program_spawn_instance(EditorProgram *prg);

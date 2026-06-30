@@ -1,126 +1,177 @@
-#include <cassert>
-#include <variant>
+#include <assert.h>
+#include <stdlib.h>
 
 #include <fmt/base.h>
 
 #include "project.hpp"
 
-namespace {
-struct CreateChannel {
-	std::size_t idx;
-
-	void apply(Project &project) const {
-		project.create_channel_untracked();
-	}
-
-	void rollback(Project &project) const {
-		project.delete_channel_untracked(idx);
-	}
+enum ProjectActionType {
+	PROJECT_ACTION_CREATE_CHANNEL,
+	PROJECT_ACTION_DELETE_CHANNEL,
+	PROJECT_ACTION_CREATE_NOTE,
+	PROJECT_ACTION_DELETE_NOTE,
 };
 
-struct DeleteChannel {
-	std::size_t idx;
-	ProjectChannel::Snapshot snapshot;
-
-	void apply(Project &project) {
-		snapshot = std::move(project.channels()[idx]).snapshot();
-		project.delete_channel_untracked(idx);
-	}
-
-	void rollback(Project &project) {
-		project.insert_channel_untracked(idx).restore(std::move(snapshot));
-	}
+struct CreateChannelAction {
+	size_t idx;
 };
 
-struct CreateNote {
-	std::size_t channel_idx;
-	std::size_t start_col;
+struct DeleteChannelAction {
+	size_t idx;
+	ProjectChannel channel;
+};
+
+struct CreateDeleteNoteAction {
+	size_t channel_idx;
+	size_t start_col;
 	SequenceNote note;
-
-	void apply(Project &project) const {
-		project.channels()[channel_idx].place_note_untracked(start_col, note);
-	}
-
-	void rollback(Project &project) const {
-		project.channels()[channel_idx].remove_note_untracked(start_col, note.key);
-	}
 };
 
-struct DeleteNote {
-	std::size_t channel_idx;
-	std::size_t start_col;
-	SequenceNote note;
-
-	void apply(Project &project) const {
-		project.channels()[channel_idx].remove_note_untracked(start_col, note.key);
-	}
-
-	void rollback(Project &project) const {
-		project.channels()[channel_idx].place_note_untracked(start_col, note);
-	}
-};
-}; // namespace
-
-using AnyAction = std::variant<
-	CreateChannel,
-	DeleteChannel,
-	CreateNote,
-	DeleteNote>;
-
-class Project::Action : public AnyAction {
-public:
-	using AnyAction::AnyAction;
-
-	void apply(Project &project) {
-		std::visit([&](auto &value) { value.apply(project); }, *this);
-	}
-
-	void rollback(Project &project) {
-		std::visit([&](auto &value) { value.rollback(project); }, *this);
-	}
+struct ProjectAction {
+	ProjectActionType type;
+	union {
+		CreateChannelAction create_channel;
+		DeleteChannelAction delete_channel;
+		CreateDeleteNoteAction create_delete_note;
+	} d;
 };
 
-// NOTE: now that Action is a complete type, we can define the constructors
-// the compiler freaks out if the constructors are inline (or not specified at all) since std::vector wants a proper declaration of Action
-
-Project::Project() {
-	create_channel_untracked();
+static void project_action_deinit(const ProjectAction *action) {
+	switch (action->type) {
+	case PROJECT_ACTION_DELETE_CHANNEL:
+		free(action->d.delete_channel.channel.grid.items);
+		break;
+	default:
+		break;
+	}
 }
 
-Project::Project(Project &&) noexcept = default;
+static ProjectChannel project_release_channel(Project *project, size_t idx) {
+	ProjectChannel result = project->channels.items[idx];
 
-Project::~Project() = default;
+	ProjectChannel *target = &project->channels.items[idx];
+	memmove(target, target + 1, project->channels.count - idx - 1);
 
-Project &Project::operator=(Project &&) noexcept = default;
-
-bool Project::has_unsaved_changes() const {
-	return _last_save < _next_action;
+	return result;
 }
 
-Result<Unit, SequenceReadError> Project::load(std::FILE *file) {
-	using enum SequenceReadError;
+static void project_action_apply(const ProjectAction *action, Project *project) {
+	switch (action->type) {
+	case PROJECT_ACTION_CREATE_CHANNEL: {
+		const CreateChannelAction *create_channel_action = &action->d.create_channel;
+		project_insert_channel_untracked(project, create_channel_action->idx);
+		break;
+	}
+	case PROJECT_ACTION_DELETE_CHANNEL: {
+		const DeleteChannelAction *delete_channel_action = &action->d.delete_channel;
+		project_release_channel(project, delete_channel_action->idx);
+		break;
+	}
+	case PROJECT_ACTION_CREATE_NOTE:
+	case PROJECT_ACTION_DELETE_NOTE: {
+		const CreateDeleteNoteAction *create_delete_note = &action->d.create_delete_note;
+		ProjectChannel *channel = &project->channels.items[create_delete_note->channel_idx];
+		if (action->type == PROJECT_ACTION_CREATE_NOTE) {
+			project_channel_create_note_untracked(channel, create_delete_note->start_col, create_delete_note->note);
+		} else {
+			project_channel_delete_note_untracked(channel, create_delete_note->start_col, create_delete_note->note.key, NULL);
+		}
+		break;
+	}
+	}
+}
+
+static void project_action_rollback(const ProjectAction *action, Project *project) {
+	switch (action->type) {
+	case PROJECT_ACTION_CREATE_CHANNEL: {
+		const CreateChannelAction *create_channel = &action->d.create_channel;
+		project_delete_channel_untracked(project, create_channel->idx);
+		break;
+	}
+	case PROJECT_ACTION_DELETE_CHANNEL: {
+		const DeleteChannelAction *delete_channel = &action->d.delete_channel;
+		ProjectChannel *channel = project_insert_channel_untracked(project, delete_channel->idx);
+		*channel = delete_channel->channel;
+		break;
+	}
+	case PROJECT_ACTION_CREATE_NOTE:
+	case PROJECT_ACTION_DELETE_NOTE:
+		const CreateDeleteNoteAction *create_delete_note = &action->d.create_delete_note;
+		ProjectChannel *channel = &project->channels.items[create_delete_note->channel_idx];
+		if (action->type == PROJECT_ACTION_CREATE_NOTE) {
+			project_channel_delete_note_untracked(channel, create_delete_note->start_col, create_delete_note->note.key, NULL);
+		} else {
+			project_channel_create_note_untracked(channel, create_delete_note->start_col, create_delete_note->note);
+		}
+		break;
+	}
+}
+
+void project_channel_deinit(ProjectChannel *channel) {
+	free(channel->grid.items);
+}
+
+Project project_init() {
+	Project result = {.bpm = 480};
+	project_create_channel_untracked(&result);
+	return result;
+}
+
+bool project_can_undo(const Project *project) {
+	return project->next_action > 0;
+}
+
+bool project_can_redo(const Project *project) {
+	return project->next_action < project->history_count;
+}
+
+bool project_has_unsaved_changes(const Project *project) {
+	return project->last_save < project->next_action;
+}
+
+void project_undo(Project *project) {
+	assert(project_can_undo(project));
+
+	--project->next_action;
+	project_action_rollback(&project->history.items[project->next_action], project);
+}
+
+void project_redo(Project *project) {
+	assert(project_can_redo(project));
+
+	project_action_apply(&project->history.items[project->next_action], project);
+	++project->next_action;
+}
+
+int project_samples_per_beat(const Project *project, int samples_per_second) {
+	return samples_per_second * 60 / project->bpm;
+}
+
+SequenceReadError project_load(Project *project, FILE *file) {
+	*project = Project{0};
 
 	auto header_result = read_sequence_header(file);
 	if (!header_result.is_ok()) {
-		return err(header_result.error());
+		return header_result.error();
 	}
 
 	const SequenceHeader &header = header_result.value();
-	bpm = header.bpm;
+	project->bpm = header.bpm;
 
 	for (const auto &channel : header.channels) {
-		create_channel_untracked().voice = channel.voice;
+		ProjectChannel *new_channel = project_create_channel_untracked(project);
+		new_channel->voice = channel.voice;
 	}
 
 	std::size_t col = 0;
 	while (true) {
 		auto event_result = read_sequence_event(file, header.version_major);
 		if (!event_result.is_ok()) {
-			if (event_result.error() == SequenceReadError::end_of_events) {
+			if (event_result.error() == SEQUENCE_READ_ERR_END_OF_EVENTS) {
 				break;
 			}
 
-			return err(event_result.error());
+			return event_result.error();
 		}
 
 		const SequenceEvent &event = event_result.value();
@@ -132,40 +183,38 @@ Result<Unit, SequenceReadError> Project::load(std::FILE *file) {
 		case SequenceEvent::note:
 			const SequenceNote &note = event.get<SequenceEvent::note>();
 
-			if (event.channel_idx > _channels.size()) {
-				return err(SequenceReadError::invalid_event_data);
+			if (event.channel_idx > project->channels.count) {
+				return SEQUENCE_READ_ERR_INVALID_EVENT_DATA;
 			}
 
-			_channels[event.channel_idx].place_note_untracked(col, note);
+			project_channel_create_note_untracked(&project->channels.items[event.channel_idx], col, note);
 			break;
 		}
 	}
 
-	return Unit{};
+	return SEQUENCE_READ_OK;
 }
 
-Result<Unit, SequenceWriteError> Project::save(std::FILE *file) {
-	using enum SequenceWriteError;
-
+SequenceWriteError project_save(const Project *project, FILE *file) {
 	std::vector<SequenceHeader::Channel> channels;
-	channels.reserve(_channels.size());
+	channels.reserve(project->channels.count);
 
-	for (const auto &channel : _channels) {
+	for (size_t i = 0; i < project->channels.count; ++i) {
 		channels.push_back(SequenceHeader::Channel{
-			.voice = {channel.voice}
+			.voice = {project->channels.items[i].voice}
 		});
 	}
 
 	auto write_result = write_sequence_header(
 		SequenceHeader{
 			.version_major = 0, // it doesn't matter (it's a shame we can't omit this in C++ (or maybe we can))
-			.bpm = std::uint16_t(bpm),
+			.bpm = (uint16_t)project->bpm,
 			.channels = std::move(channels),
 		},
 		file
 	);
 	if (!write_result.is_ok()) {
-		return err(write_result.error());
+		return write_result.error();
 	}
 
 	bool done = false;
@@ -174,197 +223,180 @@ Result<Unit, SequenceWriteError> Project::save(std::FILE *file) {
 		done = true;
 		++rest_duration;
 
-		for (std::uint8_t channel_idx = 0; channel_idx < _channels.size(); ++channel_idx) {
-			const auto &channel = _channels[channel_idx];
-			if (col >= channel.column_count()) {
+		for (std::uint8_t channel_idx = 0; channel_idx < project->channels.count; ++channel_idx) {
+			const ProjectChannel *channel = &project->channels.items[channel_idx];
+			if (col >= channel->grid.count) {
 				continue;
 			}
 
 			done = false;
 
-			ProjectChannel::Column notes = channel.notes_starting_at(col);
+			ProjectChannelColumn *notes = &channel->grid.items[col];
 
-			for (const auto &note : notes) {
-				if (note.duration == 0) {
+			for (size_t i = 0; i < COUNT_OF(*notes); ++i) {
+				SequenceNote *note = &(*notes)[i];
+				
+				if (note->duration == 0) {
 					continue;
 				}
 
 				if (rest_duration != 0) {
 					bool ok = write_sequence_rest_event(file, rest_duration);
 					if (!ok) {
-						return err(io);
+						return SEQUENCE_WRITE_ERR_IO;
 					}
 				}
 				rest_duration = 0;
 
-				bool ok = write_sequence_note_event(file, channel_idx, note);
+				bool ok = write_sequence_note_event(file, channel_idx, *note);
 				if (!ok) {
-					return err(io);
+					return SEQUENCE_WRITE_ERR_IO;
 				}
 			}
 		}
 	}
 
-	return Unit{};
+	return SEQUENCE_WRITE_OK; 
 }
 
-bool Project::can_undo() const {
-	return _next_action > 0;
-}
-
-bool Project::can_redo() const {
-	return _next_action < _history.size();
-}
-
-void Project::undo() {
-	assert(can_undo());
-
-	--_next_action;
-	_history[_next_action].rollback(*this);
-}
-
-void Project::redo() {
-	assert(can_redo());
-
-	_history[_next_action].apply(*this);
-	++_next_action;
-}
-
-void Project::push_action(Action action) {
-	if (can_redo()) {
-		_history.resize(_next_action);
-	}
-
-	++_next_action;
-	_history.emplace_back(std::move(action));
-}
-
-ProjectChannel &Project::create_channel() {
-	ProjectChannel &result = create_channel_untracked();
-	push_action(CreateChannel{
-		.idx = _channels.size() - 1,
-	});
-	return result;
-}
-
-ProjectChannel &Project::create_channel_untracked() {
-	return _channels.emplace_back();
-}
-
-ProjectChannel &Project::insert_channel_untracked(std::size_t idx) {
-	ProjectChannel &result = *_channels.emplace(_channels.begin() + idx);
-
-	if (_active_channel_idx >= idx) {
-		++_active_channel_idx;
-	}
-
-	return result;
-}
-
-void Project::delete_channel(std::size_t idx) {
-	push_action(DeleteChannel{
-		.idx = idx,
-		.snapshot = std::move(_channels[idx]).snapshot(),
-	});
-	delete_channel_untracked(idx);
-}
-
-void Project::delete_channel_untracked(std::size_t idx) {
-	_channels.erase(_channels.begin() + idx);
-
-	if (_channels.size() == 0) {
-		create_channel_untracked();
-	} else if (
-		_active_channel_idx > idx
-		|| (_active_channel_idx == idx && _active_channel_idx == _channels.size())
-	) {
-		--_active_channel_idx;
-	}
-}
-
-ProjectChannel::ProjectChannel() {
-#ifdef NDEBUG
-	_grid.reserve(4096);
-#endif
-}
-
-std::size_t ProjectChannel::column_count() const {
-	return _grid.size();
-}
-
-ProjectChannel::Column ProjectChannel::notes_starting_at(std::size_t col) const {
-	if (col >= _grid.size()) {
-		return {};
-	}
-
-	return _grid[col];
-}
-
-void ProjectChannel::place_note(Project &project, std::size_t col, SequenceNote note) {
-	place_note_untracked(col, note);
-
-	auto idx = std::size_t(this - project.channels().data());
-	project.push_action(CreateNote{
-		.channel_idx = idx,
-		.start_col = col,
-		.note = note,
-	});
-}
-
-void ProjectChannel::place_note_untracked(std::size_t col, SequenceNote note) {
-	if (col >= _grid.size()) {
-		_grid.resize(col + 1);
-	}
-
-	Column &notes = _grid[col];
-
-	SequenceNote *free_cell = nullptr;
-	for (auto &cell : notes) {
-		if (cell.key == note.key) {
-			cell.duration = 0;
+static void project_push_action(Project *project, ProjectAction action) {
+	if (project->next_action < project->history.count) {
+		for (size_t i = project->next_action; i < project->history.count; ++i) {
+			project_action_deinit(&project->history.items[i]);
 		}
 
-		if (cell.duration == 0) {
-			if (free_cell == nullptr) {
-				free_cell = &cell;
+		project->history.count = project->next_action;
+
+	}
+
+	++project->next_action;
+	DYN_ARRAY_PUSH(&project->history, action);
+}
+
+ProjectChannel *project_create_channel(Project *project) {
+	project_push_action(
+		project,
+		ProjectAction{
+			PROJECT_ACTION_CREATE_CHANNEL,
+			{.create_channel = CreateChannelAction{project->channels.count}}
+		}
+	);
+
+	ProjectChannel *result = project_create_channel_untracked(project);
+	return result;
+}
+
+ProjectChannel *project_create_channel_untracked(Project *project) {
+	DYN_ARRAY_PUSH(&project->channels, ProjectChannel{});
+	return &project->channels.items[project->channels.count - 1];
+}
+
+ProjectChannel *project_insert_channel_untracked(Project *project, size_t idx) {
+	++project->channels.count;
+	DYN_ARRAY_GROW(&project->channels);
+
+	ProjectChannel *result = &project->channels.items[idx];
+	memmove(result + 1, result, project->channels.count - idx);
+	*result = ProjectChannel{};
+
+	return result;
+}
+
+void project_delete_channel(Project *project, std::size_t idx) {
+	project_push_action(
+		project,
+		ProjectAction{
+			PROJECT_ACTION_DELETE_CHANNEL,
+			{.delete_channel = {idx, project_release_channel(project, idx)}}
+		}
+	);
+}
+
+void project_delete_channel_untracked(Project *project, size_t idx) {
+	ProjectChannel channel = project_release_channel(project, idx);
+	project_channel_deinit(&channel);
+}
+
+void project_channel_create_note(ProjectChannel *channel, Project *project, size_t col, SequenceNote note) {
+	project_channel_create_note_untracked(channel, col, note);
+
+	size_t channel_idx = channel - project->channels.items;
+	project_push_action(
+		project,
+		ProjectAction{
+			PROJECT_ACTION_CREATE_NOTE,
+			{.create_delete_note = {channel_idx, col, note}}
+		}
+	);
+}
+
+void project_channel_create_note_untracked(ProjectChannel *channel, size_t col, SequenceNote note) {
+	if (col >= channel->grid.count) {
+		size_t old_count = channel->grid.count;
+		channel->grid.count = col + 1;
+
+		DYN_ARRAY_GROW(&channel->grid);
+		memset(&channel->grid.items[old_count], 0, (channel->grid.count - old_count) * sizeof channel->grid.items[0]);
+	}
+
+	ProjectChannelColumn *notes = &channel->grid.items[col];
+
+	SequenceNote *free_cell = NULL;
+	for (size_t i = 0; i < COUNT_OF(*notes); ++i) {
+		SequenceNote *cell = &(*notes)[i];
+		if (cell->key == note.key) {
+			cell->duration = 0;
+		}
+
+		if (cell->duration == 0) {
+			if (free_cell == NULL) {
+				free_cell = cell;
 			}
 		}
 	}
 
-	if (free_cell != nullptr) {
-		*free_cell = std::move(note);
+	if (free_cell != NULL) {
+		*free_cell = note;
 	}
 }
 
-std::pair<SequenceNote, bool> ProjectChannel::remove_note(Project &project, std::size_t start_col, KeyIndex idx) {
-	auto channel_idx = std::size_t(this - project.channels().data());
+bool project_channel_delete_note(ProjectChannel *channel, Project *project, size_t start_col, KeyIndex idx, SequenceNote *note_out) {
+	size_t channel_idx = channel - project->channels.items;
 
-	auto [note, removed] = remove_note_untracked(start_col, idx);
+	bool removed = project_channel_delete_note_untracked(channel, start_col, idx, note_out);
 	if (removed) {
-		project.push_action(DeleteNote{
-			.channel_idx = channel_idx,
-			.start_col = start_col,
-			.note = note,
-		});
+		project_push_action(
+			project,
+			ProjectAction{
+				PROJECT_ACTION_DELETE_NOTE,
+				{.create_delete_note = {channel_idx, start_col, *note_out}}
+			}
+		);
 	}
 
-	return {note, removed};
+	return false;
 }
 
-std::pair<SequenceNote, bool> ProjectChannel::remove_note_untracked(std::size_t start_col, KeyIndex idx) {
+bool project_channel_delete_note_untracked(ProjectChannel *channel, size_t col, KeyIndex idx, SequenceNote *note_out) {
 	// FIXME: eurgh...
-	if (start_col >= _grid.size()) {
-		return {SequenceNote{}, false};
+	if (col >= channel->grid.count) {
+		return false;
 	}
+
+	ProjectChannelColumn *notes = &channel->grid.items[col];
 
 	// TODO: shrink grid
-	for (auto &note : _grid[start_col]) {
-		if (note.key == idx) {
-			SequenceNote old_note = note;
-			note.duration = 0;
-			return {old_note, true};
+	for (size_t i = 0; i < COUNT_OF(*notes); ++i) {
+		SequenceNote *cell = &(*notes)[i];
+
+		if (cell->key == idx) {
+			if (note_out != NULL) {
+				*note_out = *cell;
+			}
+			cell->duration = 0;
+			return true;
 		}
 	}
 
-	return {SequenceNote{}, false};
+	return false;
 }

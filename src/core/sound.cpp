@@ -1,4 +1,3 @@
-#include <cstdio>
 #include <math.h>
 
 #include "sound.hpp"

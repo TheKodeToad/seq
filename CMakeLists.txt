@@ -65,7 +65,7 @@ add_executable(seq
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 )
 target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt)
-target_compile_options(seq PRIVATE -Wall -Wextra -pedantic-errors)
+target_compile_options(seq PRIVATE -Wall -Wextra -pedantic-errors -Wno-missing-field-initializers)
 
 option(ASAN "Use address sanitizer in Debug Builds" ON)
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")

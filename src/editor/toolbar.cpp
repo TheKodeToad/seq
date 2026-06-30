@@ -59,14 +59,14 @@ static void toolbar_channel(ToolbarRenderCtx *ctx, std::size_t idx) {
 
 	if (hovered) {
 		if (editor_instance_mouse_button_pressed(ctx->inst, SDL_BUTTON_LEFT)) {
-			ctx->inst->project.set_active_channel(idx);
+			ctx->inst->project.active_channel_idx = idx;
 		} else if (editor_instance_mouse_button_pressed(ctx->inst, SDL_BUTTON_RIGHT)) {
-			ctx->inst->project.delete_channel(idx);
+			project_delete_channel(&ctx->inst->project, idx);
 		}
 
 	}
 
-	if (ctx->inst->project.active_channel_index() == idx) {
+	if (ctx->inst->project.active_channel_idx == idx) {
 		SDL_SetRenderDrawColor(ctx->inst->renderer, ctx->prg->colors.fg_faded);
 		SDL_RenderRect(ctx->inst->renderer, &rendered_button_bounds);
 	}
@@ -116,13 +116,13 @@ void toolbar(EditorProgram *prg, EditorInstance *inst, SDL_FRect bounds) {
 	}
 
 	bool undo_pressed = toolbar_button(&ctx, STRING_LITERAL("undo.png"));
-	if (undo_pressed && inst->project.can_undo()) {
-		inst->project.undo();
+	if (undo_pressed && project_can_undo(&inst->project)) {
+		project_undo(&inst->project);
 	}
 
 	bool redo_pressed = toolbar_button(&ctx, STRING_LITERAL("redo.png"));
-	if (redo_pressed && inst->project.can_redo()) {
-		inst->project.redo();
+	if (redo_pressed && project_can_redo(&inst->project)) {
+		project_redo(&inst->project);
 	}
 
 	toolbar_separator(&ctx);
@@ -144,13 +144,13 @@ void toolbar(EditorProgram *prg, EditorInstance *inst, SDL_FRect bounds) {
 
 	toolbar_separator(&ctx);
 
-	for (std::size_t i = 0; i < inst->project.channels().size(); ++i) {
+	for (size_t i = 0; i < inst->project.channels.count; ++i) {
 		toolbar_channel(&ctx, i);
 	}
 
 	bool add_channel_pressed = toolbar_button(&ctx, STRING_LITERAL("add.png"));
 	if (add_channel_pressed) {
-		inst->project.create_channel();
-		inst->project.set_active_channel(inst->project.channels().size() - 1);
+		project_create_channel(&inst->project);
+		inst->project.active_channel_idx = inst->project.channels.count - 1;
 	}
 }

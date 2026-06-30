@@ -295,7 +295,7 @@ static void piano_roll_render_grid(PianoRoll *roll, EditorProgram *prg, EditorIn
 	};
 	SDL_SetRenderClipRect(inst->renderer, &bounds_rect);
 
-	ProjectChannel &channel = inst->project.active_channel();
+	ProjectChannel &channel = inst->project.channels.items[inst->project.active_channel_idx];
 
 	// draw grid lines
 
@@ -325,13 +325,19 @@ static void piano_roll_render_grid(PianoRoll *roll, EditorProgram *prg, EditorIn
 			return true;
 		}
 
-		ProjectChannel::Column col_notes = channel.notes_starting_at(col);
-		for (SequenceNote &note : col_notes) {
-			if (note.duration <= 0) {
+		if ((size_t)col >= channel.grid.count) {
+			return true;
+		}
+
+		ProjectChannelColumn *col_notes = &channel.grid.items[col];
+		for (size_t i = 0; i < COUNT_OF(*col_notes); ++i) {
+			SequenceNote *note = &(*col_notes)[i];
+
+			if (note->duration <= 0) {
 				continue;
 			}
 
-			SDL_FRect note_bounds = piano_roll_note_bounds(roll, bounds, col, int(note.key), note.duration);
+			SDL_FRect note_bounds = piano_roll_note_bounds(roll, bounds, col, note->key, note->duration);
 
 			if (note_bounds.y + note_bounds.h < bounds.y) {
 				continue;
@@ -345,11 +351,11 @@ static void piano_roll_render_grid(PianoRoll *roll, EditorProgram *prg, EditorIn
 				editor_instance_mouse_button_down(inst, SDL_BUTTON_RIGHT)
 				&& hovering_rect(inst->mouse_pos, note_bounds)
 			) {
-				channel.remove_note(inst->project, col, note.key);
+				project_channel_delete_note(&channel, &inst->project, col, note->key, NULL);
 				continue;
 			}
 
-			piano_roll_render_note(roll, prg, inst, note_bounds, int(note.key));
+			piano_roll_render_note(roll, prg, inst, note_bounds, note->key);
 		}
 
 		return true;
@@ -379,8 +385,9 @@ static void piano_roll_render_grid(PianoRoll *roll, EditorProgram *prg, EditorIn
 				note_start_col += roll->floating_note_extent;
 			}
 
-			channel.place_note(
-				inst->project,
+			project_channel_create_note(
+				&channel,
+				&inst->project,
 				note_start_col,
 				SequenceNote{
 					.key = KeyIndex(roll->floating_note_row),
@@ -398,8 +405,8 @@ static void piano_roll_render_grid(PianoRoll *roll, EditorProgram *prg, EditorIn
 
 			roll->floating_note_extent = std::clamp(
 				roll->floating_note_extent,
-				-int(SequenceNote::max_duration - 1),
-				int(SequenceNote::max_duration - 1)
+				-(int)(SequenceNote::max_duration - 1),
+				(int)(SequenceNote::max_duration - 1)
 			);
 
 			// prevent clipping off the start
@@ -446,13 +453,15 @@ void piano_roll_render(PianoRoll *roll, EditorProgram *prg, EditorInstance *inst
 	};
 	piano_roll_handle_scroll(roll, inst, headerless_bounds);
 
+	ProjectChannel *active_channel = &inst->project.channels.items[inst->project.active_channel_idx];
+
 	int hovered_row = piano_roll_hovered_row(roll, inst->mouse_pos.y, bounds);
 	bool should_play_preview = (hovering_rect(inst->mouse_pos, headerless_bounds) && editor_instance_mouse_button_pressed(inst, SDL_BUTTON_LEFT))
 		|| (editor_instance_mouse_button_down(inst, SDL_BUTTON_LEFT) && roll->playing_preview_key);
 	if (should_play_preview && VALID_KEY_INDEX(hovered_row)) {
-		piano_roll_replace_preview_key(roll, &inst->project.active_channel().state, hovered_row);
+		piano_roll_replace_preview_key(roll, &active_channel->state, hovered_row);
 	} else {
-		piano_roll_clear_preview_key(roll, &inst->project.active_channel().state);
+		piano_roll_clear_preview_key(roll, &active_channel->state);
 	}
 
 	piano_roll_render_header(
