@@ -87,14 +87,61 @@ Project::Project() {
 	create_channel_untracked();
 }
 
-Project::Project(const Project &) = default;
+Project::Project(Project &&) noexcept = default;
 
 Project::~Project() = default;
 
-Project &Project::operator=(const Project &) = default;
+Project &Project::operator=(Project &&) noexcept = default;
 
 bool Project::has_unsaved_changes() const {
 	return _last_save < _next_action;
+}
+
+Result<Unit, SequenceReadError> Project::load(std::FILE *file) {
+	using enum SequenceReadError;
+
+	auto header_result = read_sequence_header(file);
+	if (!header_result.is_ok()) {
+		return err(header_result.error());
+	}
+
+	const SequenceHeader &header = header_result.value();
+	bpm = header.bpm;
+
+	for (const auto &channel : header.channels) {
+		create_channel_untracked().voice = channel.voice;
+	}
+
+	std::size_t col = 0;
+	while (true) {
+		auto event_result = read_sequence_event(file, header.version_major);
+		if (!event_result.is_ok()) {
+			if (event_result.error() == SequenceReadError::end_of_events) {
+				break;
+			}
+
+			return err(event_result.error());
+		}
+
+		const SequenceEvent &event = event_result.value();
+
+		switch (event.type()) {
+		case SequenceEvent::rest:
+			col += event.get<SequenceEvent::rest>();
+			break;
+		case SequenceEvent::note:
+			const SequenceNote &note = event.get<SequenceEvent::note>();
+
+			if (event.channel_idx > _channels.size()) {
+				return err(SequenceReadError::invalid_event_data);
+			}
+
+			_channels[event.channel_idx].place_note_untracked(col, note);
+			break;
+		}
+	}
+
+	return Unit{};
 }
 
 Result<Unit, SequenceWriteError> Project::save(std::FILE *file) {

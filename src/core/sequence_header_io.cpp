@@ -50,15 +50,17 @@ static Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(std::FI
 	auto bpm = read_little_endian<std::uint16_t>(file);
 	if (!bpm.is_ok()) {
 		if (feof_bool(file)) {
-			return err(missing_bpm);
+			return err(invalid_header);
 		} else {
 			return err(io);
 		}
 	}
 
 	// leave some room for some more stuff
-	if (std::fseek(file, SEEK_CUR, 62) != 0) {
+	if (std::fseek(file, 62, SEEK_CUR) != 0) {
 		if (feof_bool(file)) {
+			return err(invalid_header);
+		} else {
 			return err(io);
 		}
 	}
@@ -85,7 +87,7 @@ static Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(std::FI
 			}
 		}
 
-		if (voice_type_valid(type.value())) {
+		if (!voice_type_valid(type.value())) {
 			return err(invalid_voice_type);
 		}
 
@@ -209,6 +211,71 @@ Result<Unit, SequenceWriteError> write_sequence_header(const SequenceHeader &hea
 	}
 
 	return Unit{};
+}
+
+static Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::FILE *file) {
+	using enum SequenceReadError;
+
+	auto type = read_little_endian<SequenceEvent::Type>(file);
+	if (!type.is_ok()) {
+		if (feof_bool(file)) {
+			return err(end_of_events);
+		} else {
+			return err(io);
+		}
+	}
+
+	switch (type.value()) {
+	case SequenceEvent::rest: {
+		auto duration = read_little_endian<std::uint16_t>(file);
+		if (!duration.is_ok()) {
+			if (feof_bool(file)) {
+				return err(invalid_event_data);
+			} else {
+				return err(io);
+			}
+		}
+
+		return SequenceEvent{
+			.channel_idx = 0,
+			.payload = SequenceEvent::make_payload<SequenceEvent::rest>(duration.value())
+		};
+	}
+	case SequenceEvent::note: {
+		auto channel_idx = read_little_endian<std::uint8_t>(file);
+		auto key = read_little_endian<KeyIndex>(file);
+		auto duration = read_little_endian<SequenceNote::Duration>(file);
+		bool ok = channel_idx.is_ok() && key.is_ok() && duration.is_ok();
+		if (!ok) {
+			if (feof_bool(file)) {
+				return err(invalid_event_data);
+			} else {
+				return err(io);
+			}
+		}
+
+		return SequenceEvent{
+			.channel_idx = channel_idx.value(),
+			.payload = SequenceEvent::make_payload<SequenceEvent::note>(
+				key.value(),
+				duration.value()
+			)
+		};
+	}
+	default:
+		return err(invalid_event_type);
+	}
+}
+
+Result<SequenceEvent, SequenceReadError> read_sequence_event(std::FILE *file, std::uint16_t version_major) {
+	using enum SequenceReadError;
+
+	switch (version_major) {
+	case 0:
+		return read_sequence_event_v0(file);
+	default:
+		return err(unsupported_version);
+	}
 }
 
 bool write_sequence_note_event(std::FILE *file, std::uint8_t channel_idx, SequenceNote note) {

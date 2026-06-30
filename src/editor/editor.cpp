@@ -407,27 +407,49 @@ void EditorInstance::tick_playhead() {
 	}
 }
 
-void EditorInstance::save() {
+void EditorInstance::show_open() {
+	SDL_ShowOpenFileDialog(
+		handle_open_dialog, // callback
+		this,               // userdata
+		window(),           // window
+		nullptr,            // filters
+		0,                  // nfilters
+		nullptr,            // default_location
+		false               // allow_many
+	);
+}
+
+void EditorInstance::show_save() {
 	SDL_ShowSaveFileDialog(
 		handle_save_dialog, // callback
 		this,               // userdata
 		window(),           // window
 		nullptr,            // filters
 		0,                  // nfilters
-		nullptr            // default_location
+		nullptr             // default_location
 	);
 }
-void EditorInstance::handle_save_dialog(void *userdata, const char *const *filelist, int filter) {
+void EditorInstance::handle_save_dialog(void *userdata, const char *const *filelist, int) {
 	const char *file_path = filelist[0];
 	if (file_path == nullptr) {
 		return;
 	}
 
 	auto *inst = static_cast<EditorInstance *>(userdata);
-	inst->save_as(file_path);
+	inst->handle_save(file_path);
 }
 
-void EditorInstance::save_as(const char *path) {
+void EditorInstance::handle_open_dialog(void *userdata, const char *const *filelist, int) {
+	const char *file_path = filelist[0];
+	if (file_path == nullptr) {
+		return;
+	}
+	
+	auto *inst = static_cast<EditorInstance *>(userdata);
+	inst->handle_load(file_path);
+}
+
+void EditorInstance::handle_save(const char *path) {
 	std::FILE *file = std::fopen(path, "wb");
 	if (file == nullptr) {
 		return;
@@ -442,6 +464,26 @@ void EditorInstance::save_as(const char *path) {
 
 	if (!result.is_ok()) {
 		fmt::println(stderr, "failed to save - err code: {}", int(result.error()));
+		return;
+	}
+}
+
+void EditorInstance::handle_load(const char *path) {
+	std::FILE *file = std::fopen(path, "rb");
+	if (file == nullptr) {
+		return;
+	}
+
+	project = Project{};
+	auto result = project.load(file);
+
+	if (std::fclose(file) != 0) {
+		fmt::println(stderr, "failed to close file after loading");
+		return;
+	}
+
+	if (!result.is_ok()) {
+		fmt::println(stderr, "failed to load - err code: {}", int(result.error()));
 		return;
 	}
 }

@@ -15,9 +15,12 @@ enum class SequenceReadError {
 	missing_magic,
 	missing_version,
 	unsupported_version,
-	missing_bpm,
+	invalid_header,
 	missing_channels,
 	invalid_voice_type,
+	invalid_event_type,
+	invalid_event_data,
+	end_of_events,
 };
 
 enum class SequenceWriteError {
@@ -59,12 +62,17 @@ struct SequenceEvent {
 
 	Payload payload;
 
+	template <Type T, typename... TArgs>
+	static Payload make_payload(TArgs&&... args) {
+		return Payload{std::in_place_index<T>, std::forward<TArgs>(args)...};
+	}
+
 	Type type() const {
 		return Type(payload.index());
 	}
 
 	template <Type T>
-	auto get() {
+	auto get() const {
 		return std::get<T>(payload);
 	}
 };

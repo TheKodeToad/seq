@@ -58,13 +58,19 @@ class Project {
 public:
 	Project();
 
-	Project(const Project &);
+	Project(const Project &) = delete;
+
+	Project(Project &&) noexcept;
 
 	~Project();
 
-	Project &operator=(const Project &);
+	Project &operator=(const Project &) = delete;
+
+	Project &operator=(Project &&) noexcept;
 
 	bool has_unsaved_changes() const;
+
+	Result<Unit, SequenceReadError> load(std::FILE *file);
 
 	Result<Unit, SequenceWriteError> save(std::FILE *file);
 

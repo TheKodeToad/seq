@@ -105,11 +105,14 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 		prg.spawn_instance();
 	}
 
-	toolbar_button(ctx, "file_open.png");
+	bool open_pressed = toolbar_button(ctx, "file_open.png");
+	if (open_pressed) {
+		inst.show_open();
+	}
 
 	bool save_pressed = toolbar_button(ctx, "file_save.png");
 	if (save_pressed) {
-		inst.save();
+		inst.show_save();
 	}
 
 	bool undo_pressed = toolbar_button(ctx, "undo.png");

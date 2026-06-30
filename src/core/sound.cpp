@@ -24,12 +24,12 @@ static SampleInt pulse_wave(SampleInt amp, double interval, int pressed_time) {
 
 static SampleInt sawtooth_wave(SampleInt amp, double interval, int pressed_time) {
 	double offset = amp * std::fmod(pressed_time, interval) / interval;
-	return (offset * 2) - (amp / 2);
+	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
 }
 
 static SampleInt triangle_wave(SampleInt amp, double interval, int pressed_time) {
 	double offset = amp * std::abs((std::fmod(pressed_time, interval) / interval) - 0.5);
-	return (offset * 2) - (amp / 2);
+	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
 }
 
 SampleInt Voice::sample(SampleInt amp, double freq, int samples_per_sec, int pressed_time) const {

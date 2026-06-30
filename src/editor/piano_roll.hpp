@@ -48,7 +48,7 @@ private:
 
 	TTF_Text *make_key_text(EditorProgram &prg, EditorInstance &inst, KeyIndex idx, const Key &key);
 
-	int _x_scale = 35;
+	int _x_scale = 15;
 	int _y_scale = 15;
 	// _x_scroll is the horizontal scroll from the left.
 	int _x_scroll = 0;

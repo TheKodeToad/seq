@@ -144,15 +144,23 @@ public:
 
 	Project project;
 
-	void save();
+	void show_open();
+
+	void show_save();
 
 private:
 	static void handle_save_dialog(void *userdata, const char *const *filelist, int filter);
 
-	void save_as(const char *path);
+	static void handle_open_dialog(void *userdata, const char *const *filelist, int filter);
+
+	void handle_save(const char *path);
+
+	void handle_load(const char *path);
 
 	void update_sound();
+
 	void tick_playhead();
+
 	void release_all();
 
 	UniqueSDLPtr<SDL_Window> _window;
