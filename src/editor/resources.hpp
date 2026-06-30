@@ -1,11 +1,13 @@
 #pragma once
 
-#include <span>
-#include <string_view>
+#include <stddef.h>
+
+#include "src/misc/string.hpp"
 
 struct Resource {
-	std::string_view name;
-	std::span<const char> data;
+	ZString name;
+	String data;
 };
 
-std::span<const Resource> editor_resources();
+extern const Resource editor_resources[];
+extern size_t editor_resources_count;

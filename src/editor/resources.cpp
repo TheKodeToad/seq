@@ -1,9 +1,7 @@
-#include <SDL3/SDL.h>
-
 #include "resources.hpp"
+#include "src/misc/misc.hpp"
 
 #include "editor_resources.gen.hpp"
 
-std::span<const Resource> editor_resources() {
-	return editor_resources_array;
-}
+size_t editor_resources_count = COUNT_OF(editor_resources);
+

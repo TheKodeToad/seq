@@ -34,7 +34,7 @@ list(TRANSFORM EDITOR_RESOURCES_PREFIXED PREPEND ${EDITOR_RES_DIR}/)
 add_custom_command(
 	OUTPUT ${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 	DEPENDS resource_bundler ${EDITOR_RESOURCES_PREFIXED}
-	COMMAND resource_bundler ${PROJECT_BINARY_DIR}/editor_resources.gen.hpp editor_resources_array ${EDITOR_RESOURCES}
+	COMMAND resource_bundler ${PROJECT_BINARY_DIR}/editor_resources.gen.hpp editor_resources ${EDITOR_RESOURCES}
 	WORKING_DIRECTORY ${EDITOR_RES_DIR}
 	VERBATIM
 )
@@ -60,6 +60,8 @@ add_executable(seq
 	src/editor/toolbar.hpp
 	src/misc/misc.hpp
 	src/misc/result.hpp
+	src/misc/string.cpp
+	src/misc/string.hpp
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 )
 target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt)

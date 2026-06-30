@@ -18,7 +18,7 @@ public:
 	ProjectChannel();
 
 	Voice voice{VOICE_TYPE_TRIANGLE};
-	ChannelState state;
+	ChannelState state{};
 
 	static constexpr int max_column_notes = 16;
 	using Column = std::array<SequenceNote, max_column_notes>;

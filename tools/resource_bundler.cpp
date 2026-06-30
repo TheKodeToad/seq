@@ -10,7 +10,7 @@ static bool write_resources_header(std::ostream &out, const char *identifier, ch
 			return false;
 		}
 
-		out << "static const auto " << identifier << "_data_" << i << " = std::to_array<char>({";
+		out << "static char " << identifier << "_data_" << i << "[] = {";
 
 		char buf[8192];
 		std::size_t total = 0;
@@ -22,7 +22,7 @@ static bool write_resources_header(std::ostream &out, const char *identifier, ch
 			}
 		}
 
-		out << "});";
+		out << "};";
 
 		if (out.bad()) {
 			std::cerr << "error copying resource data to header\n";
@@ -30,11 +30,19 @@ static bool write_resources_header(std::ostream &out, const char *identifier, ch
 		}
 	}
 
-	out << "static const auto " << identifier << " = std::to_array<Resource>({";
+	out << "const Resource " << identifier << "[] = {";
 	for (int i = 0; i < resource_count; ++i) {
-		out << "{\"" << resources[i] << "\", " << identifier << "_data_" << i << "},";
+
+		out
+			<< "{"
+			<< "STRING_LITERAL(\"" << resources[i] << "\"),"
+			<< "{" 
+			<< "COUNT_OF(" << identifier << "_data_" << i << "),"
+			<< identifier << "_data_" << i << ","
+			<< "}"
+			<< "},";
 	}
-	out << "});";
+	out << "};";
 
 	if (out.bad()) {
 		std::cerr << "error writing resource array to header\n";

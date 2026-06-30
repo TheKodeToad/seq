@@ -20,9 +20,13 @@ typedef String ZString;
 // clang-format on
 
 ZString string_alloc_fmt(const char *fmt, ...);
+
 String string_alloc_clone(String str);
 
 bool string_equal(String left, String right);
+
+#define STRING_EQUAL_LITERAL(left, literal) string_equal((left), STRING_LITERAL(literal))
+
 String string_slice(String str, size_t start, size_t end);
 
 uint32_t string_digest_32(String str);

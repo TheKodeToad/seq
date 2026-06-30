@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
@@ -104,9 +105,10 @@ static bool editor_program_init(EditorProgram *prg) {
 		.piano_roll_grid = {0, 0, 0, 255},
 	};
 
-	for (const auto &res : editor_resources()) {
-		if (res.name == "ui.ttf") {
-			TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 11);
+	for (size_t i = 0; i < editor_resources_count; ++i) {
+		const Resource res = editor_resources[i];
+		if (STRING_EQUAL_LITERAL(res.name, "ui.ttf")) {
+			TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data.chars, res.data.len), true, 11);
 			if (ui_font == nullptr) {
 				fprintf(stderr, "failed to load UI font: %s\n", SDL_GetError());
 				return false;
@@ -211,7 +213,9 @@ static void editor_instance_update_sound(EditorInstance *inst) {
 	int queued = SDL_GetAudioStreamQueued(inst->audio_stream);
 	if (queued < EDITOR_BUFFER_SIZE) {
 		int needed = EDITOR_BUFFER_SIZE - queued;
-		int16_t *samples = (int16_t *)calloc(needed, sizeof *samples);
+		static int16_t samples[EDITOR_BUFFER_SIZE];
+
+		memset(samples, 0, sizeof samples);
 
 		for (int i = 0; i < needed; ++i) {
 			for (ProjectChannel &channel : inst->project.channels()) {
@@ -221,10 +225,8 @@ static void editor_instance_update_sound(EditorInstance *inst) {
 		}
 
 		SDL_PutAudioStreamData(inst->audio_stream, samples, needed * sizeof *samples);
-		free(samples);
 	}
 }
-
 
 static bool editor_instance_render(EditorInstance *inst, EditorProgram *prg) {
 	if (inst->close_requested) {
@@ -245,10 +247,20 @@ static bool editor_instance_render(EditorInstance *inst, EditorProgram *prg) {
 	int screen_w = 0, screen_h = 0;
 	SDL_GetCurrentRenderOutputSize(inst->renderer, &screen_w, &screen_h);
 
-	constexpr int toolbar_height = 32;
+	static const int toolbar_height = 32;
 
 	toolbar(prg, inst, SDL_FRect{0, 0, float(screen_w), toolbar_height});
-	inst->piano_roll.render(prg, inst, SDL_FRect{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)});
+	piano_roll_render(
+		&inst->piano_roll,
+		prg,
+		inst,
+		SDL_FRect{
+			0,
+			toolbar_height,
+			(float)screen_w,
+			(float)(screen_h - toolbar_height),
+		}
+	);
 
 	SDL_RenderPresent(inst->renderer);
 
