@@ -22,47 +22,8 @@ static consteval std::array<Key, N> compute_key_table() {
 		Key &key = result[i];
 		key.octave = i / 12;
 
-		switch (i % 12) {
-		case 0:
-			key.note_name = "C";
-			break;
-		case 1:
-			key.note_name = "C#";
-			break;
-		case 2:
-			key.note_name = "D";
-			break;
-		case 3:
-			key.note_name = "D#";
-			break;
-		case 4:
-			key.note_name = "E";
-			break;
-		case 5:
-			key.note_name = "F";
-			break;
-		case 6:
-			key.note_name = "F#";
-			break;
-		case 7:
-			key.note_name = "G";
-			break;
-		case 8:
-			key.note_name = "G#";
-			break;
-		case 9:
-			key.note_name = "A";
-			break;
-		case 10:
-			key.note_name = "A#";
-			break;
-		case 11:
-			key.note_name = "B";
-			break;
-		default:
-			assert(false);
-			break;
-		}
+		constexpr std::array<std::string_view, 12> note_name_table = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+		key.note_name = note_name_table[i % 12];
 
 		key.freq_factor = freq;
 		freq *= semitone;
