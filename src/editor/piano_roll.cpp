@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <math.h>
 
 #include <SDL3/SDL.h>
@@ -29,11 +28,19 @@ void piano_roll_deinit(const PianoRoll *roll) {
 	}
 }
 
+static double step_scroll(double current, double target, double delta) {
+	// https://stackoverflow.com/a/2666355
+	double factor = pow(.75, delta * 60);
+	return ((current - target) * factor) + target;
+}
+
 static void piano_roll_handle_scroll(PianoRoll *roll, EditorInstance *inst, SDL_FRect bounds) {
 	if (hovering_rect(inst->mouse_pos, bounds)) {
 		if (inst->keyboard[SDL_SCANCODE_LCTRL]) {
 			roll->target_x_scale += (int)((inst->mouse_wheel.x + inst->mouse_wheel.y) * 5);
-			roll->target_x_scale = std::max(roll->target_x_scale, 5);
+			if (roll->target_x_scale < 5) {
+				roll->target_x_scale = 5;
+			}
 		} else {
 			auto scroll_x = (int)(inst->mouse_wheel.x * 50);
 			auto scroll_y = (int)(inst->mouse_wheel.y * -50);
@@ -53,25 +60,25 @@ static void piano_roll_handle_scroll(PianoRoll *roll, EditorInstance *inst, SDL_
 		}
 	}
 
-	roll->target_x_scroll = std::max(roll->target_x_scroll, 0);
-	roll->target_y_scroll = std::max(roll->target_y_scroll, 0);
+	if (roll->target_x_scroll < 0) {
+		roll->target_x_scroll = 0;
+	}
+	if (roll->target_y_scroll < 0) {
+		roll->target_y_scroll = 0;
+	}
 
 	int max_y_scroll = (int)((float)(roll->y_scale * ((int)KEY_INDEX_MAX + 1)) - bounds.h);
-	roll->target_y_scroll = std::min(roll->target_y_scroll, max_y_scroll);
-
-	auto step_scroll = [](double current, double target, double delta) {
-		// https://stackoverflow.com/a/2666355
-		double factor = std::pow(.75, delta * 60);
-		return ((current - target) * factor) + target;
-	};
+	if (roll->target_y_scroll > max_y_scroll) {
+		roll->target_y_scroll = max_y_scroll;
+	}
 
 	roll->x_scroll_anim = step_scroll(roll->x_scroll_anim, roll->target_x_scroll, inst->delta_time);
 	roll->y_scroll_anim = step_scroll(roll->y_scroll_anim, roll->target_y_scroll, inst->delta_time);
-	roll->x_scroll = int(std::round(roll->x_scroll_anim));
-	roll->y_scroll = int(std::round(roll->y_scroll_anim));
+	roll->x_scroll = (int)round(roll->x_scroll_anim);
+	roll->y_scroll = (int)round(roll->y_scroll_anim);
 
 	roll->x_scale_anim = step_scroll(roll->x_scale_anim, roll->target_x_scale, inst->delta_time);
-	roll->x_scale = int(std::round(roll->x_scale_anim));
+	roll->x_scale = (int)round(roll->x_scale_anim);
 }
 
 static int piano_roll_hovered_col(const PianoRoll *roll, float mouse_x, SDL_FRect bounds) {
@@ -391,7 +398,7 @@ static void piano_roll_render_grid(PianoRoll *roll, EditorProgram *prg, EditorIn
 				note_start_col,
 				SequenceNote{
 					.key = KeyIndex(roll->floating_note_row),
-					.duration = SequenceNote::Duration(abs_floating_note_extent + 1),
+					.duration = SequenceNoteDuration(abs_floating_note_extent + 1),
 				}
 			);
 		}
@@ -403,14 +410,17 @@ static void piano_roll_render_grid(PianoRoll *roll, EditorProgram *prg, EditorIn
 			roll->floating_note_extent_changed = true;
 			roll->floating_note_extent = hovered_col - roll->floating_note_col;
 
-			roll->floating_note_extent = std::clamp(
-				roll->floating_note_extent,
-				-(int)(SequenceNote::max_duration - 1),
-				(int)(SequenceNote::max_duration - 1)
-			);
+			if (roll->floating_note_extent < -(SEQUENCE_NOTE_MAX_DURATION - 1)) {
+				roll->floating_note_extent = -(SEQUENCE_NOTE_MAX_DURATION - 1);
+			}
+			if (roll->floating_note_extent > SEQUENCE_NOTE_MAX_DURATION - 1) {
+				roll->floating_note_extent = SEQUENCE_NOTE_MAX_DURATION - 1;
+			}
 
 			// prevent clipping off the start
-			roll->floating_note_extent = std::max(roll->floating_note_extent, -roll->floating_note_col);
+			if (roll->floating_note_extent < -roll->floating_note_col) {
+				roll->floating_note_extent = -roll->floating_note_col;
+			}
 		}
 
 		int note_start_col = roll->floating_note_col;

@@ -117,6 +117,20 @@ Project project_init() {
 	return result;
 }
 
+void project_deinit(const Project *project) {
+	for (size_t i = 0; i < project->channels.count; ++i) {
+		project_channel_deinit(&project->channels.items[i]);
+	}
+
+	free(project->channels.items);
+
+	for (size_t i = 0; i < project->history.count; ++i) {
+		project_action_deinit(&project->history.items[i]);
+	}
+
+	free(project->history.items);
+}
+
 bool project_can_undo(const Project *project) {
 	return project->next_action > 0;
 }
@@ -362,6 +376,11 @@ void project_channel_create_note_untracked(ProjectChannel *channel, size_t col, 
 
 bool project_channel_delete_note(ProjectChannel *channel, Project *project, size_t start_col, KeyIndex idx, SequenceNote *note_out) {
 	size_t channel_idx = channel - project->channels.items;
+
+	SequenceNote note_out_placeholder;
+	if (note_out == NULL) {
+		note_out = &note_out_placeholder;
+	}
 
 	bool removed = project_channel_delete_note_untracked(channel, start_col, idx, note_out);
 	if (removed) {

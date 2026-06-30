@@ -6,7 +6,7 @@
 
 static const char sequence_header_magic[] = {'s', 'e', 'q', '\0'};
 
-template <std::size_t N>
+template <size_t N>
 static Result<std::array<char, N>, Unit> read_n(std::FILE *file) {
 	std::array<char, N> result;
 	if (std::fread(result.data(), result.size(), 1, file) != 1) {
@@ -240,7 +240,7 @@ static Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::FILE
 	case SequenceEvent::note: {
 		auto channel_idx = read_little_endian<std::uint8_t>(file);
 		auto key = read_little_endian<KeyIndex>(file);
-		auto duration = read_little_endian<SequenceNote::Duration>(file);
+		auto duration = read_little_endian<SequenceNoteDuration>(file);
 		bool ok = channel_idx.is_ok() && key.is_ok() && duration.is_ok();
 		if (!ok) {
 			if (feof_bool(file)) {

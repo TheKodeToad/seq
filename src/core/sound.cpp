@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <math.h>
 
 #include "sound.hpp"
@@ -8,7 +9,7 @@ static SampleInt sine_wave(SampleInt amp, double interval, int pressed_time) {
 }
 
 static SampleInt pulse_wave(SampleInt amp, double interval, int pressed_time) {
-	if (std::fmod(pressed_time, interval) < interval * .5) {
+	if (fmod(pressed_time, interval) < interval * .5) {
 		return SampleInt(-amp);
 	} else {
 		return amp;
@@ -29,10 +30,10 @@ SampleInt voice_sample(const Voice *voice, SampleInt amp, double freq, int sampl
 	double interval = samples_per_sec / freq;
 
 	switch (voice->type) {
-	case VOICE_TYPE_PULSE:
-		return pulse_wave(amp, interval, pressed_time);
 	case VOICE_TYPE_SINE:
 		return sine_wave(amp, interval, pressed_time);
+	case VOICE_TYPE_PULSE:
+		return pulse_wave(amp, interval, pressed_time);
 	case VOICE_TYPE_SAWTOOTH:
 		return sawtooth_wave(amp, interval, pressed_time);
 	case VOICE_TYPE_TRIANGLE:
@@ -62,8 +63,6 @@ SampleInt channel_next_sample(ChannelState *state, int samples_per_sec, const Vo
 
 		SampleInt sample = voice_sample(voice, amp, 440 * key->freq_factor, samples_per_sec, state->sample_counter);
 		result = add_saturating(result, sample);
-
-
 	}
 
 	return result;

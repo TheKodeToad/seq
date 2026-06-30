@@ -2,7 +2,6 @@
 
 #include <cstdio>
 #include <cstdint>
-#include <limits>
 #include <variant>
 #include <vector>
 
@@ -32,9 +31,9 @@ enum SequenceWriteError {
 };
 
 struct SequenceHeader {
-	std::uint16_t version_major;
+	uint16_t version_major;
 
-	std::uint16_t bpm;
+	uint16_t bpm;
 
 	struct Channel {
 		Voice voice;
@@ -42,18 +41,19 @@ struct SequenceHeader {
 	std::vector<Channel> channels;
 };
 
-struct SequenceNote {
-	using Duration = std::uint8_t;
-	static constexpr Duration max_duration = std::numeric_limits<Duration>::max();
+#define SEQUENCE_NOTE_MAX_DURATION UINT8_MAX
 
+typedef int8_t SequenceNoteDuration;
+
+struct SequenceNote {
 	KeyIndex key;
-	Duration duration;
+	SequenceNoteDuration duration;
 };
 
 struct SequenceEvent {
-	std::uint8_t channel_idx;
+	uint8_t channel_idx;
 
-	enum Type : std::uint8_t {
+	enum Type {
 		rest = 0,
 		note = 1,
 	};

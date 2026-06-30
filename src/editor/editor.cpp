@@ -72,6 +72,7 @@ static void editor_instance_deinit(const EditorInstance *inst) {
 	TTF_DestroyRendererTextEngine(inst->text_engine);
 	SDL_DestroyAudioStream(inst->audio_stream);
 	
+	project_deinit(&inst->project);
 	piano_roll_deinit(&inst->piano_roll);
 }
 
@@ -185,10 +186,15 @@ static void editor_instance_play_notes(EditorInstance *inst) {
 
 	for (size_t i = 0; i < inst->project.channels.count; ++i) {
 		ProjectChannel *channel = &inst->project.channels.items[i];
-		ProjectChannelColumn *notes = &channel->grid.items[i];
 
-		for (size_t row = 0; row < COUNT_OF(*notes); ++row) {
-			SequenceNote *note = &(*notes)[i];
+		if ((size_t)inst->playhead >= channel->grid.count) {
+			continue;
+		}
+
+		ProjectChannelColumn *notes = &channel->grid.items[inst->playhead];
+
+		for (size_t j = 0; j < COUNT_OF(*notes); ++j) {
+			SequenceNote *note = &(*notes)[j];
 			if (note->duration == 0) {
 				continue;
 			}
@@ -226,9 +232,10 @@ static void editor_instance_update_sound(EditorInstance *inst) {
 		memset(samples, 0, sizeof samples);
 
 		for (int i = 0; i < needed; ++i) {
-			for (size_t i = 0; i < inst->project.channels.count; ++i) {
-				ProjectChannel *channel = &inst->project.channels.items[i];
-				samples[i] = add_saturating(samples[i], channel_next_sample(&channel->state, EDITOR_SAMPLES_PER_SECOND, &channel->voice));
+			for (size_t j = 0; j < inst->project.channels.count; ++j) {
+				ProjectChannel *channel = &inst->project.channels.items[j];
+				SampleInt sample = channel_next_sample(&channel->state, EDITOR_SAMPLES_PER_SECOND, &channel->voice);
+				samples[i] = add_saturating(samples[i], sample);
 			}
 			editor_instance_tick_playhead(inst);
 		}
@@ -335,7 +342,7 @@ static int editor_program_exec(EditorProgram *prg, int argc, const char **argv) 
 			if (!keep) {
 				// swap and pop removal
 				editor_instance_deinit(inst);
-				*inst = std::move(prg->instances[prg->instance_count - 1]);
+				*inst = prg->instances[prg->instance_count - 1];
 				--prg->instance_count;
 			}
 		}
@@ -382,7 +389,7 @@ static SDL_Texture *create_invalid_texture(SDL_Renderer *renderer) {
 	}
 
 	SDL_Rect rect{0, 0, result->w, result->h};
-	std::uint32_t color = 0xFF00FFFF;
+	uint32_t color = 0xFF00FFFF;
 
 	bool ok = SDL_UpdateTexture(result, &rect, &color, sizeof color);
 	if (!ok) {
@@ -445,7 +452,7 @@ static void editor_instance_handle_open_dialog(void *userdata, const char *const
 	}
 
 	EditorInstance *inst = (EditorInstance *)userdata;
-	std::FILE *file = fopen(file_path, "rb");
+	FILE *file = fopen(file_path, "rb");
 	if (file == nullptr) {
 		return;
 	}
@@ -494,7 +501,7 @@ static void editor_instance_handle_save_dialog(void *userdata, const char *const
 		return;
 	}
 
-	if (result != SequenceWriteError::SEQUENCE_WRITE_OK) {
+	if (result != SEQUENCE_WRITE_OK) {
 		fprintf(stderr, "failed to save - err code: %d\n", (int)result);
 		return;
 	}
