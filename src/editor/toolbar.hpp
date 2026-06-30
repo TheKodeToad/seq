@@ -1,7 +1,7 @@
 #pragma once
 
-class EditorProgram;
-class EditorInstance;
+struct EditorProgram;
+struct EditorInstance;
 struct SDL_FRect;
 
-void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+void toolbar(EditorProgram *prg, EditorInstance *inst, SDL_FRect bounds);

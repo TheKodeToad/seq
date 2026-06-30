@@ -15,25 +15,6 @@ struct TTF_Font;
 struct TTF_Text;
 struct TTF_TextEngine;
 
-class SDLDeleter {
-public:
-	void operator()(SDL_AudioStream *) const;
-	void operator()(SDL_Renderer *) const;
-	void operator()(SDL_Texture *) const;
-	void operator()(SDL_Window *) const;
-	void operator()(TTF_Font *) const;
-	void operator()(TTF_Text *) const;
-	void operator()(TTF_TextEngine *) const;
-};
-
-template <typename T>
-concept SDLDeletable = requires(T *v) {
-	{ SDLDeleter{}(v) };
-};
-
-template <SDLDeletable T>
-using UniqueSDLPtr = std::unique_ptr<T, SDLDeleter>;
-
 // NOTE: what follows are a few useful overloads of SDL functions.
 // That is why they are using SDL naming conventions.
 

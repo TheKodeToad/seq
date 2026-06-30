@@ -6,8 +6,8 @@
 #include "src/core/key.hpp"
 
 class ChannelState;
-class EditorProgram;
-class EditorInstance;
+struct EditorProgram;
+struct EditorInstance;
 struct SDL_Renderer;
 struct SDL_FPoint;
 struct SDL_FRect;
@@ -15,18 +15,18 @@ struct TTF_Text;
 
 class PianoRoll {
 public:
-	void render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+	void render(EditorProgram *prg, EditorInstance *inst, SDL_FRect bounds);
 
 private:
-	void render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+	void render_keys(EditorProgram *prg, EditorInstance *inst, SDL_FRect bounds);
 
-	void render_header(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, float playhead_offset);
+	void render_header(EditorProgram *prg, EditorInstance *inst, SDL_FRect bounds, float playhead_offset);
 
-	void render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+	void render_grid(EditorProgram *prg, EditorInstance *inst, SDL_FRect bounds);
 
-	void render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row);
+	void render_note(EditorProgram *prg, EditorInstance *inst, SDL_FRect bounds, int row);
 
-	void handle_scroll(EditorInstance &inst, SDL_FRect bounds);
+	void handle_scroll(EditorInstance *inst, SDL_FRect bounds);
 
 	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
 
@@ -46,7 +46,7 @@ private:
 
 	void clear_preview_key(ChannelState &channel);
 
-	TTF_Text *make_key_text(EditorProgram &prg, EditorInstance &inst, KeyIndex idx, const Key &key);
+	TTF_Text *make_key_text(EditorProgram *prg, EditorInstance *inst, KeyIndex idx, const Key *key);
 
 	int _x_scale = 15;
 	int _y_scale = 15;
@@ -73,5 +73,5 @@ private:
 	int _floating_note_extent = 0;
 	bool _floating_note_extent_changed = false;
 
-	std::array<UniqueSDLPtr<TTF_Text>, std::size_t(key_index_max) + 1> _key_text_cache{};
+	std::array<TTF_Text *, KEY_INDEX_MAX + 1> _key_text_cache{};
 };

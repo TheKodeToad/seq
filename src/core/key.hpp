@@ -1,43 +1,22 @@
 #pragma once
 
-#include <cassert>
-#include <cstdint>
-#include <string>
-#include <string_view>
+#include <assert.h>
+#include <stdint.h>
 
 struct Key {
-	std::string_view note_name;
+	bool is_sharp;
 	int octave;
+	const char *display_name;
 	// freq_factor holds the frequency relative to A4.
 	double freq_factor;
-
-	bool is_sharp() const {
-		return note_name.length() == 2;
-	}
-
-	std::string display_name() const;
 };
 
-// KeyIndex represents the index of a key starting at C0 and ending at B8 (key_index_max).
-enum class KeyIndex : std::int8_t {};
+// KeyIndex represents the index of a key starting at C0 and ending at B8 (KEY_INDEX_MAX).
+typedef int8_t KeyIndex;
 
-// key_index_max is the highest value that should be passed as a KeyIndex.
-constexpr auto key_index_max = KeyIndex((12 * 9) - 1);
+#define KEY_INDEX_MAX ((KeyIndex)((12 * 9) - 1))
+#define VALID_KEY_INDEX(val) ((val) >= 0 && (val) <= KEY_INDEX_MAX)
 
-template <typename T>
-bool valid_key_index(T value) {
-	return value >= T(0) && value <= T(key_index_max);
-}
-
-inline KeyIndex &operator++(KeyIndex &idx) {
-	idx = KeyIndex(std::int8_t(idx) + 1);
-	return idx;
-}
-
-inline KeyIndex &operator--(KeyIndex &idx) {
-	idx = KeyIndex(std::int8_t(idx) - 1);
-	return idx;
-}
-
-// key_by_index returns a key by its index (computed at compile time).
-const Key &key_by_index(KeyIndex idx);
+// key_by_index returns a key by its index.
+// The key table is lazily loaded and computed once at runtime.
+const Key *key_by_index(KeyIndex idx);

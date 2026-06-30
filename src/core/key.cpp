@@ -1,39 +1,49 @@
-#include <array>
-#include <cassert>
-#include <cmath>
-#include <cstddef>
+#include <assert.h>
+#include <math.h>
 
 #include <fmt/format.h>
 
 #include "key.hpp"
+#include "src/misc/misc.hpp"
 
-std::string Key::display_name() const {
-	return fmt::format("{}{}", note_name, octave);
-}
+static Key key_table[KEY_INDEX_MAX + 1];
+static bool key_table_initialized = false;
 
-template <int N>
-static consteval std::array<Key, N> compute_key_table() {
-	std::array<Key, N> result;
+static void init_key_table() {
+	double semitone = pow(2, 1.0 / 12.0);
+	double freq = pow(2, -5 + (1.0 / 12.0 * 2) /* C0 */);
 
-	constexpr double semitone = 1.0594630943592953;
-	double freq = 0.037162722343835034;
+	// clang-format off
+	static const char *octave_note_names[12] = {"C",   "C#", "D",   "D#", "E",   "F",   "F#", "G",   "G#", "A",   "A#", "B"};
+	static const bool octave_sharps[12]      = {false, true, false, true, false, false, true, false, true, false, true, false};
+	// clang-format on
 
-	for (int i = 0; i < N; ++i) {
-		Key &key = result[i];
+	static const size_t display_name_max_size = 4;
+	// each cell is used for a null terminated display name
+	char *display_name_table = (char *)calloc(COUNT_OF(key_table), display_name_max_size);
+
+	for (KeyIndex i = 0; i <= KEY_INDEX_MAX; ++i) {
+		Key key = {0};
+
+		key.is_sharp = octave_sharps[i % 12];
 		key.octave = i / 12;
 
-		constexpr std::array<std::string_view, 12> note_name_table = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-		key.note_name = note_name_table[i % 12];
+		char *display_name = &display_name_table[i * 4];
+		snprintf(display_name, display_name_max_size, "%s%d", octave_note_names[i % 12], key.octave);
+		key.display_name = display_name;
 
 		key.freq_factor = freq;
 		freq *= semitone;
-	}
 
-	return result;
+		key_table[i] = key;
+	}
 }
 
-constexpr auto key_table = compute_key_table<std::size_t(key_index_max) + 1>();
+const Key *key_by_index(KeyIndex idx) {
+	if (!key_table_initialized) {
+		init_key_table();
+		key_table_initialized = true;
+	}
 
-const Key &key_by_index(KeyIndex idx) {
-	return key_table[std::size_t(idx)];
+	return &key_table[idx];
 }
