@@ -61,6 +61,8 @@ static bool editor_instance_init(EditorInstance *inst) {
 
 	SDL_ResumeAudioStreamDevice(audio_stream);
 
+	inst->piano_roll = piano_roll_init();
+
 	return true;
 }
 
@@ -69,6 +71,8 @@ static void editor_instance_deinit(const EditorInstance *inst) {
 	SDL_DestroyRenderer(inst->renderer);
 	TTF_DestroyRendererTextEngine(inst->text_engine);
 	SDL_DestroyAudioStream(inst->audio_stream);
+	
+	piano_roll_deinit(&inst->piano_roll);
 }
 
 bool editor_program_spawn_instance(EditorProgram *prg) {

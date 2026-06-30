@@ -9,6 +9,26 @@
 #include "sdl_util.hpp"
 #include "src/core/key.hpp"
 
+PianoRoll piano_roll_init() {
+	PianoRoll roll = {0};
+	roll.x_scale = 15;
+	roll.y_scale = 15;
+	roll.y_scroll = roll.y_scale * 12 * 4;
+	roll.x_scale_anim = roll.x_scale;
+	roll.x_scroll_anim = roll.x_scroll;
+	roll.y_scroll_anim = roll.y_scroll;
+	roll.target_x_scale = roll.x_scale;
+	roll.target_x_scroll = roll.x_scroll;
+	roll.target_y_scroll = roll.y_scroll;
+	return roll;
+}
+
+void piano_roll_deinit(const PianoRoll *roll) {
+	for (size_t i = 0; i < COUNT_OF(roll->key_text_cache); ++i) {
+		TTF_DestroyText(roll->key_text_cache[i]);
+	}
+}
+
 static void piano_roll_handle_scroll(PianoRoll *roll, EditorInstance *inst, SDL_FRect bounds) {
 	if (hovering_rect(inst->mouse_pos, bounds)) {
 		if (inst->keyboard[SDL_SCANCODE_LCTRL]) {
