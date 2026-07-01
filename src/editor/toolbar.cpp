@@ -24,21 +24,28 @@ static SDL_FRect toolbar_button_bounds(ToolbarRenderCtx &ctx) {
 	return button_bounds;
 }
 
-static bool toolbar_button(ToolbarRenderCtx &ctx, std::string_view icon) {
+static bool toolbar_button(ToolbarRenderCtx &ctx, std::string_view icon, bool enabled = true) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 	bool hovered = hovering_rect(ctx.inst.mouse_pos(), button_bounds);
 
 	if (ctx.update_phase) {
-		return hovered && ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT);
+		return enabled && hovered && ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT);
 	} else {
-		if (hovered) {
+		if (enabled && hovered) {
 			SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
 			SDL_RenderFillRect(ctx.inst.renderer(), &button_bounds);
 		}
 
 		SDL_Texture *texture = ctx.inst.texture(icon);
+
+		if (!enabled) {
+			SDL_SetTextureAlphaMod(texture, 100);
+		}
+
 		SDL_FRect src{0, 0, float(texture->w), float(texture->h)};
 		SDL_RenderTexture(ctx.inst.renderer(), texture, &src, &button_bounds);
+
+		SDL_SetTextureAlphaMod(texture, 255);
 		return false;
 	}
 }
@@ -118,7 +125,7 @@ static void toolbar(EditorProgram &prg, EditorInstance &inst, bool update_phase,
 
 	bool save_as = inst.key_down(SDL_SCANCODE_LSHIFT);
 	std::string_view save_icon = save_as ? "file_save_as.png" : "file_save.png";
-	bool save_pressed = toolbar_button(ctx, save_icon);
+	bool save_pressed = toolbar_button(ctx, save_icon, inst.project.has_unsaved_changes() || save_as);
 	if (save_pressed) {
 		if (save_as) {
 			inst.trigger_save_as();
@@ -127,13 +134,13 @@ static void toolbar(EditorProgram &prg, EditorInstance &inst, bool update_phase,
 		}
 	}
 
-	bool undo_pressed = toolbar_button(ctx, "undo.png");
-	if (undo_pressed && inst.project.can_undo()) {
+	bool undo_pressed = toolbar_button(ctx, "undo.png", inst.project.can_undo());
+	if (undo_pressed) {
 		inst.project.undo();
 	}
 
-	bool redo_pressed = toolbar_button(ctx, "redo.png");
-	if (redo_pressed && inst.project.can_redo()) {
+	bool redo_pressed = toolbar_button(ctx, "redo.png", inst.project.can_redo());
+	if (redo_pressed) {
 		inst.project.redo();
 	}
 
@@ -149,7 +156,7 @@ static void toolbar(EditorProgram &prg, EditorInstance &inst, bool update_phase,
 		}
 	}
 
-	bool rewind_pressed = toolbar_button(ctx, "rewind.png");
+	bool rewind_pressed = toolbar_button(ctx, "rewind.png", inst.playing() || inst.playhead_fractional() != 0);
 	if (rewind_pressed) {
 		inst.pause();
 		inst.seek(0);

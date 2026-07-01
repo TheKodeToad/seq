@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -369,6 +370,7 @@ float EditorInstance::playhead_fractional() const {
 
 void EditorInstance::seek(int pos) {
 	_playhead = pos;
+	_playhead = std::max(_playhead, 0);
 	_playhead_sub = 0;
 
 	if (_playing) {
@@ -377,7 +379,7 @@ void EditorInstance::seek(int pos) {
 		}
 		play_notes_at_playhead(*this);
 	} else {
-		_playhead_start = pos;
+		_playhead_start = _playhead;
 	}
 }
 
