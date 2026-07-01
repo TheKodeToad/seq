@@ -25,6 +25,7 @@ enum class SequenceReadError {
 
 enum class SequenceWriteError {
 	io,
+	too_few_channels,
 	too_many_channels,
 };
 
@@ -91,6 +92,6 @@ Result<Unit, SequenceWriteError> write_sequence_header(const SequenceHeader &hea
 // read_sequence_header should be called before this, and the major version specified in the header should be passed.
 Result<SequenceEvent, SequenceReadError> read_sequence_event(std::FILE *file, std::uint16_t version_major);
 
-bool write_sequence_note_event(std::FILE *file, std::uint8_t channel_idx, SequenceNote note);
-
 bool write_sequence_rest_event(std::FILE *file, std::uint16_t duration);
+
+bool write_sequence_note_event(std::FILE *file, std::uint8_t channel_idx, SequenceNote note);

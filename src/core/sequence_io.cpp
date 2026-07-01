@@ -194,6 +194,9 @@ Result<Unit, SequenceWriteError> write_sequence_header(const SequenceHeader &hea
 	write(file, std::array<char, 62>{});
 
 	std::size_t channel_count = header.channels.size();
+	if (channel_count < 1) {
+		return err(too_few_channels);
+	}
 	if (channel_count > std::numeric_limits<std::uint8_t>::max()) {
 		return err(too_many_channels);
 	}
@@ -278,14 +281,14 @@ Result<SequenceEvent, SequenceReadError> read_sequence_event(std::FILE *file, st
 	}
 }
 
+bool write_sequence_rest_event(std::FILE *file, std::uint16_t duration) {
+	return write_little_endian<std::uint8_t>(file, SequenceEvent::rest)
+		&& write_little_endian(file, duration);
+}
+
 bool write_sequence_note_event(std::FILE *file, std::uint8_t channel_idx, SequenceNote note) {
 	return write_little_endian<std::uint8_t>(file, SequenceEvent::note)
 		&& write_little_endian(file, channel_idx)
 		&& write_little_endian(file, note.key)
 		&& write_little_endian(file, note.duration);
-}
-
-bool write_sequence_rest_event(std::FILE *file, std::uint16_t duration) {
-	return write_little_endian<std::uint8_t>(file, SequenceEvent::rest)
-		&& write_little_endian(file, duration);
 }

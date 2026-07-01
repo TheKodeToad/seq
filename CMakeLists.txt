@@ -20,6 +20,7 @@ set(EDITOR_RESOURCES
 	file_new.png
 	file_open.png
 	file_save.png
+	file_save_as.png
 	undo.png
 	redo.png
 	pause.png

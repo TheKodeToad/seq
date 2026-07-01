@@ -230,6 +230,8 @@ Result<Unit, std::string> EditorInstance::init() {
 
 	_invalid_texture.reset(invalid_texture.value());
 
+	update_title();
+
 	return Unit{};
 }
 
@@ -259,12 +261,6 @@ bool EditorInstance::render(EditorProgram &prg) {
 
 	SDL_RenderPresent(renderer());
 
-	if (project.has_unsaved_changes()) {
-		SDL_SetWindowTitle(window(), "seq - Untitled *");
-	} else {
-		SDL_SetWindowTitle(window(), "seq - Untitled");
-	}
-
 	_pressed_mouse_buttons = 0;
 	_mouse_wheel = SDL_FPoint{0, 0};
 	_mouse_moved = SDL_FPoint{0, 0};
@@ -280,6 +276,11 @@ bool EditorInstance::render(EditorProgram &prg) {
 		_last_fps_sample = post_frame_ms;
 		_fps = _fps_counter;
 		_fps_counter = 0;
+	}
+
+	if (_project_was_unsaved != project.has_unsaved_changes()) {
+		_project_was_unsaved = project.has_unsaved_changes();
+		update_title();
 	}
 
 	return true;
@@ -375,7 +376,6 @@ void EditorInstance::seek(int pos) {
 }
 
 void EditorInstance::update_sound() {
-
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < buffer_size) {
 		int needed = buffer_size - queued;
@@ -408,7 +408,7 @@ void EditorInstance::tick_playhead() {
 	}
 }
 
-void EditorInstance::show_open() {
+void EditorInstance::trigger_open() {
 	SDL_ShowOpenFileDialog(
 		handle_open_dialog, // callback
 		this,               // userdata
@@ -420,7 +420,15 @@ void EditorInstance::show_open() {
 	);
 }
 
-void EditorInstance::show_save() {
+void EditorInstance::trigger_save() {
+	if (project.path().empty()) {
+		trigger_save_as();
+	} else {
+		handle_save();
+	}
+}
+
+void EditorInstance::trigger_save_as() {
 	SDL_ShowSaveFileDialog(
 		handle_save_dialog, // callback
 		this,               // userdata
@@ -430,38 +438,42 @@ void EditorInstance::show_save() {
 		nullptr             // default_location
 	);
 }
+
 void EditorInstance::handle_save_dialog(void *userdata, const char *const *filelist, int) {
-	const char *file_path = filelist[0];
-	if (file_path == nullptr) {
+	const char *file_path_z = filelist[0];
+	if (file_path_z == nullptr) {
+		return;
+	}
+
+	std::filesystem::path file_path{file_path_z};
+	if (file_path.empty()) {
 		return;
 	}
 
 	auto *inst = static_cast<EditorInstance *>(userdata);
-	inst->handle_save(file_path);
+	inst->project.set_path(std::move(file_path));
+	inst->handle_save();
 }
 
 void EditorInstance::handle_open_dialog(void *userdata, const char *const *filelist, int) {
-	const char *file_path = filelist[0];
-	if (file_path == nullptr) {
+	const char *file_path_z = filelist[0];
+	if (file_path_z == nullptr) {
 		return;
 	}
-	
+
+	std::filesystem::path file_path{file_path_z};
+	if (file_path.empty()) {
+		return;
+	}
+
 	auto *inst = static_cast<EditorInstance *>(userdata);
-	inst->handle_load(file_path);
+	inst->handle_load(std::move(file_path));
 }
 
-void EditorInstance::handle_save(const char *path) {
-	std::FILE *file = std::fopen(path, "wb");
-	if (file == nullptr) {
-		return;
-	}
-
-	auto result = project.save(file);
-
-	if (std::fclose(file) != 0) {
-		fmt::println(stderr, "failed to close file after saving");
-		return;
-	}
+void EditorInstance::handle_save() {
+	auto result = project.save();
+	_project_was_unsaved = false;
+	update_title();
 
 	if (!result.is_ok()) {
 		fmt::println(stderr, "failed to save - err code: {}", int(result.error()));
@@ -469,22 +481,33 @@ void EditorInstance::handle_save(const char *path) {
 	}
 }
 
-void EditorInstance::handle_load(const char *path) {
-	std::FILE *file = std::fopen(path, "rb");
-	if (file == nullptr) {
-		return;
-	}
-
-	project = Project{};
-	auto result = project.load(file);
-
-	if (std::fclose(file) != 0) {
-		fmt::println(stderr, "failed to close file after loading");
-		return;
-	}
-
+void EditorInstance::handle_load(std::filesystem::path path) {
+	auto result = Project::load(std::move(path));
 	if (!result.is_ok()) {
 		fmt::println(stderr, "failed to load - err code: {}", int(result.error()));
 		return;
 	}
+
+	project = std::move(result.value());
+	_project_was_unsaved = false;
+	update_title();
+}
+
+void EditorInstance::update_title() const {
+	fmt::memory_buffer title;
+	const char *filename = project.filename().c_str();
+	if (project.path().empty()) {
+		filename = "Untitled";
+	} else {
+		filename = project.filename().c_str();
+	}
+
+	if (project.has_unsaved_changes()) {
+		fmt::format_to(std::back_inserter(title), "seq - {} *", filename);
+	} else {
+		fmt::format_to(std::back_inserter(title), "seq - {}", filename);
+	}
+	title.push_back('\0');
+
+	SDL_SetWindowTitle(window(), title.data());
 }

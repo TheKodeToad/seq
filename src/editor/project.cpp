@@ -93,12 +93,26 @@ Project::~Project() = default;
 
 Project &Project::operator=(Project &&) noexcept = default;
 
-bool Project::has_unsaved_changes() const {
-	return _last_save < _next_action;
+void Project::set_path(std::filesystem::path path) {
+	_path = std::move(path);
+	_temp_path = _path;
+	_temp_path += ".tmp";
+	_filename = _path.filename();
 }
 
-Result<Unit, SequenceReadError> Project::load(std::FILE *file) {
+Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 	using enum SequenceReadError;
+
+	Project result;
+	// HACK: we always create an initial channel, but we don't want this as it'll be there in addition to the file's channels
+	result._channels.clear();
+	result.set_path(std::move(path));
+
+	std::FILE *file = std::fopen(result._path.c_str(), "rb");
+	if (file == nullptr) {
+		return err(io);
+	}
+	ScopeGuard file_closer{[&] { std::fclose(file); }};
 
 	auto header_result = read_sequence_header(file);
 	if (!header_result.is_ok()) {
@@ -106,10 +120,10 @@ Result<Unit, SequenceReadError> Project::load(std::FILE *file) {
 	}
 
 	const SequenceHeader &header = header_result.value();
-	bpm = header.bpm;
+	result.bpm = header.bpm;
 
 	for (const auto &channel : header.channels) {
-		create_channel_untracked().voice = channel.voice;
+		result.create_channel_untracked().voice = channel.voice;
 	}
 
 	std::size_t col = 0;
@@ -132,20 +146,36 @@ Result<Unit, SequenceReadError> Project::load(std::FILE *file) {
 		case SequenceEvent::note:
 			const SequenceNote &note = event.get<SequenceEvent::note>();
 
-			if (event.channel_idx > _channels.size()) {
-				return err(SequenceReadError::invalid_event_data);
+			if (event.channel_idx > result._channels.size()) {
+				return err(invalid_event_data);
 			}
 
-			_channels[event.channel_idx].create_note_untracked(col, note);
+			result._channels[event.channel_idx].create_note_untracked(col, note);
 			break;
 		}
 	}
 
-	return Unit{};
+	file_closer.cancel();
+	if (std::fclose(file) == EOF) {
+		return err(io);
+	}
+
+	return result;
 }
 
-Result<Unit, SequenceWriteError> Project::save(std::FILE *file) {
+Result<Unit, SequenceWriteError> Project::save() {
 	using enum SequenceWriteError;
+
+	assert(!_path.empty());
+
+	std::filesystem::path tmp_path = _path;
+	tmp_path += std::string_view{".tmp"};
+
+	std::FILE *file = std::fopen(tmp_path.c_str(), "wb");
+	if (file == nullptr) {
+		return err(io);
+	}
+	ScopeGuard file_closer{[&] { std::fclose(file); }};
 
 	std::vector<SequenceHeader::Channel> channels;
 	channels.reserve(_channels.size());
@@ -172,7 +202,6 @@ Result<Unit, SequenceWriteError> Project::save(std::FILE *file) {
 	std::uint16_t rest_duration = 0;
 	for (std::size_t col = 0; !done; ++col) {
 		done = true;
-		++rest_duration;
 
 		for (std::uint8_t channel_idx = 0; channel_idx < _channels.size(); ++channel_idx) {
 			const auto &channel = _channels[channel_idx];
@@ -203,9 +232,28 @@ Result<Unit, SequenceWriteError> Project::save(std::FILE *file) {
 				}
 			}
 		}
+
+		++rest_duration;
+	}
+
+	file_closer.cancel();
+	if (std::fclose(file) == EOF) {
+		return err(io);
+	}
+
+	_last_save = _next_action;
+
+	std::error_code err_code;
+	std::filesystem::rename(tmp_path, _path, err_code);
+	if (err_code.value() != 0) {
+		return err(io);
 	}
 
 	return Unit{};
+}
+
+bool Project::has_unsaved_changes() const {
+	return _last_save != _next_action;
 }
 
 bool Project::can_undo() const {
@@ -232,6 +280,10 @@ void Project::redo() {
 
 void Project::push_action(Action action) {
 	if (can_redo()) {
+		if (_last_save > _next_action) {
+			// the point in history where the file was saved is lost forever, this will make it take as good as forever to make the unsaved indicator go away
+			_last_save = std::numeric_limits<std::size_t>::max();
+		}
 		_history.resize(_next_action);
 	}
 

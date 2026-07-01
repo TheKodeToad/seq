@@ -4,6 +4,7 @@
 #include <span>
 #include <utility>
 #include <vector>
+#include <filesystem>
 
 #include "src/core/key.hpp"
 #include "src/core/sequence.hpp"
@@ -68,11 +69,24 @@ public:
 
 	Project &operator=(Project &&) noexcept;
 
+	// load reads a project from the specified path.
+	static Result<Project, SequenceReadError> load(std::filesystem::path path);
+
+	const std::filesystem::path &path() const {
+		return _path;
+	}
+
+	const std::filesystem::path &filename() const {
+		return _filename;
+	}
+
+	void set_path(std::filesystem::path path);
+
+	// save writes the project to the current file path (using a temporary file to avoid a partially written file).
+	// It is not legal to call this function if a path has not been set - please call set_path first.
+	Result<Unit, SequenceWriteError> save();
+
 	bool has_unsaved_changes() const;
-
-	Result<Unit, SequenceReadError> load(std::FILE *file);
-
-	Result<Unit, SequenceWriteError> save(std::FILE *file);
 
 	// can_undo returns true if an undo is currently possible.
 	bool can_undo() const;
@@ -128,6 +142,11 @@ private:
 	friend ProjectChannel;
 
 	void push_action(Action action);
+
+	std::filesystem::path _path;
+	std::filesystem::path _temp_path;
+	// NOTE: using this to avoid constant copies of the filename
+	std::filesystem::path _filename;
 
 	std::vector<Action> _history;
 	std::size_t _next_action = 0;

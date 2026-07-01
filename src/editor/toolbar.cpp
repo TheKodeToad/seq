@@ -107,12 +107,18 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 
 	bool open_pressed = toolbar_button(ctx, "file_open.png");
 	if (open_pressed) {
-		inst.show_open();
+		inst.trigger_open();
 	}
 
-	bool save_pressed = toolbar_button(ctx, "file_save.png");
+	bool save_as = inst.key_down(SDL_SCANCODE_LSHIFT);
+	std::string_view save_icon = save_as ? "file_save_as.png" : "file_save.png";
+	bool save_pressed = toolbar_button(ctx, save_icon);
 	if (save_pressed) {
-		inst.show_save();
+		if (save_as) {
+			inst.trigger_save_as();
+		} else {
+			inst.trigger_save();
+		}
 	}
 
 	bool undo_pressed = toolbar_button(ctx, "undo.png");
@@ -127,8 +133,8 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 
 	toolbar_separator(ctx);
 
-	std::string_view icon = inst.playing() ? "pause.png" : "play.png";
-	bool play_pause_pressed = toolbar_button(ctx, icon);
+	std::string_view play_pause_icon = inst.playing() ? "pause.png" : "play.png";
+	bool play_pause_pressed = toolbar_button(ctx, play_pause_icon);
 	if (play_pause_pressed) {
 		if (inst.playing()) {
 			inst.pause();
@@ -139,6 +145,7 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 
 	bool rewind_pressed = toolbar_button(ctx, "rewind.png");
 	if (rewind_pressed) {
+		inst.pause();
 		inst.seek(0);
 	}
 

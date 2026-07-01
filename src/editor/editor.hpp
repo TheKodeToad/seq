@@ -144,24 +144,28 @@ public:
 
 	Project project;
 
-	void show_open();
+	void trigger_open();
 
-	void show_save();
+	void trigger_save();
+	
+	void trigger_save_as();
 
 private:
-	static void handle_save_dialog(void *userdata, const char *const *filelist, int filter);
-
-	static void handle_open_dialog(void *userdata, const char *const *filelist, int filter);
-
-	void handle_save(const char *path);
-
-	void handle_load(const char *path);
-
 	void update_sound();
 
 	void tick_playhead();
 
 	void release_all();
+
+	static void handle_save_dialog(void *userdata, const char *const *filelist, int filter);
+
+	static void handle_open_dialog(void *userdata, const char *const *filelist, int filter);
+
+	void handle_save();
+
+	void handle_load(std::filesystem::path path);
+
+	void update_title() const;
 
 	UniqueSDLPtr<SDL_Window> _window;
 	UniqueSDLPtr<SDL_Renderer> _renderer;
@@ -191,4 +195,7 @@ private:
 	int _playhead_sub = 0;
 
 	PianoRoll _piano_roll;
+
+	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
+	bool _project_was_unsaved = false;
 };
