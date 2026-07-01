@@ -12,17 +12,39 @@
 #include "src/core/key.hpp"
 #include "src/misc/misc.hpp"
 
-void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
-	constexpr int header_height = 16;
-	constexpr int keys_width = 40;
+constexpr int piano_roll_keys_width = 40;
+constexpr int piano_roll_header_height = 16;
 
+static SDL_FRect piano_roll_header_bounds(SDL_FRect bounds) {
+	return SDL_FRect{
+		bounds.x,
+		bounds.y,
+		bounds.w,
+		piano_roll_header_height
+	};
+}
+
+static SDL_FRect piano_roll_grid_bounds(SDL_FRect bounds) {
+	return SDL_FRect{
+		bounds.x + piano_roll_keys_width,
+		bounds.y + piano_roll_header_height,
+		bounds.w - piano_roll_keys_width,
+		bounds.h - piano_roll_header_height
+	};
+}
+
+void PianoRoll::update(EditorProgram &, EditorInstance &inst, SDL_FRect bounds) {
 	SDL_FRect headerless_bounds{
 		bounds.x,
-		bounds.y + header_height,
+		bounds.y + piano_roll_header_height,
 		bounds.w,
-		bounds.h - header_height
+		bounds.h - piano_roll_header_height
 	};
-	handle_scroll(inst, headerless_bounds);
+
+	update_header(inst, piano_roll_header_bounds(bounds), piano_roll_keys_width);
+	update_scroll(inst, headerless_bounds);
+
+	update_grid(inst, piano_roll_grid_bounds(bounds));
 
 	int hovered_row = this->hovered_row(inst.mouse_pos().y, bounds);
 	bool should_play_preview = (hovering_rect(inst.mouse_pos(), headerless_bounds) && inst.mouse_button_pressed(SDL_BUTTON_LEFT))
@@ -32,41 +54,145 @@ void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bound
 	} else {
 		clear_preview_key(inst.project.active_channel().state);
 	}
+}
 
-	render_header(
-		prg,
-		inst,
-		SDL_FRect{
-			bounds.x,
-			bounds.y,
-			bounds.w,
-			header_height
-		},
-		keys_width
-	);
+void PianoRoll::render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
+	render_header(prg, inst, piano_roll_header_bounds(bounds), piano_roll_keys_width);
 
 	render_keys(
 		prg,
 		inst,
 		SDL_FRect{
 			bounds.x,
-			bounds.y + header_height,
-			keys_width,
-			bounds.h - header_height,
+			bounds.y + piano_roll_header_height,
+			piano_roll_keys_width,
+			bounds.h - piano_roll_header_height,
 		}
 	);
 	render_grid(
 		prg,
 		inst,
-		SDL_FRect{
-			bounds.x + keys_width,
-			bounds.y + header_height,
-			bounds.w - keys_width,
-			bounds.h - header_height
-		}
+		piano_roll_grid_bounds(bounds)
 	);
 
 	SDL_SetRenderDrawColor(inst.renderer(), 255, 255, 255, 255);
+}
+
+void PianoRoll::update_header(EditorInstance &inst, SDL_FRect bounds, float playhead_offset) {
+	int hovered_col = this->hovered_col(inst.mouse_pos().x - playhead_offset, bounds);
+
+	if (!inst.mouse_button_down(SDL_BUTTON_LEFT)) {
+		if (_seeking) {
+			inst.seek(hovered_col);
+		}
+		_seeking = false;
+	} else if (inst.mouse_button_pressed(SDL_BUTTON_LEFT)
+		   && hovering_rect(inst.mouse_pos(), bounds)) {
+		_seeking = true;
+	}
+
+	if (_seeking && !inst.playing()) {
+		inst.seek(hovered_col);
+	}
+}
+
+void PianoRoll::update_scroll(EditorInstance &inst, SDL_FRect bounds) {
+	if (hovering_rect(inst.mouse_pos(), bounds)) {
+		if (inst.key_down(SDL_SCANCODE_LCTRL)) {
+			_target_x_scale += int((inst.mouse_wheel().x + inst.mouse_wheel().y) * 5);
+			_target_x_scale = std::max(_target_x_scale, 5);
+		} else {
+			auto scroll_x = int(inst.mouse_wheel().x * 50);
+			auto scroll_y = int(inst.mouse_wheel().y * -50);
+
+			if (inst.key_down(SDL_SCANCODE_LSHIFT)) {
+				_target_x_scroll += scroll_y;
+				_target_y_scroll -= scroll_x;
+			} else {
+				_target_x_scroll += scroll_x;
+				_target_y_scroll -= scroll_y;
+			}
+		}
+
+		if (inst.mouse_button_down(SDL_BUTTON_MIDDLE)) {
+			_target_x_scroll -= int(inst.mouse_moved().x);
+			_target_y_scroll += int(inst.mouse_moved().y);
+		}
+	}
+
+	_target_x_scroll = std::max(_target_x_scroll, 0);
+	_target_y_scroll = std::max(_target_y_scroll, 0);
+
+	auto max_y_scroll = int(float(_y_scale * (int(key_index_max) + 1)) - bounds.h);
+	_target_y_scroll = std::min(_target_y_scroll, max_y_scroll);
+
+	auto step_scroll = [](double current, double target, double delta) {
+		// https://stackoverflow.com/a/2666355
+		double factor = std::pow(.75, delta * 60);
+		return ((current - target) * factor) + target;
+	};
+
+	_x_scroll_anim = step_scroll(_x_scroll_anim, _target_x_scroll, inst.delta_time());
+	_y_scroll_anim = step_scroll(_y_scroll_anim, _target_y_scroll, inst.delta_time());
+	_x_scroll = int(std::round(_x_scroll_anim));
+	_y_scroll = int(std::round(_y_scroll_anim));
+
+	_x_scale_anim = step_scroll(_x_scale_anim, _target_x_scale, inst.delta_time());
+	_x_scale = int(std::round(_x_scale_anim));
+}
+
+void PianoRoll::update_grid(EditorInstance &inst, SDL_FRect bounds) {
+	ProjectChannel &channel = inst.project.active_channel();
+
+	int hovered_col = this->hovered_col(inst.mouse_pos().x, bounds);
+	int hovered_row = this->hovered_row(inst.mouse_pos().y, bounds);
+
+	if (inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
+		if (!_has_floating_note && hovering_rect(inst.mouse_pos(), bounds)) {
+			_has_floating_note = true;
+			_floating_note_col = hovered_col;
+			// NOTE: floating_note_y will be updated below
+			_floating_note_extent = _last_note_extent;
+			_floating_note_extent_changed = false;
+		}
+	} else if (!inst.mouse_button_down(SDL_BUTTON_LEFT) && _has_floating_note) {
+		int abs_floating_note_extent = std::abs(_floating_note_extent);
+		_last_note_extent = abs_floating_note_extent;
+		_has_floating_note = false;
+
+		if (valid_key_index(_floating_note_row)) {
+			int note_start_col = _floating_note_col;
+			if (_floating_note_extent < 0) {
+				note_start_col += _floating_note_extent;
+			}
+
+			channel.create_note(
+				inst.project,
+				note_start_col,
+				SequenceNote{
+					.key = KeyIndex(_floating_note_row),
+					.duration = SequenceNote::Duration(abs_floating_note_extent + 1),
+				}
+			);
+		}
+	}
+
+	if (_has_floating_note) {
+		_floating_note_row = hovered_row;
+		if (hovered_col != _floating_note_col || _floating_note_extent_changed) {
+			_floating_note_extent_changed = true;
+			_floating_note_extent = hovered_col - _floating_note_col;
+
+			_floating_note_extent = std::clamp(
+				_floating_note_extent,
+				-int(SequenceNote::max_duration - 1),
+				int(SequenceNote::max_duration - 1)
+			);
+
+			// prevent clipping off the start
+			_floating_note_extent = std::max(_floating_note_extent, -_floating_note_col);
+		}
+	}
 }
 
 void PianoRoll::render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
@@ -127,38 +253,11 @@ void PianoRoll::render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	});
 }
 
-SDL_FRect PianoRoll::note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const {
-	SDL_FRect result{
-		grid_bounds.x + float(col * _x_scale) - float(_x_scroll),
-		grid_bounds.y + grid_bounds.h - float(_y_scale) - float(row * _y_scale) + float(_y_scroll),
-		float(_x_scale * width),
-		float(_y_scale)
-	};
-
-	constexpr int shrink = 1;
-	result.x += shrink;
-	result.y += shrink;
-	result.w -= shrink;
-	result.h -= shrink;
-
-	return result;
-}
-
-void PianoRoll::render_header(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, float playhead_offset) {
-	SDL_SetRenderDrawColor(inst.renderer(), prg.colors().piano_roll_grid);
-	SDL_RenderFillRect(inst.renderer(), &bounds);
-
+void PianoRoll::render_header(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, float playhead_offset) const {
 	int hovered_col = this->hovered_col(inst.mouse_pos().x - playhead_offset, bounds);
 
-	if (!inst.mouse_button_down(SDL_BUTTON_LEFT)) {
-		if (_seeking) {
-			inst.seek(hovered_col);
-		}
-		_seeking = false;
-	} else if (inst.mouse_button_pressed(SDL_BUTTON_LEFT)
-		   && hovering_rect(inst.mouse_pos(), bounds)) {
-		_seeking = true;
-	}
+	SDL_SetRenderDrawColor(inst.renderer(), prg.colors().piano_roll_grid);
+	SDL_RenderFillRect(inst.renderer(), &bounds);
 
 	float playhead_pos = _seeking
 		? float(hovered_col)
@@ -188,7 +287,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 
 	ProjectChannel &channel = inst.project.active_channel();
 
-	// draw grid lines
+	// grid lines
 
 	SDL_SetRenderDrawColor(inst.renderer(), prg.colors().piano_roll_bg);
 	SDL_RenderFillRect(inst.renderer(), &bounds);
@@ -246,57 +345,9 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 		return true;
 	});
 
-	// update/render floating note
-
-	int hovered_col = this->hovered_col(inst.mouse_pos().x, bounds);
-	int hovered_row = this->hovered_row(inst.mouse_pos().y, bounds);
-
-	if (inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
-		if (!_has_floating_note && hovering_rect(inst.mouse_pos(), bounds)) {
-			_has_floating_note = true;
-			_floating_note_col = hovered_col;
-			// NOTE: floating_note_y will be updated below
-			_floating_note_extent = _last_note_extent;
-			_floating_note_extent_changed = false;
-		}
-	} else if (!inst.mouse_button_down(SDL_BUTTON_LEFT) && _has_floating_note) {
-		int abs_floating_note_extent = std::abs(_floating_note_extent);
-		_last_note_extent = abs_floating_note_extent;
-		_has_floating_note = false;
-
-		if (valid_key_index(_floating_note_row)) {
-			int note_start_col = _floating_note_col;
-			if (_floating_note_extent < 0) {
-				note_start_col += _floating_note_extent;
-			}
-
-			channel.create_note(
-				inst.project,
-				note_start_col,
-				SequenceNote{
-					.key = KeyIndex(_floating_note_row),
-					.duration = SequenceNote::Duration(abs_floating_note_extent + 1),
-				}
-			);
-		}
-	}
+	// floating note
 
 	if (_has_floating_note) {
-		_floating_note_row = hovered_row;
-		if (hovered_col != _floating_note_col || _floating_note_extent_changed) {
-			_floating_note_extent_changed = true;
-			_floating_note_extent = hovered_col - _floating_note_col;
-
-			_floating_note_extent = std::clamp(
-				_floating_note_extent,
-				-int(SequenceNote::max_duration - 1),
-				int(SequenceNote::max_duration - 1)
-			);
-
-			// prevent clipping off the start
-			_floating_note_extent = std::max(_floating_note_extent, -_floating_note_col);
-		}
-
 		int note_start_col = _floating_note_col;
 		if (_floating_note_extent < 0) {
 			note_start_col += _floating_note_extent;
@@ -306,7 +357,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 		render_note(prg, inst, note_bounds, _floating_note_row);
 	}
 
-	// render playhead
+	// playhead line
 
 	constexpr int playhead_thickness = 1;
 	float playhead_x = this->playhead_x(inst.playhead_fractional());
@@ -350,49 +401,21 @@ void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	);
 }
 
-void PianoRoll::handle_scroll(EditorInstance &inst, SDL_FRect bounds) {
-	if (hovering_rect(inst.mouse_pos(), bounds)) {
-		if (inst.key_down(SDL_SCANCODE_LCTRL)) {
-			_target_x_scale += int((inst.mouse_wheel().x + inst.mouse_wheel().y) * 5);
-			_target_x_scale = std::max(_target_x_scale, 5);
-		} else {
-			auto scroll_x = int(inst.mouse_wheel().x * 50);
-			auto scroll_y = int(inst.mouse_wheel().y * -50);
-
-			if (inst.key_down(SDL_SCANCODE_LSHIFT)) {
-				_target_x_scroll += scroll_y;
-				_target_y_scroll -= scroll_x;
-			} else {
-				_target_x_scroll += scroll_x;
-				_target_y_scroll -= scroll_y;
-			}
-		}
-
-		if (inst.mouse_button_down(SDL_BUTTON_MIDDLE)) {
-			_target_x_scroll -= int(inst.mouse_moved().x);
-			_target_y_scroll += int(inst.mouse_moved().y);
-		}
-	}
-
-	_target_x_scroll = std::max(_target_x_scroll, 0);
-	_target_y_scroll = std::max(_target_y_scroll, 0);
-
-	auto max_y_scroll = int(float(_y_scale * (int(key_index_max) + 1)) - bounds.h);
-	_target_y_scroll = std::min(_target_y_scroll, max_y_scroll);
-
-	auto step_scroll = [](double current, double target, double delta) {
-		// https://stackoverflow.com/a/2666355
-		double factor = std::pow(.75, delta * 60);
-		return ((current - target) * factor) + target;
+SDL_FRect PianoRoll::note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const {
+	SDL_FRect result{
+		grid_bounds.x + float(col * _x_scale) - float(_x_scroll),
+		grid_bounds.y + grid_bounds.h - float(_y_scale) - float(row * _y_scale) + float(_y_scroll),
+		float(_x_scale * width),
+		float(_y_scale)
 	};
 
-	_x_scroll_anim = step_scroll(_x_scroll_anim, _target_x_scroll, inst.delta_time());
-	_y_scroll_anim = step_scroll(_y_scroll_anim, _target_y_scroll, inst.delta_time());
-	_x_scroll = int(std::round(_x_scroll_anim));
-	_y_scroll = int(std::round(_y_scroll_anim));
+	constexpr int shrink = 1;
+	result.x += shrink;
+	result.y += shrink;
+	result.w -= shrink;
+	result.h -= shrink;
 
-	_x_scale_anim = step_scroll(_x_scale_anim, _target_x_scale, inst.delta_time());
-	_x_scale = int(std::round(_x_scale_anim));
+	return result;
 }
 
 float PianoRoll::playhead_x(float playhead) const {

@@ -151,8 +151,8 @@ std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id)
 	return {nullptr, false};
 }
 
-constexpr int samples_per_second = 44'100;
-constexpr int buffer_size = samples_per_second / 10;
+constexpr int editor_samples_per_second = 44'100;
+constexpr int editor_buffer_size = editor_samples_per_second / 10;
 
 static Result<SDL_Texture *, std::string> create_invalid_texture(SDL_Renderer *renderer) {
 	SDL_Texture *result = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STATIC, 1, 1);
@@ -195,7 +195,7 @@ Result<Unit, std::string> EditorInstance::init() {
 	SDL_AudioSpec spec{
 		.format = SDL_AUDIO_S16,
 		.channels = 1,
-		.freq = samples_per_second,
+		.freq = editor_samples_per_second,
 	};
 	SDL_AudioDeviceID audio_device_id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
 	if (audio_device_id == 0) {
@@ -256,8 +256,13 @@ bool EditorInstance::render(EditorProgram &prg) {
 
 	constexpr int toolbar_height = 32;
 
-	toolbar(prg, *this, SDL_FRect{0, 0, float(screen_w), toolbar_height});
-	_piano_roll.render(prg, *this, SDL_FRect{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)});
+	SDL_FRect toolbar_bounds{0, 0, float(screen_w), toolbar_height};
+	SDL_FRect piano_roll_bounds{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)};
+
+	_piano_roll.update(prg, *this, piano_roll_bounds);
+
+	toolbar(prg, *this, toolbar_bounds);
+	_piano_roll.render(prg, *this, piano_roll_bounds);
 
 	SDL_RenderPresent(renderer());
 
@@ -328,7 +333,7 @@ SDL_Texture *EditorInstance::texture(std::string_view name) const {
 }
 
 static void play_notes_at_playhead(EditorInstance &inst) {
-	int beat_rate = inst.project.samples_per_beat(samples_per_second);
+	int beat_rate = inst.project.samples_per_beat(editor_samples_per_second);
 
 	for (ProjectChannel &channel : inst.project.channels()) {
 		for (auto note : channel.notes_starting_at(inst.playhead())) {
@@ -357,7 +362,7 @@ void EditorInstance::pause() {
 }
 
 float EditorInstance::playhead_fractional() const {
-	float sub = float(_playhead_sub) / float(project.samples_per_beat(samples_per_second));
+	float sub = float(_playhead_sub) / float(project.samples_per_beat(editor_samples_per_second));
 	return float(_playhead) + sub;
 }
 
@@ -377,14 +382,14 @@ void EditorInstance::seek(int pos) {
 
 void EditorInstance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
-	if (queued < buffer_size) {
-		int needed = buffer_size - queued;
-		static std::array<SampleInt, buffer_size> samples;
+	if (queued < editor_buffer_size) {
+		int needed = editor_buffer_size - queued;
+		static std::array<SampleInt, editor_buffer_size> samples;
 		samples.fill(0);
 
 		for (int i = 0; i < needed; ++i) {
 			for (ProjectChannel &channel : project.channels()) {
-				samples[i] = add_saturating(samples[i], channel.state.next_sample(samples_per_second, channel.voice));
+				samples[i] = add_saturating(samples[i], channel.state.next_sample(editor_samples_per_second, channel.voice));
 			}
 			tick_playhead();
 		}
@@ -399,7 +404,7 @@ void EditorInstance::tick_playhead() {
 	}
 	++_playhead_sub;
 
-	int beat_rate = project.samples_per_beat(samples_per_second);
+	int beat_rate = project.samples_per_beat(editor_samples_per_second);
 	if (_playhead_sub > beat_rate) {
 		++_playhead;
 		_playhead_sub = 0;

@@ -15,18 +15,24 @@ struct TTF_Text;
 
 class PianoRoll {
 public:
+	void update(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+
 	void render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
 
 private:
+	void update_header(EditorInstance &inst, SDL_FRect bounds, float playhead_offset);
+
+	void update_scroll(EditorInstance &inst, SDL_FRect bounds);
+
+	void update_grid(EditorInstance &inst, SDL_FRect bounds);
+
 	void render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
 
-	void render_header(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, float playhead_offset);
+	void render_header(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, float playhead_offset) const;
 
 	void render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
 
 	void render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row);
-
-	void handle_scroll(EditorInstance &inst, SDL_FRect bounds);
 
 	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
 
