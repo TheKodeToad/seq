@@ -38,11 +38,11 @@ struct CreateNote {
 	SequenceNote note;
 
 	void apply(Project &project) const {
-		project.channels()[channel_idx].place_note_untracked(start_col, note);
+		project.channels()[channel_idx].create_note_untracked(start_col, note);
 	}
 
 	void rollback(Project &project) const {
-		project.channels()[channel_idx].remove_note_untracked(start_col, note.key);
+		project.channels()[channel_idx].delete_note_untracked(start_col, note.key);
 	}
 };
 
@@ -52,11 +52,11 @@ struct DeleteNote {
 	SequenceNote note;
 
 	void apply(Project &project) const {
-		project.channels()[channel_idx].remove_note_untracked(start_col, note.key);
+		project.channels()[channel_idx].delete_note_untracked(start_col, note.key);
 	}
 
 	void rollback(Project &project) const {
-		project.channels()[channel_idx].place_note_untracked(start_col, note);
+		project.channels()[channel_idx].create_note_untracked(start_col, note);
 	}
 };
 }; // namespace
@@ -136,7 +136,7 @@ Result<Unit, SequenceReadError> Project::load(std::FILE *file) {
 				return err(SequenceReadError::invalid_event_data);
 			}
 
-			_channels[event.channel_idx].place_note_untracked(col, note);
+			_channels[event.channel_idx].create_note_untracked(col, note);
 			break;
 		}
 	}
@@ -300,8 +300,8 @@ ProjectChannel::Column ProjectChannel::notes_starting_at(std::size_t col) const 
 	return _grid[col];
 }
 
-void ProjectChannel::place_note(Project &project, std::size_t col, SequenceNote note) {
-	place_note_untracked(col, note);
+void ProjectChannel::create_note(Project &project, std::size_t col, SequenceNote note) {
+	create_note_untracked(col, note);
 
 	auto idx = std::size_t(this - project.channels().data());
 	project.push_action(CreateNote{
@@ -311,7 +311,7 @@ void ProjectChannel::place_note(Project &project, std::size_t col, SequenceNote 
 	});
 }
 
-void ProjectChannel::place_note_untracked(std::size_t col, SequenceNote note) {
+void ProjectChannel::create_note_untracked(std::size_t col, SequenceNote note) {
 	if (col >= _grid.size()) {
 		_grid.resize(col + 1);
 	}
@@ -336,10 +336,10 @@ void ProjectChannel::place_note_untracked(std::size_t col, SequenceNote note) {
 	}
 }
 
-std::pair<SequenceNote, bool> ProjectChannel::remove_note(Project &project, std::size_t start_col, KeyIndex idx) {
+std::pair<SequenceNote, bool> ProjectChannel::delete_note(Project &project, std::size_t start_col, KeyIndex idx) {
 	auto channel_idx = std::size_t(this - project.channels().data());
 
-	auto [note, removed] = remove_note_untracked(start_col, idx);
+	auto [note, removed] = delete_note_untracked(start_col, idx);
 	if (removed) {
 		project.push_action(DeleteNote{
 			.channel_idx = channel_idx,
@@ -351,7 +351,7 @@ std::pair<SequenceNote, bool> ProjectChannel::remove_note(Project &project, std:
 	return {note, removed};
 }
 
-std::pair<SequenceNote, bool> ProjectChannel::remove_note_untracked(std::size_t start_col, KeyIndex idx) {
+std::pair<SequenceNote, bool> ProjectChannel::delete_note_untracked(std::size_t start_col, KeyIndex idx) {
 	// FIXME: eurgh...
 	if (start_col >= _grid.size()) {
 		return {SequenceNote{}, false};

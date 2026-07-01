@@ -27,13 +27,13 @@ public:
 
 	Column notes_starting_at(std::size_t col) const;
 
-	void place_note(Project &project, std::size_t start_col, SequenceNote note);
+	void create_note(Project &project, std::size_t start_col, SequenceNote note);
 
-	void place_note_untracked(std::size_t start_col, SequenceNote note);
+	void create_note_untracked(std::size_t start_col, SequenceNote note);
 
-	std::pair<SequenceNote, bool> remove_note(Project &project, std::size_t start_col, KeyIndex idx);
+	std::pair<SequenceNote, bool> delete_note(Project &project, std::size_t start_col, KeyIndex idx);
 
-	std::pair<SequenceNote, bool> remove_note_untracked(std::size_t start_col, KeyIndex idx);
+	std::pair<SequenceNote, bool> delete_note_untracked(std::size_t start_col, KeyIndex idx);
 
 	struct Snapshot {
 		Voice voice;

@@ -45,7 +45,7 @@ add_executable(seq
 	src/core/sound.hpp
 	src/core/sound.cpp
 	src/core/sequence.hpp
-	src/core/sequence_header_io.cpp
+	src/core/sequence_io.cpp
 	src/editor/editor.cpp
 	src/editor/editor.hpp
 	src/editor/piano_roll.cpp

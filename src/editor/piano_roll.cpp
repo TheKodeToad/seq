@@ -236,7 +236,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 				inst.mouse_button_down(SDL_BUTTON_RIGHT)
 				&& hovering_rect(inst.mouse_pos(), note_bounds)
 			) {
-				channel.remove_note(inst.project, col, note.key);
+				channel.delete_note(inst.project, col, note.key);
 				continue;
 			}
 
@@ -270,7 +270,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 				note_start_col += _floating_note_extent;
 			}
 
-			channel.place_note(
+			channel.create_note(
 				inst.project,
 				note_start_col,
 				SequenceNote{
