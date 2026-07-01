@@ -259,9 +259,10 @@ bool EditorInstance::render(EditorProgram &prg) {
 	SDL_FRect toolbar_bounds{0, 0, float(screen_w), toolbar_height};
 	SDL_FRect piano_roll_bounds{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)};
 
+	update_toolbar(prg, *this, toolbar_bounds);
 	_piano_roll.update(prg, *this, piano_roll_bounds);
 
-	toolbar(prg, *this, toolbar_bounds);
+	render_toolbar(prg, *this, toolbar_bounds);
 	_piano_roll.render(prg, *this, piano_roll_bounds);
 
 	SDL_RenderPresent(renderer());

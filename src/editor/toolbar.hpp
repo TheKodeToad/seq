@@ -4,4 +4,6 @@ class EditorProgram;
 class EditorInstance;
 struct SDL_FRect;
 
-void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+void update_toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+
+void render_toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);

@@ -8,6 +8,7 @@
 struct ToolbarRenderCtx {
 	EditorProgram &prg;
 	EditorInstance &inst;
+	bool update_phase;
 	SDL_FRect bounds;
 	float x;
 };
@@ -27,16 +28,19 @@ static bool toolbar_button(ToolbarRenderCtx &ctx, std::string_view icon) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 	bool hovered = hovering_rect(ctx.inst.mouse_pos(), button_bounds);
 
-	if (hovered) {
-		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
-		SDL_RenderFillRect(ctx.inst.renderer(), &button_bounds);
+	if (ctx.update_phase) {
+		return hovered && ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT);
+	} else {
+		if (hovered) {
+			SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
+			SDL_RenderFillRect(ctx.inst.renderer(), &button_bounds);
+		}
+
+		SDL_Texture *texture = ctx.inst.texture(icon);
+		SDL_FRect src{0, 0, float(texture->w), float(texture->h)};
+		SDL_RenderTexture(ctx.inst.renderer(), texture, &src, &button_bounds);
+		return false;
 	}
-
-	SDL_Texture *texture = ctx.inst.texture(icon);
-	SDL_FRect src{0, 0, float(texture->w), float(texture->h)};
-	SDL_RenderTexture(ctx.inst.renderer(), texture, &src, &button_bounds);
-
-	return hovered && ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT);
 }
 
 static void toolbar_channel(ToolbarRenderCtx &ctx, std::size_t idx) {
@@ -44,31 +48,32 @@ static void toolbar_channel(ToolbarRenderCtx &ctx, std::size_t idx) {
 
 	bool hovered = hovering_rect(ctx.inst.mouse_pos(), button_bounds);
 
-	constexpr int spacing = 4;
-	SDL_FRect rendered_button_bounds{
-		.x = button_bounds.x + spacing,
-		.y = button_bounds.y + spacing,
-		.w = button_bounds.w - spacing * 2,
-		.h = button_bounds.h - spacing * 2,
-	};
+	if (ctx.update_phase) {
+		if (hovered) {
+			if (ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
+				ctx.inst.project.set_active_channel(idx);
+			} else if (ctx.inst.mouse_button_pressed(SDL_BUTTON_RIGHT)) {
+				ctx.inst.project.delete_channel(idx);
+			}
+		}
+	} else {
+		constexpr int spacing = 4;
+		SDL_FRect rendered_button_bounds{
+			.x = button_bounds.x + spacing,
+			.y = button_bounds.y + spacing,
+			.w = button_bounds.w - spacing * 2,
+			.h = button_bounds.h - spacing * 2,
+		};
 
-	if (hovered) {
-		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
-		SDL_RenderFillRect(ctx.inst.renderer(), &rendered_button_bounds);
-	}
-
-	if (hovered) {
-		if (ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
-		ctx.inst.project.set_active_channel(idx);
-		} else if (ctx.inst.mouse_button_pressed(SDL_BUTTON_RIGHT)) {
-			ctx.inst.project.delete_channel(idx);
+		if (hovered) {
+			SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
+			SDL_RenderFillRect(ctx.inst.renderer(), &rendered_button_bounds);
 		}
 
-	}
-
-	if (ctx.inst.project.active_channel_index() == idx) {
-		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
-		SDL_RenderRect(ctx.inst.renderer(), &rendered_button_bounds);
+		if (ctx.inst.project.active_channel_index() == idx) {
+			SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
+			SDL_RenderRect(ctx.inst.renderer(), &rendered_button_bounds);
+		}
 	}
 }
 
@@ -89,10 +94,11 @@ static void toolbar_separator(ToolbarRenderCtx &ctx) {
 	ctx.x += spacing;
 }
 
-void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
+static void toolbar(EditorProgram &prg, EditorInstance &inst, bool update_phase, SDL_FRect bounds) {
 	ToolbarRenderCtx ctx{
 		.prg = prg,
 		.inst = inst,
+		.update_phase = update_phase,
 		.bounds = bounds,
 		.x = 0,
 	};
@@ -160,4 +166,12 @@ void toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
 		inst.project.create_channel();
 		inst.project.set_active_channel(inst.project.channels().size() - 1);
 	}
+}
+
+void update_toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
+	toolbar(prg, inst, true, bounds);
+}
+
+void render_toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
+	toolbar(prg, inst, false, bounds);
 }
