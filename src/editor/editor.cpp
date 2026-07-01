@@ -379,7 +379,8 @@ void EditorInstance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < buffer_size) {
 		int needed = buffer_size - queued;
-		std::vector<std::int16_t> samples(needed);
+		static std::array<SampleInt, buffer_size> samples;
+		samples.fill(0);
 
 		for (int i = 0; i < needed; ++i) {
 			for (ProjectChannel &channel : project.channels()) {
@@ -388,7 +389,7 @@ void EditorInstance::update_sound() {
 			tick_playhead();
 		}
 
-		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(samples.size() * sizeof(std::int16_t)));
+		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(needed * sizeof(std::int16_t)));
 	}
 }
 
