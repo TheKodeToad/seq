@@ -266,6 +266,8 @@ bool EditorInstance::render(EditorProgram &prg) {
 	render_toolbar(prg, *this, toolbar_bounds);
 	_piano_roll.render(prg, *this, piano_roll_bounds);
 
+	render_toolbar_tooltips(prg, *this, toolbar_bounds);
+
 	SDL_RenderPresent(renderer());
 
 	_pressed_mouse_buttons = 0;

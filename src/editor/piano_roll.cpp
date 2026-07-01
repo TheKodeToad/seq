@@ -474,7 +474,7 @@ TTF_Text *PianoRoll::make_key_text(EditorProgram &prg, EditorInstance &inst, Key
 	auto &entry = _key_text_cache[std::size_t(idx)];
 
 	if (entry == nullptr) {
-		std::string display_name{key.display_name()};
+		std::string display_name = key.display_name();
 		TTF_Text *result = TTF_CreateText(
 			inst.text_engine(),
 			prg.ui_font(),
