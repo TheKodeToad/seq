@@ -77,7 +77,6 @@ Result<Unit, std::string> EditorProgram::init() {
 				return err(fmt::format("failed to clock font: {}", SDL_GetError()));
 			}
 			_clock_font.reset(font);
-			
 		}
 	}
 
@@ -280,10 +279,6 @@ bool EditorInstance::render(EditorProgram &prg) {
 
 	SDL_RenderPresent(renderer());
 
-	_pressed_mouse_buttons = 0;
-	_mouse_wheel = SDL_FPoint{0, 0};
-	_mouse_moved = SDL_FPoint{0, 0};
-
 	std::uint32_t post_frame_ms = SDL_GetTicks();
 
 	if (_last_fps_sample == 0) {
@@ -302,6 +297,18 @@ bool EditorInstance::render(EditorProgram &prg) {
 		update_title();
 	}
 
+	if (key_pressed(SDL_SCANCODE_SPACE)) {
+		if (playing()) {
+			pause();
+		} else {
+			play();
+		}
+	}
+
+	_keyboard_pressed.fill(false);
+	_pressed_mouse_buttons = 0;
+	_mouse_wheel = SDL_FPoint{0, 0};
+	_mouse_moved = SDL_FPoint{0, 0};
 	return true;
 }
 
@@ -313,6 +320,7 @@ void EditorInstance::handle_event(EditorProgram &, SDL_Event event) {
 		break;
 	case SDL_EVENT_KEY_DOWN:
 		_keyboard[event.key.scancode] = true;
+		_keyboard_pressed[event.key.scancode] = true;
 		break;
 	case SDL_EVENT_KEY_UP:
 		_keyboard[event.key.scancode] = false;

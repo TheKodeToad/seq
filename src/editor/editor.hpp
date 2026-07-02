@@ -102,12 +102,16 @@ public:
 		return _keyboard[code];
 	}
 
+	bool key_pressed(SDL_Scancode code) const {
+		return _keyboard_pressed[code];
+	}
+
 	SDL_MouseButtonFlags mouse_buttons() const {
 		return _mouse_buttons;
 	}
 
 	bool mouse_button_down(int button) const {
-		return (mouse_buttons() & SDL_BUTTON_MASK(button)) != 0;
+		return (_mouse_buttons & SDL_BUTTON_MASK(button)) != 0;
 	}
 
 	SDL_MouseButtonFlags pressed_mouse_buttons() const {
@@ -190,6 +194,7 @@ private:
 
 	bool _close_requested = false;
 	std::array<bool, SDL_SCANCODE_COUNT> _keyboard{};
+	std::array<bool, SDL_SCANCODE_COUNT> _keyboard_pressed;
 	SDL_MouseButtonFlags _mouse_buttons = 0;
 	SDL_MouseButtonFlags _pressed_mouse_buttons = 0;
 	SDL_FPoint _mouse_pos{0, 0};
