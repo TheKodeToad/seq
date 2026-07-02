@@ -106,6 +106,10 @@ public:
 		return samples_per_second * 60 / bpm;
 	}
 
+	int millis_per_beat() const {
+		return 60'000 / bpm;
+	}
+
 	std::span<ProjectChannel> channels() {
 		return _channels;
 	}

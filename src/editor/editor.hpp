@@ -51,12 +51,17 @@ public:
 		return _ui_font.get();
 	}
 
+	TTF_Font *clock_font() const {
+		return _clock_font.get();
+	}
+
 private:
 	std::pair<EditorInstance *, bool> find_instance(std::uint64_t id);
 
 	std::vector<EditorInstance> _instances;
 	ColorScheme _colors;
 	UniqueSDLPtr<TTF_Font> _ui_font;
+	UniqueSDLPtr<TTF_Font> _clock_font;
 };
 
 // EditorInstance represents an instance of the editor program.
@@ -139,6 +144,8 @@ public:
 	}
 
 	float playhead_fractional() const;
+
+	std::string playhead_time() const;
 
 	void seek(int pos);
 

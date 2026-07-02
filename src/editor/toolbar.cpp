@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <cmath>
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -83,6 +84,7 @@ static bool toolbar_button(ToolbarCtx &ctx, std::string_view icon, std::string_v
 			tooltip.data(),
 			tooltip.size()
 		);
+		TTF_SetTextColor(text, ctx.prg.colors().fg);
 		AT_SCOPE_END([&] { TTF_DestroyText(text); });
 		TTF_DrawRendererText(text, tooltip_bounds.x + tooltip_spacing, tooltip_bounds.y + tooltip_spacing);
 
@@ -129,6 +131,40 @@ static void toolbar_channel(ToolbarCtx &ctx, std::size_t idx) {
 	case ToolbarPhase::render_tooltips:
 		break;
 	}
+}
+
+static void toolbar_clock(ToolbarCtx &ctx) {
+	constexpr int spacing = 4;
+	SDL_FRect clock_bounds{
+		ctx.bounds.x + ctx.x + spacing,
+		ctx.bounds.y + spacing,
+		70,
+		ctx.bounds.h - spacing * 2,
+	};
+	ctx.x += clock_bounds.w + spacing * 2;
+
+	std::string time = ctx.inst.playhead_time();
+
+	int font_height = TTF_GetFontHeight(ctx.prg.clock_font());
+	int text_width;
+	TTF_GetStringSize(ctx.prg.clock_font(), time.data(), time.size(), &text_width, nullptr);
+
+	TTF_Text *text = TTF_CreateText(
+		ctx.inst.text_engine(),
+		ctx.prg.clock_font(),
+		time.data(),
+		time.size()
+	);
+	TTF_SetTextColor(text, ctx.prg.colors().fg);
+	AT_SCOPE_END([&] { TTF_DestroyText(text); });
+	TTF_DrawRendererText(
+		text,
+		clock_bounds.x + std::round((clock_bounds.w - float(text_width)) / 2),
+		clock_bounds.y + std::round((clock_bounds.h - float(font_height)) / 2)
+	);
+
+	SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
+	SDL_RenderRect(ctx.inst.renderer(), &clock_bounds);
 }
 
 static void toolbar_separator(ToolbarCtx &ctx) {
@@ -212,6 +248,8 @@ static void toolbar(EditorProgram &prg, EditorInstance &inst, ToolbarPhase phase
 		inst.pause();
 		inst.seek(0);
 	}
+
+	toolbar_clock(ctx);
 
 	toolbar_separator(ctx);
 

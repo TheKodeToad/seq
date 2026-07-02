@@ -64,18 +64,28 @@ Result<Unit, std::string> EditorProgram::init() {
 	};
 
 	for (const auto &res : editor_resources()) {
+		// FIXME: garbage
 		if (res.name == "ui.ttf") {
-			TTF_Font *ui_font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 11);
-			if (ui_font == nullptr) {
+			TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 11);
+			if (font == nullptr) {
 				return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
 			}
-			_ui_font.reset(ui_font);
-			break;
+			_ui_font.reset(font);
+		} else if (res.name == "clock.ttf") {
+			TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 18);
+			if (font == nullptr) {
+				return err(fmt::format("failed to clock font: {}", SDL_GetError()));
+			}
+			_clock_font.reset(font);
+			
 		}
 	}
 
 	if (_ui_font == nullptr) {
 		return err(std::string{"ui font not found"});
+	}
+	if (_clock_font == nullptr) {
+		return err(std::string{"clock font not found"});
 	}
 
 	auto instance_result = spawn_instance();
@@ -368,6 +378,19 @@ void EditorInstance::pause() {
 float EditorInstance::playhead_fractional() const {
 	float sub = float(_playhead_sub) / float(project.samples_per_beat(editor_samples_per_second));
 	return float(_playhead) + sub;
+}
+
+std::string EditorInstance::playhead_time() const {
+	int time_millis = _playhead * project.millis_per_beat();
+	time_millis += _playhead_sub * 1000 / editor_samples_per_second;
+
+	int millis = time_millis % 1000;
+	time_millis /= 1000;
+	int secs = time_millis % 60;
+	time_millis /= 60;
+	int mins = time_millis;
+
+	return fmt::format("{:02}:{:02}:{:03}", mins, secs, millis);
 }
 
 void EditorInstance::seek(int pos) {
