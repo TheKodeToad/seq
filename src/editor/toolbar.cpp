@@ -1,5 +1,5 @@
-#include <cstddef>
 #include <cmath>
+#include <cstddef>
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -12,6 +12,7 @@ enum class ToolbarPhase {
 	render,
 	render_tooltips,
 };
+
 struct ToolbarCtx {
 	EditorProgram &prg;
 	EditorInstance &inst;
@@ -19,6 +20,8 @@ struct ToolbarCtx {
 	SDL_FRect bounds;
 	float x;
 };
+
+constexpr int toolbar_spacing_base = 4;
 
 static SDL_FRect toolbar_button_bounds(ToolbarCtx &ctx) {
 	SDL_FRect button_bounds{
@@ -57,24 +60,22 @@ static bool toolbar_button(ToolbarCtx &ctx, std::string_view icon, std::string_v
 		return false;
 	}
 	case ToolbarPhase::render_tooltips: {
-		constexpr int tooltip_spacing = 4;
-
 		if (!hovered) {
 			return false;
 		}
 
 		int font_height = TTF_GetFontHeight(ctx.prg.ui_font());
-		int text_width;
+		int text_width = 0;
 		TTF_GetStringSize(ctx.prg.ui_font(), tooltip.data(), tooltip.size(), &text_width, nullptr);
 
-		int tooltip_width = text_width + tooltip_spacing * 2;
+		int tooltip_width = text_width + toolbar_spacing_base * 2;
 		SDL_FRect tooltip_bounds{
 			button_bounds.x + (button_bounds.w - float(tooltip_width)) / 2,
-			button_bounds.y + button_bounds.h + tooltip_spacing,
+			button_bounds.y + button_bounds.h + toolbar_spacing_base,
 			float(tooltip_width),
-			float(font_height + tooltip_spacing * 2)
+			float(font_height + toolbar_spacing_base * 2)
 		};
-		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx.bounds.x + tooltip_spacing);
+		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx.bounds.x + toolbar_spacing_base);
 		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
 		SDL_RenderFillRect(ctx.inst.renderer(), &tooltip_bounds);
 
@@ -86,7 +87,7 @@ static bool toolbar_button(ToolbarCtx &ctx, std::string_view icon, std::string_v
 		);
 		TTF_SetTextColor(text, ctx.prg.colors().fg);
 		AT_SCOPE_END([&] { TTF_DestroyText(text); });
-		TTF_DrawRendererText(text, tooltip_bounds.x + tooltip_spacing, tooltip_bounds.y + tooltip_spacing);
+		TTF_DrawRendererText(text, tooltip_bounds.x + toolbar_spacing_base, tooltip_bounds.y + toolbar_spacing_base);
 
 		return false;
 	}
@@ -134,54 +135,54 @@ static void toolbar_channel(ToolbarCtx &ctx, std::size_t idx) {
 }
 
 static void toolbar_clock(ToolbarCtx &ctx) {
-	constexpr int spacing = 4;
-	SDL_FRect clock_bounds{
-		ctx.bounds.x + ctx.x + spacing,
-		ctx.bounds.y + spacing,
-		70,
-		ctx.bounds.h - spacing * 2,
-	};
-	ctx.x += clock_bounds.w + spacing * 2;
+	ctx.x += toolbar_spacing_base;
 
 	std::string time = ctx.inst.playhead_time();
 
 	int font_height = TTF_GetFontHeight(ctx.prg.clock_font());
-	int text_width;
+	int text_width = 0;
 	TTF_GetStringSize(ctx.prg.clock_font(), time.data(), time.size(), &text_width, nullptr);
 
-	TTF_Text *text = TTF_CreateText(
-		ctx.inst.text_engine(),
-		ctx.prg.clock_font(),
-		time.data(),
-		time.size()
-	);
-	TTF_SetTextColor(text, ctx.prg.colors().fg);
-	AT_SCOPE_END([&] { TTF_DestroyText(text); });
-	TTF_DrawRendererText(
-		text,
-		clock_bounds.x + std::round((clock_bounds.w - float(text_width)) / 2),
-		clock_bounds.y + std::round((clock_bounds.h - float(font_height)) / 2)
-	);
+	if (text_width % 2 != 0) {
+		// HACK: fix text jitteriness
+		--text_width;
+	}
 
-	SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
-	SDL_RenderRect(ctx.inst.renderer(), &clock_bounds);
+	if (ctx.phase == ToolbarPhase::render) {
+		TTF_Text *text = TTF_CreateText(
+			ctx.inst.text_engine(),
+			ctx.prg.clock_font(),
+			time.data(),
+			time.size()
+		);
+		TTF_SetTextColor(text, ctx.prg.colors().fg);
+		AT_SCOPE_END([&] { TTF_DestroyText(text); });
+
+		TTF_DrawRendererText(
+			text,
+			ctx.x,
+			ctx.bounds.x + std::round((ctx.bounds.h - float(font_height)) / 2)
+		);
+	}
+
+	ctx.x += float(text_width) + toolbar_spacing_base;
 }
 
 static void toolbar_separator(ToolbarCtx &ctx) {
-	constexpr int spacing = 4;
+	ctx.x += toolbar_spacing_base;
 
-	ctx.x += spacing;
+	if (ctx.phase == ToolbarPhase::render) {
+		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
+		SDL_RenderLine(
+			ctx.inst.renderer(),
+			ctx.bounds.x + ctx.x,
+			ctx.bounds.y + toolbar_spacing_base,
+			ctx.bounds.x + ctx.x,
+			ctx.bounds.h - toolbar_spacing_base
+		);
+	}
 
-	SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
-	SDL_RenderLine(
-		ctx.inst.renderer(),
-		ctx.bounds.x + ctx.x,
-		ctx.bounds.y + spacing,
-		ctx.bounds.x + ctx.x,
-		ctx.bounds.h - spacing
-	);
-
-	ctx.x += spacing;
+	ctx.x += toolbar_spacing_base;
 }
 
 static void toolbar(EditorProgram &prg, EditorInstance &inst, ToolbarPhase phase, SDL_FRect bounds) {

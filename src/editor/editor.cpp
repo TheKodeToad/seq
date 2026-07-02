@@ -72,7 +72,7 @@ Result<Unit, std::string> EditorProgram::init() {
 			}
 			_ui_font.reset(font);
 		} else if (res.name == "clock.ttf") {
-			TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 18);
+			TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 22);
 			if (font == nullptr) {
 				return err(fmt::format("failed to clock font: {}", SDL_GetError()));
 			}
