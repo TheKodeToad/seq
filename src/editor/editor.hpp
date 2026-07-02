@@ -194,7 +194,7 @@ private:
 
 	bool _close_requested = false;
 	std::array<bool, SDL_SCANCODE_COUNT> _keyboard{};
-	std::array<bool, SDL_SCANCODE_COUNT> _keyboard_pressed;
+	std::array<bool, SDL_SCANCODE_COUNT> _keyboard_pressed{};
 	SDL_MouseButtonFlags _mouse_buttons = 0;
 	SDL_MouseButtonFlags _pressed_mouse_buttons = 0;
 	SDL_FPoint _mouse_pos{0, 0};
