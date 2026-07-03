@@ -41,8 +41,8 @@ void PianoRoll::update(EditorProgram &, EditorInstance &inst, SDL_FRect bounds) 
 		bounds.h - piano_roll_header_height
 	};
 
-	update_header(inst, piano_roll_header_bounds(bounds), piano_roll_keys_width);
 	update_scroll(inst, headerless_bounds);
+	update_header(inst, piano_roll_header_bounds(bounds), piano_roll_keys_width);
 
 	update_grid(inst, piano_roll_grid_bounds(bounds));
 
@@ -315,7 +315,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	if (scroll_col > SequenceNote::max_duration) {
 		render_start_col = scroll_col - SequenceNote::max_duration;
 	}
-	int render_end_col = scroll_col + int(bounds.w) / _x_scale;
+	int render_end_col = (_x_scroll + int(bounds.w)) / _x_scale + 1;
 
 	for (int col = render_start_col; col < render_end_col; ++col) {
 		ProjectChannel::Column col_notes = channel.notes_starting_at(col);
