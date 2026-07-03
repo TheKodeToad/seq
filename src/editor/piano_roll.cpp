@@ -383,8 +383,11 @@ void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	SDL_SetRenderDrawColor(inst.renderer(), 80, 80, 255, 255);
 	SDL_RenderFillRect(inst.renderer(), &bounds);
 
-	SDL_SetRenderDrawColor(inst.renderer(), 50, 50, 225, 255);
-	SDL_RenderRect(inst.renderer(), &bounds);
+	if (hovering_rect(inst.mouse_pos(), bounds)) {
+		SDL_SetRenderDrawColor(inst.renderer(), 255, 255, 225, 255);
+		SDL_RenderRect(inst.renderer(), &bounds);
+	}
+
 
 	constexpr int min_width_for_label = 34;
 	if (!valid_key_index(row) || bounds.w < min_width_for_label) {
@@ -414,11 +417,10 @@ SDL_FRect PianoRoll::note_bounds(SDL_FRect grid_bounds, int col, int row, int wi
 		float(_y_scale)
 	};
 
-	constexpr int shrink = 1;
-	result.x += shrink;
-	result.y += shrink;
-	result.w -= shrink;
-	result.h -= shrink;
+	result.x += 1;
+	result.y += 1;
+	result.w -= 1;
+	result.h -= 1;
 
 	return result;
 }
