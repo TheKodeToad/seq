@@ -345,7 +345,7 @@ void PianoRoll::render_header(EditorProgram &prg, EditorInstance &inst, SDL_FRec
 	SDL_RenderFillRect(inst.renderer(), &bounds);
 
 	float playhead_pos = _seeking
-		? float(hovered_col)
+		? float(std::max(hovered_col, 0))
 		: inst.playhead_fractional();
 
 	float playhead_x = bounds.x + playhead_offset + this->playhead_x(playhead_pos);
