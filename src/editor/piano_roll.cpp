@@ -159,9 +159,10 @@ void PianoRoll::update_grid(EditorInstance &inst, SDL_FRect bounds) {
 
 			SDL_FRect note_bounds = this->note_bounds(bounds, col, int(note.key), int(note.duration));
 
-			if (!hovering_rect(inst.mouse_pos(), note_bounds)) {
+			if (!hovering_rect(inst.mouse_pos(), bounds) || !hovering_rect(inst.mouse_pos(), note_bounds)) {
 				continue;
 			}
+
 			note_hit = true;
 
 			if (inst.mouse_button_down(SDL_BUTTON_RIGHT)) {
@@ -420,9 +421,8 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 				}
 			}
 
-			bool active = hovering_rect(inst.mouse_pos(), note_bounds);
-
-			render_note(prg, inst, note_bounds, int(note.key), active);
+			bool hovering = hovering_rect(inst.mouse_pos(), bounds) && hovering_rect(inst.mouse_pos(), note_bounds);
+			render_note(prg, inst, note_bounds, int(note.key), hovering);
 		}
 	});
 
