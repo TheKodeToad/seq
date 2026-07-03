@@ -1,10 +1,10 @@
 #pragma once
 
 #include <array>
+#include <filesystem>
 #include <span>
 #include <utility>
 #include <vector>
-#include <filesystem>
 
 #include "src/core/key.hpp"
 #include "src/core/sequence.hpp"
@@ -12,47 +12,6 @@
 
 class Project;
 class ProjectChannel;
-
-// ProjectChannel represents a channel in a project, as well as the in-editor state.
-class ProjectChannel {
-public:
-	ProjectChannel();
-
-	Voice voice{VoiceType::triangle};
-	ChannelState state;
-
-	static constexpr int max_column_notes = 16;
-	using Column = std::array<SequenceNote, max_column_notes>;
-
-	std::size_t column_count() const;
-
-	Column notes_starting_at(std::size_t col) const;
-
-	void create_note(Project &project, std::size_t start_col, SequenceNote note);
-
-	void create_note_untracked(std::size_t start_col, SequenceNote note);
-
-	std::pair<SequenceNote, bool> delete_note(Project &project, std::size_t start_col, KeyIndex idx);
-
-	std::pair<SequenceNote, bool> delete_note_untracked(std::size_t start_col, KeyIndex idx);
-
-	struct Snapshot {
-		Voice voice;
-		std::vector<Column> grid;
-	};
-
-	Snapshot snapshot() && {
-		return Snapshot{std::move(voice), std::move(_grid)};
-	}
-
-	void restore(Snapshot &&snapshot) {
-		voice = std::move(snapshot.voice);
-		_grid = std::move(snapshot.grid);
-	}
-
-private:
-	std::vector<Column> _grid;
-};
 
 // Project represents a project's content as well as the in-editor state.
 class Project {
@@ -110,13 +69,11 @@ public:
 		return 60'000 / bpm;
 	}
 
-	std::span<ProjectChannel> channels() {
-		return _channels;
-	}
+	std::span<ProjectChannel> channels();
 
-	std::span<const ProjectChannel> channels() const {
-		return _channels;
-	}
+	std::span<const ProjectChannel> channels() const;
+
+	ProjectChannel &active_channel();
 
 	ProjectChannel &create_channel();
 
@@ -127,10 +84,6 @@ public:
 	void delete_channel(std::size_t idx);
 
 	void delete_channel_untracked(std::size_t idx);
-
-	ProjectChannel &active_channel() {
-		return _channels[_active_channel_idx];
-	}
 
 	std::size_t active_channel_index() const {
 		return _active_channel_idx;
@@ -158,4 +111,52 @@ private:
 
 	std::vector<ProjectChannel> _channels;
 	std::size_t _active_channel_idx = 0;
+};
+// ProjectChannel represents a channel in a project, as well as the in-editor state.
+class ProjectChannel {
+public:
+	ProjectChannel();
+
+	Voice voice{VoiceType::triangle};
+	ChannelState state;
+
+	static constexpr int max_column_notes = 16;
+	using Column = std::array<SequenceNote, max_column_notes>;
+
+	std::size_t column_count() const;
+
+	Column notes_starting_at(std::size_t col) const;
+
+	bool create_note(Project &project, std::size_t start_col, SequenceNote note);
+
+	bool create_note_untracked(std::size_t start_col, SequenceNote note);
+
+	std::pair<SequenceNote, bool> delete_note(Project &project, std::size_t start_col, KeyIndex idx);
+
+	std::pair<SequenceNote, bool> delete_note_untracked(std::size_t start_col, KeyIndex idx);
+
+	void update_note(
+		Project &project,
+		std::size_t source_col,
+		KeyIndex source_key,
+		std::size_t target_col,
+		SequenceNote target_props
+	);
+
+	struct Snapshot {
+		Voice voice;
+		std::vector<Column> grid;
+	};
+
+	Snapshot snapshot() && {
+		return Snapshot{std::move(voice), std::move(_grid)};
+	}
+
+	void restore(Snapshot &&snapshot) {
+		voice = std::move(snapshot.voice);
+		_grid = std::move(snapshot.grid);
+	}
+
+private:
+	std::vector<Column> _grid;
 };

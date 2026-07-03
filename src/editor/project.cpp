@@ -59,13 +59,34 @@ struct DeleteNote {
 		project.channels()[channel_idx].create_note_untracked(start_col, note);
 	}
 };
+
+struct UpdateNote {
+	std::size_t channel_idx;
+	std::size_t source_col;
+	SequenceNote source_note;
+	std::size_t target_col;
+	SequenceNote target_note;
+
+	void apply(Project &project) const {
+		ProjectChannel &channel = project.channels()[channel_idx];
+		channel.delete_note_untracked(source_col, source_note.key);
+		channel.create_note_untracked(target_col, target_note);
+	}
+
+	void rollback(Project &project) const {
+		ProjectChannel &channel = project.channels()[channel_idx];
+		channel.delete_note_untracked(target_col, target_note.key);
+		channel.create_note_untracked(source_col, source_note);
+	}
+};
 }; // namespace
 
 using AnyAction = std::variant<
 	CreateChannel,
 	DeleteChannel,
 	CreateNote,
-	DeleteNote>;
+	DeleteNote,
+	UpdateNote>;
 
 class Project::Action : public AnyAction {
 public:
@@ -291,6 +312,14 @@ void Project::push_action(Action action) {
 	_history.emplace_back(std::move(action));
 }
 
+std::span<ProjectChannel> Project::channels() {
+	return _channels;
+}
+
+std::span<const ProjectChannel> Project::channels() const {
+	return _channels;
+}
+
 ProjectChannel &Project::create_channel() {
 	ProjectChannel &result = create_channel_untracked();
 	push_action(CreateChannel{
@@ -301,6 +330,10 @@ ProjectChannel &Project::create_channel() {
 
 ProjectChannel &Project::create_channel_untracked() {
 	return _channels.emplace_back();
+}
+
+ProjectChannel &Project::active_channel() {
+	return _channels[_active_channel_idx];
 }
 
 ProjectChannel &Project::insert_channel_untracked(std::size_t idx) {
@@ -352,8 +385,10 @@ ProjectChannel::Column ProjectChannel::notes_starting_at(std::size_t col) const 
 	return _grid[col];
 }
 
-void ProjectChannel::create_note(Project &project, std::size_t col, SequenceNote note) {
-	create_note_untracked(col, note);
+bool ProjectChannel::create_note(Project &project, std::size_t col, SequenceNote note) {
+	if (!create_note_untracked(col, note)) {
+		return false;
+	}
 
 	auto idx = std::size_t(this - project.channels().data());
 	project.push_action(CreateNote{
@@ -361,31 +396,30 @@ void ProjectChannel::create_note(Project &project, std::size_t col, SequenceNote
 		.start_col = col,
 		.note = note,
 	});
+	return true;
 }
 
-void ProjectChannel::create_note_untracked(std::size_t col, SequenceNote note) {
+bool ProjectChannel::create_note_untracked(std::size_t col, SequenceNote note) {
 	if (col >= _grid.size()) {
 		_grid.resize(col + 1);
 	}
 
 	Column &notes = _grid[col];
 
-	SequenceNote *free_cell = nullptr;
 	for (auto &cell : notes) {
-		if (cell.key == note.key) {
-			cell.duration = 0;
+		if (cell.duration != 0 && cell.key == note.key) {
+			return false;
 		}
+	}
 
+	for (auto &cell : notes) {
 		if (cell.duration == 0) {
-			if (free_cell == nullptr) {
-				free_cell = &cell;
-			}
+			cell = std::move(note);
+			return true;
 		}
 	}
 
-	if (free_cell != nullptr) {
-		*free_cell = std::move(note);
-	}
+	return false;
 }
 
 std::pair<SequenceNote, bool> ProjectChannel::delete_note(Project &project, std::size_t start_col, KeyIndex idx) {
@@ -419,4 +453,24 @@ std::pair<SequenceNote, bool> ProjectChannel::delete_note_untracked(std::size_t 
 	}
 
 	return {SequenceNote{}, false};
+}
+
+void ProjectChannel::update_note(
+	Project &project,
+	std::size_t source_col,
+	KeyIndex source_key,
+	std::size_t target_col,
+	SequenceNote target_props
+) {
+	auto [removed_note, ok] = delete_note_untracked(source_col, source_key);
+	create_note_untracked(target_col, target_props);
+
+	auto idx = std::size_t(this - project.channels().data());
+	project.push_action(UpdateNote{
+		.channel_idx = idx,
+		.source_col = source_col,
+		.source_note = removed_note,
+		.target_col = target_col,
+		.target_note = target_props,
+	});
 }
