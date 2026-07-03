@@ -310,18 +310,25 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 		}
 	});
 
-	for_each_col(bounds, [&](float, int col) {
-		if (col < 0) {
-			return true;
-		}
+	int scroll_col = _x_scroll / _x_scale;
+	int render_start_col = 0;
+	if (scroll_col > SequenceNote::max_duration) {
+		render_start_col = scroll_col - SequenceNote::max_duration;
+	}
+	int render_end_col = scroll_col + int(bounds.w) / _x_scale;
 
+	for (int col = render_start_col; col < render_end_col; ++col) {
 		ProjectChannel::Column col_notes = channel.notes_starting_at(col);
 		for (SequenceNote &note : col_notes) {
-			if (note.duration <= 0) {
+			if (note.duration == 0) {
 				continue;
 			}
 
 			SDL_FRect note_bounds = this->note_bounds(bounds, col, int(note.key), note.duration);
+
+			if (note_bounds.x + note_bounds.w < 0) {
+				continue;
+			}
 
 			if (note_bounds.y + note_bounds.h < bounds.y) {
 				continue;
@@ -341,9 +348,7 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 
 			render_note(prg, inst, note_bounds, int(note.key));
 		}
-
-		return true;
-	});
+	}
 
 	// floating note
 
