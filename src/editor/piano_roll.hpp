@@ -33,7 +33,7 @@ private:
 
 	void render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
 
-	void render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row, bool active);
+	void render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row, bool active, bool left_handle_active = false, bool right_handle_active = false);
 
 	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
 

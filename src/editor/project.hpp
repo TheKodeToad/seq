@@ -117,7 +117,7 @@ class ProjectChannel {
 public:
 	ProjectChannel();
 
-	Voice voice{VoiceType::triangle};
+	Voice voice{VoiceType::pulse};
 	ChannelState state;
 
 	static constexpr int max_column_notes = 16;

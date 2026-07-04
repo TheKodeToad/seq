@@ -46,7 +46,7 @@ void PianoRoll::update(EditorProgram &, EditorInstance &inst, SDL_FRect bounds) 
 
 	update_grid(inst, piano_roll_grid_bounds(bounds));
 
-	int hovered_row = _floating_note_type == FloatingNoteType::none 
+	int hovered_row = _floating_note_type == FloatingNoteType::none
 		? this->hovered_row(inst.mouse_pos().y, bounds)
 		: _floating_note_row;
 	bool should_play_preview = (hovering_rect(inst.mouse_pos(), headerless_bounds) && inst.mouse_button_pressed(SDL_BUTTON_LEFT))
@@ -143,6 +143,26 @@ void PianoRoll::update_scroll(EditorInstance &inst, SDL_FRect bounds) {
 	_x_scale = int(std::round(_x_scale_anim));
 }
 
+constexpr int piano_roll_note_resize_zone = 6;
+
+static SDL_FRect piano_roll_note_resize_zone_left(SDL_FRect note_bounds) {
+	return SDL_FRect{
+		note_bounds.x,
+		note_bounds.y,
+		piano_roll_note_resize_zone,
+		note_bounds.h
+	};
+}
+
+static SDL_FRect piano_roll_note_resize_zone_right(SDL_FRect note_bounds) {
+	return SDL_FRect{
+		note_bounds.x + note_bounds.w - piano_roll_note_resize_zone,
+		note_bounds.y,
+		piano_roll_note_resize_zone,
+		note_bounds.h
+	};
+}
+
 void PianoRoll::update_grid(EditorInstance &inst, SDL_FRect bounds) {
 	ProjectChannel &channel = inst.project.active_channel();
 
@@ -171,19 +191,8 @@ void PianoRoll::update_grid(EditorInstance &inst, SDL_FRect bounds) {
 			}
 
 			if (inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
-				constexpr int resize_zone = 6;
-				SDL_FRect resize_zone_left{
-					note_bounds.x,
-					note_bounds.y,
-					resize_zone,
-					note_bounds.h
-				};
-				SDL_FRect resize_zone_right{
-					note_bounds.x + note_bounds.w - resize_zone,
-					note_bounds.y,
-					resize_zone,
-					note_bounds.h
-				};
+				SDL_FRect resize_zone_left = piano_roll_note_resize_zone_left(note_bounds);
+				SDL_FRect resize_zone_right = piano_roll_note_resize_zone_right(note_bounds);
 
 				if (hovering_rect(inst.mouse_pos(), resize_zone_left)) {
 					_floating_note_type = FloatingNoteType::resize;
@@ -421,8 +430,15 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 				}
 			}
 
-			bool hovering = hovering_rect(inst.mouse_pos(), bounds) && hovering_rect(inst.mouse_pos(), note_bounds);
-			render_note(prg, inst, note_bounds, int(note.key), hovering);
+			bool active = hovering_rect(inst.mouse_pos(), bounds) && hovering_rect(inst.mouse_pos(), note_bounds);
+
+			SDL_FRect resize_zone_left = piano_roll_note_resize_zone_left(note_bounds);
+			SDL_FRect resize_zone_right = piano_roll_note_resize_zone_right(note_bounds);
+
+			bool left_handle_active = hovering_rect(inst.mouse_pos(), bounds) && hovering_rect(inst.mouse_pos(), resize_zone_left);
+			bool right_handle_active = hovering_rect(inst.mouse_pos(), bounds) && hovering_rect(inst.mouse_pos(), resize_zone_right);
+
+			render_note(prg, inst, note_bounds, int(note.key), active, left_handle_active, right_handle_active);
 		}
 	});
 
@@ -435,7 +451,16 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 		}
 
 		SDL_FRect note_bounds = this->note_bounds(bounds, note_start_col, _floating_note_row, std::abs(_floating_note_extent) + 1);
-		render_note(prg, inst, note_bounds, _floating_note_row, true);
+
+		bool left_handle_active = false;
+		bool right_handle_active = false;
+
+		if (_floating_note_type == FloatingNoteType::resize) {
+			left_handle_active = _floating_note_extent < 0;
+			right_handle_active = _floating_note_extent > 0;
+		}
+
+		render_note(prg, inst, note_bounds, _floating_note_row, true, left_handle_active, right_handle_active);
 	}
 
 	// playhead line
@@ -455,17 +480,21 @@ void PianoRoll::render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	}
 }
 
-void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row, bool active) {
+void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row, bool active, bool left_handle_active, bool right_handle_active) {
 	bounds.x += 1;
 	bounds.y += 1;
 	bounds.w -= 1;
 	bounds.h -= 1;
 
-	SDL_SetRenderDrawColor(inst.renderer(), 80, 80, 255, 255);
+	constexpr SDL_Color note_color{80, 80, 255, 255};
+	constexpr SDL_Color handle_color{50, 50, 255, 255};
+	constexpr SDL_Color active_color{255, 255, 255, 255};
+
+	SDL_SetRenderDrawColor(inst.renderer(), note_color);
 	SDL_RenderFillRect(inst.renderer(), &bounds);
 
 	if (active) {
-		SDL_SetRenderDrawColor(inst.renderer(), 255, 255, 225, 255);
+		SDL_SetRenderDrawColor(inst.renderer(), active_color);
 		SDL_RenderRect(inst.renderer(), &bounds);
 	}
 
@@ -481,8 +510,18 @@ void PianoRoll::render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect 
 	SDL_FRect right_handle = left_handle;
 	right_handle.x = bounds.x + bounds.w - handle_padding - handle_width;
 
-	SDL_SetRenderDrawColor(inst.renderer(), 50, 50, 225, 255);
+	if (left_handle_active) {
+		SDL_SetRenderDrawColor(inst.renderer(), active_color);
+	} else {
+		SDL_SetRenderDrawColor(inst.renderer(), handle_color);
+	}
 	SDL_RenderFillRect(inst.renderer(), &left_handle);
+
+	if (right_handle_active) {
+		SDL_SetRenderDrawColor(inst.renderer(), active_color);
+	} else {
+		SDL_SetRenderDrawColor(inst.renderer(), handle_color);
+	}
 	SDL_RenderFillRect(inst.renderer(), &right_handle);
 
 	constexpr int min_width_for_label = 34;
