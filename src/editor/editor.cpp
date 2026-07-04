@@ -71,20 +71,11 @@ Result<Unit, std::string> EditorProgram::init() {
 				return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
 			}
 			_ui_font.reset(font);
-		} else if (res.name == "clock.ttf") {
-			TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 22);
-			if (font == nullptr) {
-				return err(fmt::format("failed to clock font: {}", SDL_GetError()));
-			}
-			_clock_font.reset(font);
 		}
 	}
 
 	if (_ui_font == nullptr) {
 		return err(std::string{"ui font not found"});
-	}
-	if (_clock_font == nullptr) {
-		return err(std::string{"clock font not found"});
 	}
 
 	auto instance_result = spawn_instance();

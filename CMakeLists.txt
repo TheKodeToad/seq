@@ -16,8 +16,8 @@ add_subdirectory(tools)
 set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
 set(EDITOR_RESOURCES 
 	ui.ttf
-	clock.ttf
 	add.png
+	clock_digits.png
 	file_new.png
 	file_open.png
 	file_save.png

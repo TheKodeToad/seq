@@ -138,34 +138,39 @@ static void toolbar_clock(ToolbarCtx &ctx) {
 	ctx.x += toolbar_spacing_base;
 
 	std::string time = ctx.inst.playhead_time();
+	SDL_Texture *texture = ctx.inst.texture("clock_digits.png");
 
-	int font_height = TTF_GetFontHeight(ctx.prg.clock_font());
-	int text_width = 0;
-	TTF_GetStringSize(ctx.prg.clock_font(), time.data(), time.size(), &text_width, nullptr);
+	for (char ch : time) {
+		int ch_idx;
+		if (ch >= '0' && ch <= '9') {
+			ch_idx = ch - '0';
+		} else if (ch == ':') {
+			ch_idx = 10;
+		} else {
+			continue;
+		}
 
-	if (text_width % 2 != 0) {
-		// HACK: fix text jitteriness
-		--text_width;
+		SDL_FRect src_rect{float(ch_idx * texture->h), 0, float(texture->h), float(texture->h)};
+		if (src_rect.x + src_rect.w > float(texture->w)) {
+			// truncate if texture lacks enough data
+			src_rect.w = float(texture->w) - src_rect.x;
+		}
+
+		SDL_FRect dst_rect{
+			ctx.bounds.x + ctx.x,
+			ctx.bounds.y + ctx.bounds.h / 2 - float(texture->h),
+			src_rect.w * 2,
+			src_rect.h * 2
+		};
+
+		if (ctx.phase == ToolbarPhase::render) {
+			SDL_RenderTexture(ctx.inst.renderer(), texture, &src_rect, &dst_rect);
+		}
+
+		ctx.x += dst_rect.w;
 	}
 
-	if (ctx.phase == ToolbarPhase::render) {
-		TTF_Text *text = TTF_CreateText(
-			ctx.inst.text_engine(),
-			ctx.prg.clock_font(),
-			time.data(),
-			time.size()
-		);
-		TTF_SetTextColor(text, ctx.prg.colors().fg);
-		AT_SCOPE_END([&] { TTF_DestroyText(text); });
-
-		TTF_DrawRendererText(
-			text,
-			ctx.x,
-			ctx.bounds.x + std::round((ctx.bounds.h - float(font_height)) / 2)
-		);
-	}
-
-	ctx.x += float(text_width) + toolbar_spacing_base;
+	ctx.x += toolbar_spacing_base;
 }
 
 static void toolbar_separator(ToolbarCtx &ctx) {
