@@ -1,4 +1,5 @@
 #include <cassert>
+#include <fstream>
 #include <variant>
 
 #include <fmt/base.h>
@@ -129,16 +130,10 @@ Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 	result._channels.clear();
 	result.set_path(std::move(path));
 
-#if _WIN32
-	std::FILE *file = _wfopen(result._path.c_str(), L"rb");
-#else
-	std::FILE *file = std::fopen(result._path.c_str(), "rb");
-#endif
-
-	if (file == nullptr) {
+	std::ifstream file{result._path, std::ios::binary};
+	if (!file.is_open()) {
 		return err(io);
 	}
-	ScopeGuard file_closer{[&] { std::fclose(file); }};
 
 	auto header_result = read_sequence_header(file);
 	if (!header_result.is_ok()) {
@@ -181,8 +176,9 @@ Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 		}
 	}
 
-	file_closer.cancel();
-	if (std::fclose(file) == EOF) {
+	file.clear();
+	file.close();
+	if (file.fail()) {
 		return err(io);
 	}
 
@@ -197,15 +193,10 @@ Result<Unit, SequenceWriteError> Project::save() {
 	std::filesystem::path tmp_path = _path;
 	tmp_path += std::string_view{".tmp"};
 
-#ifdef _WIN32
-	std::FILE *file = _wfopen(tmp_path.c_str(), L"wb");
-#else
-	std::FILE *file = std::fopen(tmp_path.c_str(), "wb");
-#endif
-	if (file == nullptr) {
+	std::ofstream file{tmp_path, std::ios::binary};
+	if (!file.is_open()) {
 		return err(io);
 	}
-	ScopeGuard file_closer{[&] { std::fclose(file); }};
 
 	std::vector<SequenceHeader::Channel> channels;
 	channels.reserve(_channels.size());
@@ -266,8 +257,8 @@ Result<Unit, SequenceWriteError> Project::save() {
 		++rest_duration;
 	}
 
-	file_closer.cancel();
-	if (std::fclose(file) == EOF) {
+	file.close();
+	if (file.fail()) {
 		return err(io);
 	}
 

@@ -15,22 +15,15 @@ public:
 	ScopeGuard(ScopeGuard &&) = delete;
 
 	~ScopeGuard() {
-		if (!_cancelled) {
-			_func();
-		}
+		_func();
 	}
 
 	ScopeGuard operator=(const ScopeGuard &) = delete;
 
 	ScopeGuard &operator=(ScopeGuard &&) = delete;
 
-	void cancel() {
-		_cancelled = true;
-	}
-
 private:
 	T _func;
-	bool _cancelled = false;
 };
 
 // AT_SCOPE_END specifies a function to be invoked at the end of the current scope.
