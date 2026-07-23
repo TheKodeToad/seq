@@ -156,7 +156,7 @@ template <typename T>
 static bool write_little_endian(std::ofstream &file, T value) {
 	if constexpr (std::endian::native == std::endian::little) {
 		file.write(reinterpret_cast<char *>(&value), sizeof value);
-		return file.fail();
+		return !file.fail();
 	} else {
 		std::array<char, sizeof(T)> buf;
 

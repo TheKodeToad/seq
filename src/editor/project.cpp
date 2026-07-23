@@ -176,7 +176,9 @@ Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 		}
 	}
 
+	// NOTE: without this, fail() may remain true due to the end of the file being reached
 	file.clear();
+
 	file.close();
 	if (file.fail()) {
 		return err(io);
