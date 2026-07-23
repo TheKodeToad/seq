@@ -39,7 +39,7 @@ public:
 
 	Result<Unit, std::string> init();
 
-	int exec(int argc, const char **argv);
+	int exec(int argc, char **argv);
 
 	Result<Unit, std::string> spawn_instance();
 

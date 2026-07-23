@@ -3,6 +3,7 @@
 #include <cstdlib>
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
 #include <SDL3_image/SDL_image.h>
 #include <SDL3_ttf/SDL_ttf.h>
 #include <fmt/base.h>
@@ -13,7 +14,7 @@
 #include "src/editor/toolbar.hpp"
 #include "src/misc/result.hpp"
 
-int main(int argc, const char **argv) {
+int main(int argc, char **argv) {
 	SDL_SetAppMetadata("seq", "N/A", "io.toadlabs.seq");
 
 #ifndef NDEBUG
@@ -86,7 +87,7 @@ Result<Unit, std::string> EditorProgram::init() {
 	return Unit{};
 }
 
-int EditorProgram::exec(int, const char **) {
+int EditorProgram::exec(int, char **) {
 	while (!_instances.empty()) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {

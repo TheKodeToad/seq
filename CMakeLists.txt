@@ -42,6 +42,7 @@ add_custom_command(
 )
 
 add_executable(seq 
+	WIN32
 	src/core/key.cpp
 	src/core/key.hpp
 	src/core/sound.hpp
