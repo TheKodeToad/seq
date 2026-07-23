@@ -1,7 +1,8 @@
 #include <SDL3/SDL.h>
 
-#include "resources.hpp"
+#include <array>
 
+#include "resources.hpp"
 #include "editor_resources.gen.hpp"
 
 std::span<const Resource> editor_resources() {

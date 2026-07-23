@@ -1,6 +1,7 @@
 #pragma once
 
 #include <limits>
+#include <string_view>
 
 struct Unit {};
 
@@ -45,4 +46,12 @@ static T add_saturating(T left, T right) {
 	} else {
 		return T(left + right);
 	}
+}
+
+inline std::string_view u8_to_char_string_view(std::u8string_view view) {
+	return {reinterpret_cast<const char *>(view.data()), view.length()};
+}
+
+inline std::u8string_view char_to_u8_string_view(std::string_view view) {
+	return {reinterpret_cast<const char8_t *>(view.data()), view.length()};
 }

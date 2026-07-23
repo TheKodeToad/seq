@@ -118,7 +118,7 @@ void Project::set_path(std::filesystem::path path) {
 	_path = std::move(path);
 	_temp_path = _path;
 	_temp_path += ".tmp";
-	_filename = _path.filename();
+	_filename = _path.filename().u8string();
 }
 
 Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
@@ -129,7 +129,12 @@ Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 	result._channels.clear();
 	result.set_path(std::move(path));
 
+#if _WIN32
+	std::FILE *file = _wfopen(result._path.c_str(), L"rb");
+#else
 	std::FILE *file = std::fopen(result._path.c_str(), "rb");
+#endif
+
 	if (file == nullptr) {
 		return err(io);
 	}
@@ -192,7 +197,11 @@ Result<Unit, SequenceWriteError> Project::save() {
 	std::filesystem::path tmp_path = _path;
 	tmp_path += std::string_view{".tmp"};
 
+#ifdef _WIN32
+	std::FILE *file = _wfopen(tmp_path.c_str(), L"wb");
+#else
 	std::FILE *file = std::fopen(tmp_path.c_str(), "wb");
+#endif
 	if (file == nullptr) {
 		return err(io);
 	}

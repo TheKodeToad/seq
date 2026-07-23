@@ -35,7 +35,7 @@ public:
 		return _path;
 	}
 
-	const std::filesystem::path &filename() const {
+	const std::u8string &filename() const {
 		return _filename;
 	}
 
@@ -103,7 +103,7 @@ private:
 	std::filesystem::path _path;
 	std::filesystem::path _temp_path;
 	// NOTE: using this to avoid constant copies of the filename
-	std::filesystem::path _filename;
+	std::u8string _filename;
 
 	std::vector<Action> _history;
 	std::size_t _next_action = 0;

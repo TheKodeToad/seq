@@ -477,7 +477,8 @@ void EditorInstance::handle_save_dialog(void *userdata, const char *const *filel
 		return;
 	}
 
-	std::filesystem::path file_path{file_path_z};
+	auto file_path_u8 = char_to_u8_string_view(file_path_z);
+	std::filesystem::path file_path{file_path_u8};
 	if (file_path.empty()) {
 		return;
 	}
@@ -492,8 +493,8 @@ void EditorInstance::handle_open_dialog(void *userdata, const char *const *filel
 	if (file_path_z == nullptr) {
 		return;
 	}
-
-	std::filesystem::path file_path{file_path_z};
+	auto file_path_u8 = char_to_u8_string_view(file_path_z);
+	std::filesystem::path file_path{file_path_u8};
 	if (file_path.empty()) {
 		return;
 	}
@@ -527,12 +528,9 @@ void EditorInstance::handle_load(std::filesystem::path path) {
 
 void EditorInstance::update_title() const {
 	fmt::memory_buffer title;
-	const char *filename = project.filename().c_str();
-	if (project.path().empty()) {
-		filename = "Untitled";
-	} else {
-		filename = project.filename().c_str();
-	}
+	std::string_view filename = project.path().empty()
+		? "Untitled"
+		: u8_to_char_string_view(project.filename());
 
 	if (project.has_unsaved_changes()) {
 		fmt::format_to(std::back_inserter(title), "seq - {} *", filename);

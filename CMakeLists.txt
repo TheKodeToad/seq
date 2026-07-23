@@ -65,13 +65,23 @@ add_executable(seq
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 )
 target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt)
-target_compile_options(seq PRIVATE -Wall -Wextra -pedantic-errors)
+
+if(MSVC)
+	target_compile_options(seq PRIVATE /W4 /permissive-)
+else()
+	target_compile_options(seq PRIVATE -Wall -Wextra -pedantic-errors)
+endif()
 
 option(ASAN "Use address sanitizer in Debug Builds" ON)
-if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-	if (ASAN)
-		target_compile_options(seq PRIVATE -fsanitize=address,undefined)
-		target_link_options(seq PRIVATE -fsanitize=address,undefined)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+	if(ASAN)
+		if(MSVC)
+			target_compile_options(seq PRIVATE /fsanitize=address)
+			target_link_options(seq PRIVATE /fsanitize=address)
+		else()
+			target_compile_options(seq PRIVATE -fsanitize=address,undefined)
+			target_link_options(seq PRIVATE -fsanitize=address,undefined)
+		end()
 	endif()
 
 	target_compile_options(seq PRIVATE -D_GLIBCXX_DEBUG)

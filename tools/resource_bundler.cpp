@@ -1,16 +1,20 @@
 #include <fstream>
 #include <iostream>
+#include <vector>
 
 static bool write_resources_header(std::ostream &out, const char *identifier, char **resources, int resource_count) {
+	std::vector<std::size_t> resource_sizes;
+	resource_sizes.reserve(resource_count);
+
 	for (int i = 0; i < resource_count; ++i) {
 		const char *resource_name = resources[i];
-		std::ifstream resource{resource_name};
+		std::ifstream resource{resource_name, std::ios::binary};
 		if (!resource.is_open()) {
 			std::cerr << "failed to open resource " << resource_name << '\n';
 			return false;
 		}
 
-		out << "static const auto " << identifier << "_data_" << i << " = std::to_array<char>({";
+		out << "static const char " << identifier << "_data_" << i << "[] = {";
 
 		char buf[8192];
 		std::size_t total = 0;
@@ -20,9 +24,11 @@ static bool write_resources_header(std::ostream &out, const char *identifier, ch
 			for (std::size_t i = 0; i < resource.gcount(); ++i) {
 				out << int(buf[i]) << ',';
 			}
+			total += resource.gcount();
 		}
 
-		out << "});";
+		out << "};";
+		resource_sizes.push_back(total);
 
 		if (out.bad()) {
 			std::cerr << "error copying resource data to header\n";
@@ -32,7 +38,7 @@ static bool write_resources_header(std::ostream &out, const char *identifier, ch
 
 	out << "static const auto " << identifier << " = std::to_array<Resource>({";
 	for (int i = 0; i < resource_count; ++i) {
-		out << "{\"" << resources[i] << "\", " << identifier << "_data_" << i << "},";
+		out << "{\"" << resources[i] << "\", {" << identifier << "_data_" << i << "," << resource_sizes[i] << "}},";
 	}
 	out << "});";
 
