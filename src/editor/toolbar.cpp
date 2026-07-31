@@ -13,48 +13,47 @@ enum class ToolbarPhase {
 	render_tooltips,
 };
 
-struct ToolbarCtx {
-	EditorProgram &prg;
-	EditorInstance &inst;
+struct ToolbarContext {
+	const EditorFrameContext *frame;
 	ToolbarPhase phase;
 	SDL_FRect bounds;
-	float x;
+	float x = 0;
 };
 
 constexpr int toolbar_spacing_base = 4;
 
-static SDL_FRect toolbar_button_bounds(ToolbarCtx &ctx) {
+static SDL_FRect toolbar_button_bounds(ToolbarContext *ctx) {
 	SDL_FRect button_bounds{
-		ctx.bounds.x + ctx.x,
-		ctx.bounds.y,
-		ctx.bounds.h,
-		ctx.bounds.h,
+		ctx->bounds.x + ctx->x,
+		ctx->bounds.y,
+		ctx->bounds.h,
+		ctx->bounds.h,
 	};
-	ctx.x += button_bounds.w;
+	ctx->x += button_bounds.w;
 	return button_bounds;
 }
 
-static bool toolbar_button(ToolbarCtx &ctx, std::string_view icon, std::string_view tooltip = "", bool enabled = true) {
+static bool toolbar_button(ToolbarContext *ctx, std::string_view icon, std::string_view tooltip = "", bool enabled = true) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
-	bool hovered = hovering_rect(ctx.inst.mouse_pos(), button_bounds);
+	bool hovered = hovering_rect(ctx->frame->mouse_pos, button_bounds);
 
-	switch (ctx.phase) {
+	switch (ctx->phase) {
 	case ToolbarPhase::update:
-		return enabled && hovered && ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT);
+		return enabled && hovered && ctx->frame->button_pressed(SDL_BUTTON_LEFT);
 	case ToolbarPhase::render: {
 		if (enabled && hovered) {
-			SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
-			SDL_RenderFillRect(ctx.inst.renderer(), &button_bounds);
+			SDL_SetRenderDrawColor(ctx->frame->inst->renderer(), ctx->frame->prg->colors().bg_hover);
+			SDL_RenderFillRect(ctx->frame->inst->renderer(), &button_bounds);
 		}
 
-		SDL_Texture *texture = ctx.inst.texture(icon);
+		SDL_Texture *texture = ctx->frame->inst->texture(icon);
 
 		if (!enabled) {
 			SDL_SetTextureAlphaMod(texture, 100);
 		}
 
 		SDL_FRect src{0, 0, float(texture->w), float(texture->h)};
-		SDL_RenderTexture(ctx.inst.renderer(), texture, &src, &button_bounds);
+		SDL_RenderTexture(ctx->frame->inst->renderer(), texture, &src, &button_bounds);
 
 		SDL_SetTextureAlphaMod(texture, 255);
 		return false;
@@ -64,9 +63,9 @@ static bool toolbar_button(ToolbarCtx &ctx, std::string_view icon, std::string_v
 			return false;
 		}
 
-		int font_height = TTF_GetFontHeight(ctx.prg.ui_font());
+		int font_height = TTF_GetFontHeight(ctx->frame->prg->ui_font());
 		int text_width = 0;
-		TTF_GetStringSize(ctx.prg.ui_font(), tooltip.data(), tooltip.size(), &text_width, nullptr);
+		TTF_GetStringSize(ctx->frame->prg->ui_font(), tooltip.data(), tooltip.size(), &text_width, nullptr);
 
 		int tooltip_width = text_width + toolbar_spacing_base * 2;
 		SDL_FRect tooltip_bounds{
@@ -75,17 +74,17 @@ static bool toolbar_button(ToolbarCtx &ctx, std::string_view icon, std::string_v
 			float(tooltip_width),
 			float(font_height + toolbar_spacing_base * 2)
 		};
-		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx.bounds.x + toolbar_spacing_base);
-		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
-		SDL_RenderFillRect(ctx.inst.renderer(), &tooltip_bounds);
+		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx->bounds.x + toolbar_spacing_base);
+		SDL_SetRenderDrawColor(ctx->frame->inst->renderer(), ctx->frame->prg->colors().bg_hover);
+		SDL_RenderFillRect(ctx->frame->inst->renderer(), &tooltip_bounds);
 
 		TTF_Text *text = TTF_CreateText(
-			ctx.inst.text_engine(),
-			ctx.prg.ui_font(),
+			ctx->frame->inst->text_engine(),
+			ctx->frame->prg->ui_font(),
 			tooltip.data(),
 			tooltip.size()
 		);
-		TTF_SetTextColor(text, ctx.prg.colors().fg);
+		TTF_SetTextColor(text, ctx->frame->prg->colors().fg);
 		AT_SCOPE_END([&] { TTF_DestroyText(text); });
 		TTF_DrawRendererText(text, tooltip_bounds.x + toolbar_spacing_base, tooltip_bounds.y + toolbar_spacing_base);
 
@@ -94,18 +93,18 @@ static bool toolbar_button(ToolbarCtx &ctx, std::string_view icon, std::string_v
 	}
 }
 
-static void toolbar_channel(ToolbarCtx &ctx, std::size_t idx) {
+static void toolbar_channel(ToolbarContext *ctx, std::size_t idx) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 
-	bool hovered = hovering_rect(ctx.inst.mouse_pos(), button_bounds);
+	bool hovered = hovering_rect(ctx->frame->mouse_pos, button_bounds);
 
-	switch (ctx.phase) {
+	switch (ctx->phase) {
 	case ToolbarPhase::update:
 		if (hovered) {
-			if (ctx.inst.mouse_button_pressed(SDL_BUTTON_LEFT)) {
-				ctx.inst.project.set_active_channel(idx);
-			} else if (ctx.inst.mouse_button_pressed(SDL_BUTTON_RIGHT)) {
-				ctx.inst.project.delete_channel(idx);
+			if (ctx->frame->button_pressed(SDL_BUTTON_LEFT)) {
+				ctx->frame->inst->project.set_active_channel(idx);
+			} else if (ctx->frame->button_pressed(SDL_BUTTON_RIGHT)) {
+				ctx->frame->inst->project.delete_channel(idx);
 			}
 		}
 		break;
@@ -119,13 +118,13 @@ static void toolbar_channel(ToolbarCtx &ctx, std::size_t idx) {
 		};
 
 		if (hovered) {
-			SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().bg_hover);
-			SDL_RenderFillRect(ctx.inst.renderer(), &rendered_button_bounds);
+			SDL_SetRenderDrawColor(ctx->frame->inst->renderer(), ctx->frame->prg->colors().bg_hover);
+			SDL_RenderFillRect(ctx->frame->inst->renderer(), &rendered_button_bounds);
 		}
 
-		if (ctx.inst.project.active_channel_index() == idx) {
-			SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
-			SDL_RenderRect(ctx.inst.renderer(), &rendered_button_bounds);
+		if (ctx->frame->inst->project.active_channel_index() == idx) {
+			SDL_SetRenderDrawColor(ctx->frame->inst->renderer(), ctx->frame->prg->colors().fg_faded);
+			SDL_RenderRect(ctx->frame->inst->renderer(), &rendered_button_bounds);
 		}
 		break;
 	}
@@ -134,11 +133,11 @@ static void toolbar_channel(ToolbarCtx &ctx, std::size_t idx) {
 	}
 }
 
-static void toolbar_clock(ToolbarCtx &ctx) {
-	ctx.x += toolbar_spacing_base;
+static void toolbar_clock(ToolbarContext *ctx) {
+	ctx->x += toolbar_spacing_base;
 
-	std::string time = ctx.inst.playhead_time();
-	SDL_Texture *texture = ctx.inst.texture("clock_digits.png");
+	std::string time = ctx->frame->inst->playhead_time();
+	SDL_Texture *texture = ctx->frame->inst->texture("clock_digits.png");
 
 	for (char ch : time) {
 		int ch_idx;
@@ -157,126 +156,119 @@ static void toolbar_clock(ToolbarCtx &ctx) {
 		}
 
 		SDL_FRect dst_rect{
-			ctx.bounds.x + ctx.x,
-			ctx.bounds.y + ctx.bounds.h / 2 - float(texture->h),
+			ctx->bounds.x + ctx->x,
+			ctx->bounds.y + ctx->bounds.h / 2 - float(texture->h),
 			src_rect.w * 2,
 			src_rect.h * 2
 		};
 
-		if (ctx.phase == ToolbarPhase::render) {
-			SDL_RenderTexture(ctx.inst.renderer(), texture, &src_rect, &dst_rect);
+		if (ctx->phase == ToolbarPhase::render) {
+			SDL_RenderTexture(ctx->frame->inst->renderer(), texture, &src_rect, &dst_rect);
 		}
 
-		ctx.x += dst_rect.w;
+		ctx->x += dst_rect.w;
 	}
 
-	ctx.x += toolbar_spacing_base;
+	ctx->x += toolbar_spacing_base;
 }
 
-static void toolbar_separator(ToolbarCtx &ctx) {
-	ctx.x += toolbar_spacing_base;
+static void toolbar_separator(ToolbarContext *ctx) {
+	ctx->x += toolbar_spacing_base;
 
-	if (ctx.phase == ToolbarPhase::render) {
-		SDL_SetRenderDrawColor(ctx.inst.renderer(), ctx.prg.colors().fg_faded);
+	if (ctx->phase == ToolbarPhase::render) {
+		SDL_SetRenderDrawColor(ctx->frame->inst->renderer(), ctx->frame->prg->colors().fg_faded);
 		SDL_RenderLine(
-			ctx.inst.renderer(),
-			ctx.bounds.x + ctx.x,
-			ctx.bounds.y + toolbar_spacing_base,
-			ctx.bounds.x + ctx.x,
-			ctx.bounds.h - toolbar_spacing_base
+			ctx->frame->inst->renderer(),
+			ctx->bounds.x + ctx->x,
+			ctx->bounds.y + toolbar_spacing_base,
+			ctx->bounds.x + ctx->x,
+			ctx->bounds.h - toolbar_spacing_base
 		);
 	}
 
-	ctx.x += toolbar_spacing_base;
+	ctx->x += toolbar_spacing_base;
 }
 
-static void toolbar(EditorProgram &prg, EditorInstance &inst, ToolbarPhase phase, SDL_FRect bounds) {
-	ToolbarCtx ctx{
-		.prg = prg,
-		.inst = inst,
-		.phase = phase,
-		.bounds = bounds,
-		.x = 0,
-	};
-
+static void toolbar(ToolbarContext ctx) {
 	if (ctx.phase == ToolbarPhase::render) {
-		SDL_SetRenderDrawColor(inst.renderer(), prg.colors().bg);
-		SDL_RenderFillRect(inst.renderer(), &ctx.bounds);
+		SDL_SetRenderDrawColor(ctx.frame->inst->renderer(), ctx.frame->prg->colors().bg);
+		SDL_RenderFillRect(ctx.frame->inst->renderer(), &ctx.bounds);
 	}
 
-	bool new_pressed = toolbar_button(ctx, "file_new.png", "New");
+	bool new_pressed = toolbar_button(&ctx, "file_new.png", "New");
 	if (new_pressed) {
-		prg.spawn_instance();
+		ctx.frame->prg->spawn_instance();
 	}
 
-	bool open_pressed = toolbar_button(ctx, "file_open.png", "Open...");
+	bool open_pressed = toolbar_button(&ctx, "file_open.png", "Open...");
 	if (open_pressed) {
-		inst.trigger_open();
+		ctx.frame->inst->trigger_open();
 	}
 
-	bool save_as = inst.key_down(SDL_SCANCODE_LSHIFT);
+	bool save_as = ctx.frame->held_keys[SDL_SCANCODE_LSHIFT];
 	std::string_view save_icon = save_as ? "file_save_as.png" : "file_save.png";
 	std::string_view save_text = save_as ? "Save As..." : "Save";
-	bool save_pressed = toolbar_button(ctx, save_icon, save_text, inst.project.has_unsaved_changes() || save_as);
+	bool save_pressed = toolbar_button(&ctx, save_icon, save_text, ctx.frame->inst->project.has_unsaved_changes() || save_as);
 	if (save_pressed) {
 		if (save_as) {
-			inst.trigger_save_as();
+			ctx.frame->inst->trigger_save_as();
 		} else {
-			inst.trigger_save();
+			ctx.frame->inst->trigger_save();
 		}
 	}
 
-	bool undo_pressed = toolbar_button(ctx, "undo.png", "Undo", inst.project.can_undo());
+	bool undo_pressed = toolbar_button(&ctx, "undo.png", "Undo", ctx.frame->inst->project.can_undo());
 	if (undo_pressed) {
-		inst.project.undo();
+		ctx.frame->inst->project.undo();
 	}
 
-	bool redo_pressed = toolbar_button(ctx, "redo.png", "Redo", inst.project.can_redo());
+	bool redo_pressed = toolbar_button(&ctx, "redo.png", "Redo", ctx.frame->inst->project.can_redo());
 	if (redo_pressed) {
-		inst.project.redo();
+		ctx.frame->inst->project.redo();
 	}
 
-	toolbar_separator(ctx);
+	toolbar_separator(&ctx);
 
-	std::string_view play_pause_icon = inst.playing() ? "pause.png" : "play.png";
-	std::string_view play_pause_text = inst.playing() ? "Pause" : "Play";
-	bool play_pause_pressed = toolbar_button(ctx, play_pause_icon, play_pause_text);
+	std::string_view play_pause_icon = ctx.frame->inst->playing() ? "pause.png" : "play.png";
+	std::string_view play_pause_text = ctx.frame->inst->playing() ? "Pause" : "Play";
+	bool play_pause_pressed = toolbar_button(&ctx, play_pause_icon, play_pause_text);
 	if (play_pause_pressed) {
-		if (inst.playing()) {
-			inst.pause();
+		if (ctx.frame->inst->playing()) {
+			ctx.frame->inst->pause();
 		} else {
-			inst.play();
+			ctx.frame->inst->play();
 		}
 	}
 
-	bool rewind_pressed = toolbar_button(ctx, "rewind.png", "Rewind", inst.playing() || inst.playhead_fractional() != 0);
+	bool rewind_pressed = toolbar_button(&ctx, "rewind.png", "Rewind", ctx.frame->inst->playing() || ctx.frame->inst->playhead_fractional() != 0);
 	if (rewind_pressed) {
-		inst.pause();
-		inst.seek(0);
+		ctx.frame->inst->pause();
+		ctx.frame->inst->seek(0);
 	}
 
-	toolbar_clock(ctx);
+	toolbar_clock(&ctx);
 
-	toolbar_separator(ctx);
+	toolbar_separator(&ctx);
 
-	for (std::size_t i = 0; i < inst.project.channels().size(); ++i) {
-		toolbar_channel(ctx, i);
+	for (std::size_t i = 0; i < ctx.frame->inst->project.channels().size(); ++i) {
+		toolbar_channel(&ctx, i);
 	}
 
-	bool add_channel_pressed = toolbar_button(ctx, "add.png", "Add Channel");
+	bool add_channel_pressed = toolbar_button(&ctx, "add.png", "Add Channel");
 	if (add_channel_pressed) {
-		inst.project.create_channel();
-		inst.project.set_active_channel(inst.project.channels().size() - 1);
+		ctx.frame->inst->project.create_channel();
+		ctx.frame->inst->project.set_active_channel(ctx.frame->inst->project.channels().size() - 1);
 	}
 }
 
-void update_toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
-	toolbar(prg, inst, ToolbarPhase::update, bounds);
+void update_toolbar(const EditorFrameContext &ctx, SDL_FRect bounds) {
+	toolbar(ToolbarContext{&ctx, ToolbarPhase::update, bounds});
 }
 
-void render_toolbar(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
-	toolbar(prg, inst, ToolbarPhase::render, bounds);
+void render_toolbar(const EditorFrameContext &ctx, SDL_FRect bounds) {
+	toolbar(ToolbarContext{&ctx, ToolbarPhase::render, bounds});
 }
-void render_toolbar_tooltips(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds) {
-	toolbar(prg, inst, ToolbarPhase::render_tooltips, bounds);
+
+void render_toolbar_tooltips(const EditorFrameContext &ctx, SDL_FRect bounds) {
+	toolbar(ToolbarContext{&ctx, ToolbarPhase::render_tooltips, bounds});
 }

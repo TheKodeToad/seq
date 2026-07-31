@@ -95,7 +95,7 @@ int EditorProgram::exec(int, char **) {
 			// global
 			case SDL_EVENT_QUIT:
 				for (auto &inst : _instances) {
-					inst.handle_event(*this, event);
+					inst.handle_event(this, event);
 				}
 				break;
 			// per-window
@@ -108,7 +108,7 @@ int EditorProgram::exec(int, char **) {
 			case SDL_EVENT_KEY_UP: {
 				auto [inst, found_inst] = find_instance(event.window.windowID);
 				if (found_inst) {
-					inst->handle_event(*this, event);
+					inst->handle_event(this, event);
 				}
 				break;
 			}
@@ -119,7 +119,7 @@ int EditorProgram::exec(int, char **) {
 
 		for (std::size_t i = 0; i < _instances.size(); ++i) {
 			auto &inst = _instances[i];
-			bool keep = inst.render(*this);
+			bool keep = inst.render(this);
 			if (!keep) {
 				// swap and pop removal
 				inst = std::move(_instances.back());
@@ -237,16 +237,31 @@ Result<Unit, std::string> EditorInstance::init() {
 	return Unit{};
 }
 
-bool EditorInstance::render(EditorProgram &prg) {
+bool EditorInstance::render(EditorProgram *prg) {
 	if (_close_requested) {
+		_close_requested = false;
 		return false;
 	}
 
 	std::uint64_t pre_frame_ns = SDL_GetTicksNS();
+	double delta_time = 0;
 	if (_last_timestamp != 0) {
-		_delta_time = double(pre_frame_ns - _last_timestamp) / 1'000'000'000.0;
+		delta_time = double(pre_frame_ns - _last_timestamp) / 1'000'000'000.0;
 	}
 	_last_timestamp = pre_frame_ns;
+
+	EditorFrameContext ctx{
+		.prg = prg,
+		.inst = this,
+		.delta_time = delta_time,
+		.held_keys = _held_keys,
+		.pressed_keys = _held_keys & ~_last_held_keys,
+		.held_buttons  = _held_buttons,
+		.pressed_buttons = _held_buttons & ~_last_held_buttons,
+		.mouse_pos = _mouse_pos,
+		.mouse_motion = {_mouse_pos.x - _last_mouse_pos.x, _mouse_pos.y - _last_mouse_pos.y},
+		.mouse_wheel_motion = _mouse_wheel_motion,
+	};
 
 	update_sound();
 
@@ -261,13 +276,13 @@ bool EditorInstance::render(EditorProgram &prg) {
 	SDL_FRect toolbar_bounds{0, 0, float(screen_w), toolbar_height};
 	SDL_FRect piano_roll_bounds{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)};
 
-	update_toolbar(prg, *this, toolbar_bounds);
-	_piano_roll.update(prg, *this, piano_roll_bounds);
+	update_toolbar(ctx, toolbar_bounds);
+	_piano_roll.update(ctx, piano_roll_bounds);
 
-	render_toolbar(prg, *this, toolbar_bounds);
-	_piano_roll.render(prg, *this, piano_roll_bounds);
+	render_toolbar(ctx, toolbar_bounds);
+	_piano_roll.render(ctx, piano_roll_bounds);
 
-	render_toolbar_tooltips(prg, *this, toolbar_bounds);
+	render_toolbar_tooltips(ctx, toolbar_bounds);
 
 	SDL_RenderPresent(renderer());
 
@@ -289,7 +304,7 @@ bool EditorInstance::render(EditorProgram &prg) {
 		update_title();
 	}
 
-	if (key_pressed(SDL_SCANCODE_SPACE)) {
+	if (ctx.pressed_keys[SDL_SCANCODE_SPACE]) {
 		if (playing()) {
 			pause();
 		} else {
@@ -297,41 +312,37 @@ bool EditorInstance::render(EditorProgram &prg) {
 		}
 	}
 
-	_keyboard_pressed.fill(false);
-	_pressed_mouse_buttons = 0;
-	_mouse_wheel = SDL_FPoint{0, 0};
-	_mouse_moved = SDL_FPoint{0, 0};
+	_last_held_keys = _held_keys;
+	_last_held_buttons = _held_buttons;
+	_last_mouse_pos = _mouse_pos;
+	_mouse_wheel_motion = {0, 0};
 	return true;
 }
 
-void EditorInstance::handle_event(EditorProgram &, SDL_Event event) {
+void EditorInstance::handle_event(EditorProgram *, SDL_Event event) {
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
 	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 		_close_requested = true;
 		break;
 	case SDL_EVENT_KEY_DOWN:
-		_keyboard[event.key.scancode] = true;
-		_keyboard_pressed[event.key.scancode] = true;
+		_held_keys[event.key.scancode] = true;
 		break;
 	case SDL_EVENT_KEY_UP:
-		_keyboard[event.key.scancode] = false;
+		_held_keys[event.key.scancode] = false;
 		break;
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
-		_mouse_buttons |= SDL_BUTTON_MASK(event.button.button);
-		_pressed_mouse_buttons |= SDL_BUTTON_MASK(event.button.button);
+		_held_buttons |= SDL_BUTTON_MASK(event.button.button);
 		break;
 	case SDL_EVENT_MOUSE_BUTTON_UP:
-		_mouse_buttons &= ~SDL_BUTTON_MASK(event.button.button);
+		_held_buttons &= ~SDL_BUTTON_MASK(event.button.button);
 		break;
 	case SDL_EVENT_MOUSE_MOTION:
-		_mouse_moved.x += event.motion.xrel;
-		_mouse_moved.y += event.motion.yrel;
 		_mouse_pos = SDL_FPoint{event.motion.x, event.motion.y};
 		break;
 	case SDL_EVENT_MOUSE_WHEEL:
-		_mouse_wheel.x += event.wheel.x;
-		_mouse_wheel.y += event.wheel.y;
+		_mouse_wheel_motion.x += event.wheel.x;
+		_mouse_wheel_motion.y += event.wheel.y;
 		break;
 	default:
 		break;

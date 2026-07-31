@@ -6,8 +6,7 @@
 #include "src/core/key.hpp"
 
 class ChannelState;
-class EditorProgram;
-class EditorInstance;
+struct EditorFrameContext;
 class ProjectChannel;
 struct SDL_Renderer;
 struct SDL_FPoint;
@@ -16,24 +15,24 @@ struct TTF_Text;
 
 class PianoRoll {
 public:
-	void update(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+	void update(const EditorFrameContext &ctx, SDL_FRect bounds);
 
-	void render(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+	void render(const EditorFrameContext &ctx, SDL_FRect bounds);
 
 private:
-	void update_header(EditorInstance &inst, SDL_FRect bounds, float playhead_offset);
+	void update_header(const EditorFrameContext &ctx, SDL_FRect bounds, float playhead_offset);
 
-	void update_scroll(EditorInstance &inst, SDL_FRect bounds);
+	void update_scroll(const EditorFrameContext &ctx, SDL_FRect bounds);
 
-	void update_grid(EditorInstance &inst, SDL_FRect bounds);
+	void update_grid(const EditorFrameContext &ctx, SDL_FRect bounds);
 
-	void render_keys(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+	void render_keys(const EditorFrameContext &ctx, SDL_FRect bounds);
 
-	void render_header(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, float playhead_offset) const;
+	void render_header(const EditorFrameContext &ctx, SDL_FRect bounds, float playhead_offset) const;
 
-	void render_grid(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds);
+	void render_grid(const EditorFrameContext &ctx, SDL_FRect bounds);
 
-	void render_note(EditorProgram &prg, EditorInstance &inst, SDL_FRect bounds, int row, bool active, bool left_handle_active = false, bool right_handle_active = false);
+	void render_note(const EditorFrameContext &ctx, SDL_FRect bounds, int row, bool active, bool left_handle_active = false, bool right_handle_active = false);
 
 	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
 
@@ -56,7 +55,7 @@ private:
 
 	void clear_preview_key(ChannelState &channel);
 
-	TTF_Text *make_key_text(EditorProgram &prg, EditorInstance &inst, KeyIndex idx, const Key &key);
+	TTF_Text *make_key_text(const EditorFrameContext &ctx, KeyIndex idx, const Key &key);
 
 	int _x_scale = 15;
 	int _y_scale = 15;

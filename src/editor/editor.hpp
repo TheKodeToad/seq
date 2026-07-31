@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bitset>
 #include <cassert>
 #include <cstdint>
 #include <string_view>
@@ -67,9 +68,9 @@ public:
 	Result<Unit, std::string> init();
 
 	// render processes the frame, and returns false if the instance should be closed.
-	bool render(EditorProgram &prg);
+	bool render(EditorProgram *prg);
 
-	void handle_event(EditorProgram &prg, SDL_Event event);
+	void handle_event(EditorProgram *prg, SDL_Event event);
 
 	SDL_Window *window() const {
 		return _window.get();
@@ -85,49 +86,8 @@ public:
 
 	SDL_Texture *texture(std::string_view name) const;
 
-	double delta_time() const {
-		return _delta_time;
-	}
-
 	int fps() const {
 		return _fps;
-	}
-
-	bool key_down(SDL_Scancode code) const {
-		return _keyboard[code];
-	}
-
-	bool key_pressed(SDL_Scancode code) const {
-		return _keyboard_pressed[code];
-	}
-
-	SDL_MouseButtonFlags mouse_buttons() const {
-		return _mouse_buttons;
-	}
-
-	bool mouse_button_down(int button) const {
-		return (_mouse_buttons & SDL_BUTTON_MASK(button)) != 0;
-	}
-
-	SDL_MouseButtonFlags pressed_mouse_buttons() const {
-		return _pressed_mouse_buttons;
-	}
-
-	bool mouse_button_pressed(int button) const {
-		return (pressed_mouse_buttons() & SDL_BUTTON_MASK(button)) != 0;
-	}
-
-	const SDL_FPoint &mouse_pos() const {
-		return _mouse_pos;
-	}
-
-	const SDL_FPoint &mouse_moved() const {
-		return _mouse_moved;
-	}
-
-	// mouse_wheel returns the mouse wheel motion. The value is reset to 0 after every frame.
-	const SDL_FPoint &mouse_wheel() const {
-		return _mouse_wheel;
 	}
 
 	bool playing() const {
@@ -182,19 +142,18 @@ private:
 	UniqueSDLPtr<SDL_Texture> _invalid_texture;
 
 	std::uint64_t _last_timestamp = 0;
-	double _delta_time = 0;
 	int _fps = 0;
 	int _fps_counter = 0;
 	std::uint64_t _last_fps_sample = 0;
 
 	bool _close_requested = false;
-	std::array<bool, SDL_SCANCODE_COUNT> _keyboard{};
-	std::array<bool, SDL_SCANCODE_COUNT> _keyboard_pressed{};
-	SDL_MouseButtonFlags _mouse_buttons = 0;
-	SDL_MouseButtonFlags _pressed_mouse_buttons = 0;
-	SDL_FPoint _mouse_pos{0, 0};
-	SDL_FPoint _mouse_moved{0, 0};
-	SDL_FPoint _mouse_wheel{0, 0};
+	std::bitset<SDL_SCANCODE_COUNT> _held_keys;
+	std::bitset<SDL_SCANCODE_COUNT> _last_held_keys;
+	SDL_MouseButtonFlags _held_buttons = 0;
+	SDL_MouseButtonFlags _last_held_buttons = 0;
+	SDL_FPoint _mouse_pos{};
+	SDL_FPoint _last_mouse_pos{};
+	SDL_FPoint _mouse_wheel_motion{};
 
 	bool _playing = false;
 	int _playhead = 0;
@@ -205,4 +164,26 @@ private:
 
 	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
 	bool _project_was_unsaved = false;
+};
+
+// EditorFrameContext state and state change for a single frame.
+struct EditorFrameContext {
+	EditorProgram *prg = nullptr;
+	EditorInstance *inst = nullptr;
+	double delta_time = 0;
+	std::bitset<SDL_SCANCODE_COUNT> held_keys;
+	std::bitset<SDL_SCANCODE_COUNT> pressed_keys;
+	SDL_MouseButtonFlags held_buttons = 0;
+	SDL_MouseButtonFlags pressed_buttons = 0;
+	SDL_FPoint mouse_pos{};
+	SDL_FPoint mouse_motion{};
+	SDL_FPoint mouse_wheel_motion{};
+
+	bool button_held(std::uint32_t button) const {
+		return (held_buttons & SDL_BUTTON_MASK(button)) != 0;
+	}
+
+	bool button_pressed(std::uint32_t button) const {
+		return (pressed_buttons & SDL_BUTTON_MASK(button)) != 0;
+	}
 };
