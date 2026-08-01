@@ -158,7 +158,7 @@ private:
 	std::bitset<SDL_SCANCODE_COUNT> _last_held_keys;
 	SDL_MouseButtonFlags _held_buttons = 0;
 	SDL_MouseButtonFlags _last_held_buttons = 0;
-	SDL_FPoint _mouse_pos{};
+	SDL_FPoint _mouse_pos{-1, -1};
 	SDL_FPoint _last_mouse_pos{};
 	SDL_FPoint _mouse_wheel_motion{};
 

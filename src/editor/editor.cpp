@@ -107,6 +107,7 @@ int EditorProgram::exec(int, char **) {
 				break;
 			// per-window
 			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
 			case SDL_EVENT_MOUSE_MOTION:
 			case SDL_EVENT_MOUSE_WHEEL:
 			case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -320,6 +321,9 @@ void EditorInstance::handle_event(EditorProgram *, SDL_Event event) {
 	case SDL_EVENT_QUIT:
 	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 		_close_requested = true;
+		break;
+	case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+		_mouse_pos = SDL_FPoint{-1, -1};
 		break;
 	case SDL_EVENT_KEY_DOWN:
 		_held_keys[event.key.scancode] = true;
