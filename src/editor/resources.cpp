@@ -3,8 +3,11 @@
 #include <array>
 
 #include "resources.hpp"
+
+using Resource = EditorRes;
+using ResourceData = EditorResData;
 #include "editor_resources.gen.hpp"
 
-std::span<const Resource> editor_resources() {
-	return editor_resources_array;
+EditorResData EditorResData::get(EditorRes id) {
+	return editor_resources_array[std::size_t(id)];
 }

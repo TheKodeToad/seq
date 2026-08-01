@@ -33,7 +33,7 @@ static SDL_FRect toolbar_button_bounds(ToolbarContext *ctx) {
 	return button_bounds;
 }
 
-static bool toolbar_button(ToolbarContext *ctx, std::string_view icon, std::string_view tooltip = "", bool enabled = true) {
+static bool toolbar_button(ToolbarContext *ctx, EditorRes icon, std::string_view tooltip = "", bool enabled = true) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 	bool hovered = hovering_rect(ctx->frame->mouse_pos, button_bounds);
 
@@ -137,7 +137,7 @@ static void toolbar_clock(ToolbarContext *ctx) {
 	ctx->x += toolbar_spacing_base;
 
 	std::string time = ctx->frame->inst->playhead_time();
-	SDL_Texture *texture = ctx->frame->inst->texture("clock_digits.png");
+	SDL_Texture *texture = ctx->frame->inst->texture(EditorRes::icon_clock_digits);
 
 	for (char ch : time) {
 		int ch_idx;
@@ -195,18 +195,18 @@ static void toolbar(ToolbarContext ctx) {
 		SDL_RenderFillRect(ctx.frame->inst->renderer(), &ctx.bounds);
 	}
 
-	bool new_pressed = toolbar_button(&ctx, "file_new.png", "New");
+	bool new_pressed = toolbar_button(&ctx, EditorRes::icon_file_new, "New");
 	if (new_pressed) {
 		ctx.frame->prg->spawn_instance();
 	}
 
-	bool open_pressed = toolbar_button(&ctx, "file_open.png", "Open...");
+	bool open_pressed = toolbar_button(&ctx, EditorRes::icon_file_open, "Open...");
 	if (open_pressed) {
 		ctx.frame->inst->trigger_open();
 	}
 
 	bool save_as = ctx.frame->held_keys[SDL_SCANCODE_LSHIFT];
-	std::string_view save_icon = save_as ? "file_save_as.png" : "file_save.png";
+	EditorRes save_icon = save_as ? EditorRes::icon_file_save_as : EditorRes::icon_file_save;
 	std::string_view save_text = save_as ? "Save As..." : "Save";
 	bool save_pressed = toolbar_button(&ctx, save_icon, save_text, ctx.frame->inst->project.has_unsaved_changes() || save_as);
 	if (save_pressed) {
@@ -217,19 +217,19 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
-	bool undo_pressed = toolbar_button(&ctx, "undo.png", "Undo", ctx.frame->inst->project.can_undo());
+	bool undo_pressed = toolbar_button(&ctx, EditorRes::icon_undo, "Undo", ctx.frame->inst->project.can_undo());
 	if (undo_pressed) {
 		ctx.frame->inst->project.undo();
 	}
 
-	bool redo_pressed = toolbar_button(&ctx, "redo.png", "Redo", ctx.frame->inst->project.can_redo());
+	bool redo_pressed = toolbar_button(&ctx, EditorRes::icon_redo, "Redo", ctx.frame->inst->project.can_redo());
 	if (redo_pressed) {
 		ctx.frame->inst->project.redo();
 	}
 
 	toolbar_separator(&ctx);
 
-	std::string_view play_pause_icon = ctx.frame->inst->playing() ? "pause.png" : "play.png";
+	EditorRes play_pause_icon = ctx.frame->inst->playing() ? EditorRes::icon_pause : EditorRes::icon_play;
 	std::string_view play_pause_text = ctx.frame->inst->playing() ? "Pause" : "Play";
 	bool play_pause_pressed = toolbar_button(&ctx, play_pause_icon, play_pause_text);
 	if (play_pause_pressed) {
@@ -240,7 +240,7 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
-	bool rewind_pressed = toolbar_button(&ctx, "rewind.png", "Rewind", ctx.frame->inst->playing() || ctx.frame->inst->playhead_fractional() != 0);
+	bool rewind_pressed = toolbar_button(&ctx, EditorRes::icon_rewind, "Rewind", ctx.frame->inst->playing() || ctx.frame->inst->playhead_fractional() != 0);
 	if (rewind_pressed) {
 		ctx.frame->inst->pause();
 		ctx.frame->inst->seek(0);
@@ -254,7 +254,7 @@ static void toolbar(ToolbarContext ctx) {
 		toolbar_channel(&ctx, i);
 	}
 
-	bool add_channel_pressed = toolbar_button(&ctx, "add.png", "Add Channel");
+	bool add_channel_pressed = toolbar_button(&ctx, EditorRes::icon_add, "Add Channel");
 	if (add_channel_pressed) {
 		ctx.frame->inst->project.create_channel();
 		ctx.frame->inst->project.set_active_channel(ctx.frame->inst->project.channels().size() - 1);

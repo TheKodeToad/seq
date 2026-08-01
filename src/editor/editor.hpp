@@ -3,8 +3,6 @@
 #include <bitset>
 #include <cassert>
 #include <cstdint>
-#include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -15,8 +13,9 @@
 #include <SDL3/SDL_scancode.h>
 
 #include "piano_roll.hpp"
-#include "sdl_util.hpp"
 #include "project.hpp"
+#include "resources.hpp"
+#include "sdl_util.hpp"
 #include "src/misc/result.hpp"
 
 class EditorInstance;
@@ -84,7 +83,7 @@ public:
 		return _text_engine.get();
 	}
 
-	SDL_Texture *texture(std::string_view name) const;
+	SDL_Texture *texture(EditorRes res) const;
 
 	int fps() const {
 		return _fps;
@@ -113,7 +112,7 @@ public:
 	void trigger_open();
 
 	void trigger_save();
-	
+
 	void trigger_save_as();
 
 private:
@@ -138,7 +137,7 @@ private:
 	UniqueSDLPtr<TTF_TextEngine> _text_engine;
 	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
 
-	std::unordered_map<std::string_view, UniqueSDLPtr<SDL_Texture>> _textures;
+	std::array<UniqueSDLPtr<SDL_Texture>, EditorResData::count> _textures;
 	UniqueSDLPtr<SDL_Texture> _invalid_texture;
 
 	std::uint64_t _last_timestamp = 0;

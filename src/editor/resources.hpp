@@ -1,11 +1,31 @@
 #pragma once
 
-#include <span>
 #include <string_view>
 
-struct Resource {
-	std::string_view name;
-	std::span<const char> data;
+enum class EditorRes {
+	font_ui,
+	icon_add,
+	icon_clock_digits,
+	icon_file_new,
+	icon_file_open,
+	icon_file_save,
+	icon_file_save_as,
+	icon_undo,
+	icon_redo,
+	icon_pause,
+	icon_play,
+	icon_playhead_stem,
+	icon_rewind,
+	end,
 };
 
-std::span<const Resource> editor_resources();
+struct EditorResData {
+	std::string_view filename;
+	std::string_view content;
+
+	static constexpr int count = int(EditorRes::end);
+
+	// get returns the EditorResource by the specified ID.
+	// The ID must be in the range [0, EditorResID::end).
+	static EditorResData get(EditorRes id);
+};

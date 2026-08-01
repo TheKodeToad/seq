@@ -15,20 +15,19 @@ add_subdirectory(tools)
 
 set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
 set(EDITOR_RESOURCES 
-	ui.ttf
-	add.png
-	clock_digits.png
-	file_new.png
-	file_open.png
-	file_save.png
-	file_save_as.png
-	undo.png
-	redo.png
-	pause.png
-	play.png
-	playhead_stem.png
-	rewind.png
-	wave_pulse.png
+	font_ui.ttf
+	icon_add.png
+	icon_clock_digits.png
+	icon_file_new.png
+	icon_file_open.png
+	icon_file_save.png
+	icon_file_save_as.png
+	icon_undo.png
+	icon_redo.png
+	icon_pause.png
+	icon_play.png
+	icon_playhead_stem.png
+	icon_rewind.png
 )
 set(EDITOR_RESOURCES_PREFIXED ${EDITOR_RESOURCES})
 list(TRANSFORM EDITOR_RESOURCES_PREFIXED PREPEND ${EDITOR_RES_DIR}/)

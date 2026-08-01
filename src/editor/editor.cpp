@@ -64,20 +64,12 @@ Result<Unit, std::string> EditorProgram::init() {
 		.piano_roll_grid = {0, 0, 0, 255},
 	};
 
-	for (const auto &res : editor_resources()) {
-		// FIXME: garbage
-		if (res.name == "ui.ttf") {
-			TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(res.data), true, 11);
-			if (font == nullptr) {
-				return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
-			}
-			_ui_font.reset(font);
-		}
+	auto ui_font = EditorResData::get(EditorRes::font_ui).content;
+	TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font), true, 11);
+	if (font == nullptr) {
+		return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
 	}
-
-	if (_ui_font == nullptr) {
-		return err(std::string{"ui font not found"});
-	}
+	_ui_font.reset(font);
 
 	auto instance_result = spawn_instance();
 	if (!instance_result.is_ok()) {
@@ -212,17 +204,20 @@ Result<Unit, std::string> EditorInstance::init() {
 
 	SDL_ResumeAudioStreamDevice(audio_stream);
 
-	for (const auto &res : editor_resources()) {
-		if (res.name.ends_with(".png")) {
-			SDL_Texture *texture = IMG_LoadTexture_IO(renderer, SDL_IOFromConstMem(res.data), true);
-			if (texture == nullptr) {
-				return err(fmt::format("failed to load texture from resource {}: {}", res.name, SDL_GetError()));
-			}
-
-			SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-
-			_textures[res.name].reset(texture);
+	for (int i = 0; i < int(EditorRes::end); ++i) {
+		auto res = EditorResData::get(EditorRes(i));
+		if (!res.filename.ends_with(".png")) {
+			continue;
 		}
+
+		SDL_Texture *texture = IMG_LoadTexture_IO(renderer, SDL_IOFromConstMem(res.content), true);
+		if (texture == nullptr) {
+			return err(fmt::format("failed to load texture from resource {}: {}", res.filename, SDL_GetError()));
+		}
+
+		SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+
+		_textures[i].reset(texture);
 	}
 
 	auto invalid_texture = create_invalid_texture(renderer);
@@ -256,7 +251,7 @@ bool EditorInstance::render(EditorProgram *prg) {
 		.delta_time = delta_time,
 		.held_keys = _held_keys,
 		.pressed_keys = _held_keys & ~_last_held_keys,
-		.held_buttons  = _held_buttons,
+		.held_buttons = _held_buttons,
 		.pressed_buttons = _held_buttons & ~_last_held_buttons,
 		.mouse_pos = _mouse_pos,
 		.mouse_motion = {_mouse_pos.x - _last_mouse_pos.x, _mouse_pos.y - _last_mouse_pos.y},
@@ -349,12 +344,10 @@ void EditorInstance::handle_event(EditorProgram *, SDL_Event event) {
 	}
 }
 
-SDL_Texture *EditorInstance::texture(std::string_view name) const {
-	if (auto iter = _textures.find(name); iter != _textures.end()) {
-		return iter->second.get();
-	} else {
-		return _invalid_texture.get();
-	}
+SDL_Texture *EditorInstance::texture(EditorRes res) const {
+	SDL_Texture *result = _textures[std::size_t(res)].get();
+	assert(result != nullptr);
+	return result;
 }
 
 static void play_notes_at_playhead(EditorInstance &inst) {

@@ -354,7 +354,7 @@ void PianoRoll::render_header(const EditorFrameContext &ctx, SDL_FRect bounds, f
 
 	float playhead_x = bounds.x + playhead_offset + this->playhead_x(playhead_pos);
 
-	SDL_Texture *stem = ctx.inst->texture("playhead_stem.png");
+	SDL_Texture *stem = ctx.inst->texture(EditorRes::icon_playhead_stem);
 	SDL_FRect stem_src{0, 0, float(stem->w), float(stem->h)};
 	SDL_FRect stem_dst{bounds.x + playhead_x - bounds.h / 2, bounds.y, bounds.h, bounds.h};
 
