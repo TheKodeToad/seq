@@ -147,7 +147,6 @@ private:
 	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
 
 	std::array<UniqueSDLPtr<SDL_Texture>, EditorResData::count> _textures;
-	UniqueSDLPtr<SDL_Texture> _invalid_texture;
 
 	std::uint64_t _last_timestamp = 0;
 	int _fps = 0;

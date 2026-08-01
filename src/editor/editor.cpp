@@ -163,23 +163,6 @@ std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id)
 constexpr int editor_samples_per_second = 44'100;
 constexpr int editor_buffer_size = editor_samples_per_second / 10;
 
-static Result<SDL_Texture *, std::string> create_invalid_texture(SDL_Renderer *renderer) {
-	SDL_Texture *result = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STATIC, 1, 1);
-	if (result == nullptr) {
-		return err(std::string{SDL_GetError()});
-	}
-
-	SDL_Rect rect{0, 0, result->w, result->h};
-	std::uint32_t color = 0xFF00FFFF;
-
-	bool ok = SDL_UpdateTexture(result, &rect, &color, sizeof color);
-	if (!ok) {
-		return err(std::string{SDL_GetError()});
-	}
-
-	return result;
-}
-
 EditorInstance::~EditorInstance() {
 	if (_cancel_open_dialog != nullptr) {
 		*_cancel_open_dialog = true;
@@ -244,13 +227,6 @@ Result<Unit, std::string> EditorInstance::init() {
 
 		_textures[i].reset(texture);
 	}
-
-	auto invalid_texture = create_invalid_texture(renderer);
-	if (!invalid_texture.is_ok()) {
-		return err(fmt::format("failed to make invalid texture: {}", invalid_texture.error()));
-	}
-
-	_invalid_texture.reset(invalid_texture.value());
 
 	update_title();
 
