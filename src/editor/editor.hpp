@@ -51,12 +51,17 @@ public:
 		return _ui_font.get();
 	}
 
+	TTF_Font *ui_font_l() const {
+		return _ui_font.get();
+	}
+
 private:
 	std::pair<EditorInstance *, bool> find_instance(std::uint64_t id);
 
 	std::vector<EditorInstance> _instances;
 	ColorScheme _colors;
 	UniqueSDLPtr<TTF_Font> _ui_font;
+	UniqueSDLPtr<TTF_Font> _ui_font_l;
 };
 
 // EditorInstance represents an instance of the editor program.
@@ -121,10 +126,6 @@ private:
 	void tick_playhead();
 
 	void release_all();
-
-	static void handle_save_dialog(void *userdata, const char *const *filelist, int filter);
-
-	static void handle_open_dialog(void *userdata, const char *const *filelist, int filter);
 
 	void handle_save();
 

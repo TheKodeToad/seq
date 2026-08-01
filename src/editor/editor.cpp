@@ -64,12 +64,27 @@ Result<Unit, std::string> EditorProgram::init() {
 		.piano_roll_grid = {0, 0, 0, 255},
 	};
 
-	auto ui_font = EditorResData::get(EditorRes::font_ui).content;
-	TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(ui_font), true, 11);
-	if (font == nullptr) {
-		return err(fmt::format("failed to load UI font: {}", SDL_GetError()));
+	auto load_ui_font = [](float size) -> Result<TTF_Font *, std::string> {
+		auto font_content = EditorResData::get(EditorRes::font_ui).content;
+		TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, size);
+		if (font == nullptr) {
+			return err(fmt::format("failed to load UI font at {}pt: {}", size, SDL_GetError()));
+		}
+
+		return font;
+	};
+
+	auto ui_font = load_ui_font(11);
+	if (!ui_font.is_ok()) {
+		return err(ui_font.error());
 	}
-	_ui_font.reset(font);
+	_ui_font.reset(ui_font.value());
+
+	auto ui_font_l = load_ui_font(18);
+	if (!ui_font_l.is_ok()) {
+		return err(ui_font_l.error());
+	}
+	_ui_font_l.reset(ui_font_l.value());
 
 	auto instance_result = spawn_instance();
 	if (!instance_result.is_ok()) {
@@ -446,15 +461,26 @@ void EditorInstance::tick_playhead() {
 }
 
 void EditorInstance::trigger_open() {
-	SDL_ShowOpenFileDialog(
-		handle_open_dialog, // callback
-		this,               // userdata
-		window(),           // window
-		nullptr,            // filters
-		0,                  // nfilters
-		nullptr,            // default_location
-		false               // allow_many
-	);
+	auto callback = [inst = this](auto files, int) {
+		assert(files.empty() || files.size() == 1);
+		if (files.empty()) {
+			return;
+		}
+
+		const char *file_path_z = files[0];
+		if (file_path_z == nullptr) {
+			return;
+		}
+		auto file_path_u8 = char_to_u8_string_view(file_path_z);
+		std::filesystem::path file_path{file_path_u8};
+		if (file_path.empty()) {
+			return;
+		}
+
+		inst->handle_load(std::move(file_path));
+	};
+
+	SDL_ShowOpenFileDialog(callback, window());
 }
 
 void EditorInstance::trigger_save() {
@@ -466,46 +492,23 @@ void EditorInstance::trigger_save() {
 }
 
 void EditorInstance::trigger_save_as() {
-	SDL_ShowSaveFileDialog(
-		handle_save_dialog, // callback
-		this,               // userdata
-		window(),           // window
-		nullptr,            // filters
-		0,                  // nfilters
-		nullptr             // default_location
-	);
-}
+	auto callback = [inst = this](const char *file_path_z, int) {
+		if (file_path_z == nullptr) {
+			return;
+		}
 
-void EditorInstance::handle_save_dialog(void *userdata, const char *const *filelist, int) {
-	const char *file_path_z = filelist[0];
-	if (file_path_z == nullptr) {
-		return;
-	}
+		auto file_path_u8 = char_to_u8_string_view(file_path_z);
+		std::filesystem::path file_path{file_path_u8};
+		if (file_path.empty()) {
+			return;
+		}
 
-	auto file_path_u8 = char_to_u8_string_view(file_path_z);
-	std::filesystem::path file_path{file_path_u8};
-	if (file_path.empty()) {
-		return;
-	}
+		// FIXME: this instance may no longer be valid
+		inst->project.set_path(std::move(file_path));
+		inst->handle_save();
+	};
 
-	auto *inst = static_cast<EditorInstance *>(userdata);
-	inst->project.set_path(std::move(file_path));
-	inst->handle_save();
-}
-
-void EditorInstance::handle_open_dialog(void *userdata, const char *const *filelist, int) {
-	const char *file_path_z = filelist[0];
-	if (file_path_z == nullptr) {
-		return;
-	}
-	auto file_path_u8 = char_to_u8_string_view(file_path_z);
-	std::filesystem::path file_path{file_path_u8};
-	if (file_path.empty()) {
-		return;
-	}
-
-	auto *inst = static_cast<EditorInstance *>(userdata);
-	inst->handle_load(std::move(file_path));
+	SDL_ShowSaveFileDialog(callback, window());
 }
 
 void EditorInstance::handle_save() {
