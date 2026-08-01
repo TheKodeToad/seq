@@ -180,6 +180,16 @@ static Result<SDL_Texture *, std::string> create_invalid_texture(SDL_Renderer *r
 	return result;
 }
 
+EditorInstance::~EditorInstance() {
+	if (_cancel_open_dialog != nullptr) {
+		*_cancel_open_dialog = true;
+	}
+
+	if (_cancel_save_dialog != nullptr) {
+		*_cancel_save_dialog = true;
+	}
+}
+
 Result<Unit, std::string> EditorInstance::init() {
 	SDL_Window *window = SDL_CreateWindow("seq", 800, 600, SDL_WINDOW_RESIZABLE);
 	if (window == nullptr) {
@@ -461,7 +471,19 @@ void EditorInstance::tick_playhead() {
 }
 
 void EditorInstance::trigger_open() {
-	auto callback = [inst = this](auto files, int) {
+	if (_cancel_open_dialog != nullptr) {
+		return;
+	}
+
+	auto cancel = std::make_unique<bool>(false);
+	_cancel_open_dialog = cancel.get();
+
+	auto callback = [cancel = std::move(cancel), inst = this](auto files, int) {
+		if (*cancel) {
+			return;
+		}
+		inst->_cancel_open_dialog = nullptr;
+
 		assert(files.empty() || files.size() == 1);
 		if (files.empty()) {
 			return;
@@ -480,7 +502,7 @@ void EditorInstance::trigger_open() {
 		inst->handle_load(std::move(file_path));
 	};
 
-	SDL_ShowOpenFileDialog(callback, window());
+	SDL_ShowOpenFileDialog(std::move(callback), window());
 }
 
 void EditorInstance::trigger_save() {
@@ -492,7 +514,19 @@ void EditorInstance::trigger_save() {
 }
 
 void EditorInstance::trigger_save_as() {
-	auto callback = [inst = this](const char *file_path_z, int) {
+	if (_cancel_save_dialog != nullptr) {
+		return;
+	}
+
+	auto cancel = std::make_unique<bool>(false);
+	_cancel_save_dialog = cancel.get();
+
+	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int) {
+		if (*cancel) {
+			return;
+		}
+		inst->_cancel_save_dialog = nullptr;
+
 		if (file_path_z == nullptr) {
 			return;
 		}
@@ -508,7 +542,7 @@ void EditorInstance::trigger_save_as() {
 		inst->handle_save();
 	};
 
-	SDL_ShowSaveFileDialog(callback, window());
+	SDL_ShowSaveFileDialog(std::move(callback), window());
 }
 
 void EditorInstance::handle_save() {

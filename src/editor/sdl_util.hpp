@@ -36,7 +36,7 @@ SDL_IOStream *SDL_IOFromConstMem(std::span<const char> mem);
 
 template <typename T>
 void SDL_ShowOpenFileDialog(
-	T callback,
+	T &&callback,
 	SDL_Window *window,
 	std::span<SDL_DialogFileFilter> filters = {},
 	const char *default_loc = nullptr,
@@ -54,7 +54,7 @@ void SDL_ShowOpenFileDialog(
 		(*heap_cb)(files, filter);
 	};
 
-	T *heap_cb = new T{std::move(callback)};
+	auto heap_cb = new T{std::forward<T>(callback)};
 	SDL_ShowOpenFileDialog(
 		wrapper_cb,
 		heap_cb,
@@ -68,7 +68,7 @@ void SDL_ShowOpenFileDialog(
 
 template <typename T>
 void SDL_ShowSaveFileDialog(
-	T callback,
+	T &&callback,
 	SDL_Window *window,
 	std::span<SDL_DialogFileFilter> filters = {},
 	const char *default_loc = nullptr
@@ -80,7 +80,7 @@ void SDL_ShowSaveFileDialog(
 		(*heap_cb)(filelist[0], filter);
 	};
 
-	T *heap_cb = new T{std::move(callback)};
+	auto heap_cb = new T{std::forward<T>(callback)};
 	SDL_ShowSaveFileDialog(
 		wrapper_cb,
 		heap_cb,
@@ -90,7 +90,6 @@ void SDL_ShowSaveFileDialog(
 		default_loc
 	);
 }
-
 
 // hovering_rect returns true if the SDL_FPoint in inside the specified SDL_FRect - similar to SDL_PointInRectFloat except true is not returned if point.x == rect.x + rect.w or point.y == rect.y + rect.h.
 bool hovering_rect(SDL_FPoint point, SDL_FRect rect);

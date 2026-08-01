@@ -65,6 +65,18 @@ private:
 // EditorInstance represents an instance of the editor program.
 class EditorInstance {
 public:
+	EditorInstance() = default;
+
+	EditorInstance(const EditorInstance &) = delete;
+
+	EditorInstance(EditorInstance &&) = delete;
+
+	~EditorInstance();
+
+	EditorInstance &operator=(const EditorInstance &);
+
+	EditorInstance &operator=(EditorInstance &&) noexcept;
+
 	Result<Unit, std::string> init();
 
 	// render processes the frame, and returns false if the instance should be closed.
@@ -160,6 +172,8 @@ private:
 
 	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
 	bool _project_was_unsaved = false;
+	bool *_cancel_open_dialog = nullptr;
+	bool *_cancel_save_dialog = nullptr;
 };
 
 // EditorFrameContext state and state change for a single frame.
