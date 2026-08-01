@@ -102,7 +102,7 @@ int EditorProgram::exec(int, char **) {
 			// global
 			case SDL_EVENT_QUIT:
 				for (auto &inst : _instances) {
-					inst.handle_event(this, event);
+					inst->handle_event(this, event);
 				}
 				break;
 			// per-window
@@ -126,7 +126,7 @@ int EditorProgram::exec(int, char **) {
 
 		for (std::size_t i = 0; i < _instances.size(); ++i) {
 			auto &inst = _instances[i];
-			bool keep = inst.render(this);
+			bool keep = inst->render(this);
 			if (!keep) {
 				// swap and pop removal
 				inst = std::move(_instances.back());
@@ -139,9 +139,9 @@ int EditorProgram::exec(int, char **) {
 }
 
 Result<Unit, std::string> EditorProgram::spawn_instance() {
-	auto &instance = _instances.emplace_back();
+	auto &instance = _instances.emplace_back(std::make_unique<EditorInstance>());
 
-	auto init_result = instance.init();
+	auto init_result = instance->init();
 	if (!init_result.is_ok()) {
 		_instances.pop_back();
 		return err(init_result.error());
@@ -152,8 +152,8 @@ Result<Unit, std::string> EditorProgram::spawn_instance() {
 
 std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id) {
 	for (auto &inst : _instances) {
-		if (SDL_GetWindowID(inst.window()) == id) {
-			return {&inst, true};
+		if (SDL_GetWindowID(inst->window()) == id) {
+			return {inst.get(), true};
 		}
 	}
 

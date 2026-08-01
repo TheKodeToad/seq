@@ -35,8 +35,6 @@ struct ColorScheme {
 
 class EditorProgram {
 public:
-	EditorProgram() = default;
-
 	Result<Unit, std::string> init();
 
 	int exec(int argc, char **argv);
@@ -58,7 +56,7 @@ public:
 private:
 	std::pair<EditorInstance *, bool> find_instance(std::uint64_t id);
 
-	std::vector<EditorInstance> _instances;
+	std::vector<std::unique_ptr<EditorInstance>> _instances;
 	ColorScheme _colors;
 	UniqueSDLPtr<TTF_Font> _ui_font;
 	UniqueSDLPtr<TTF_Font> _ui_font_l;
@@ -67,8 +65,6 @@ private:
 // EditorInstance represents an instance of the editor program.
 class EditorInstance {
 public:
-	EditorInstance() = default;
-
 	Result<Unit, std::string> init();
 
 	// render processes the frame, and returns false if the instance should be closed.
