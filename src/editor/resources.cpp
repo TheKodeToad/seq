@@ -4,6 +4,7 @@
 
 #include "resources.hpp"
 
+namespace seq::editor {
 using Resource = EditorRes;
 using ResourceData = EditorResData;
 #include "editor_resources.gen.hpp"
@@ -11,3 +12,4 @@ using ResourceData = EditorResData;
 EditorResData EditorResData::get(EditorRes id) {
 	return editor_resources_array[std::size_t(id)];
 }
+} // namespace seq::editor

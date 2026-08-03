@@ -1,6 +1,9 @@
 #pragma once
 
-struct EditorUIContext;
 struct SDL_FRect;
 
-void toolbar(EditorUIContext *ctx, SDL_FRect bounds);
+namespace seq::editor::ui {
+struct Context;
+
+void toolbar(Context *ctx, SDL_FRect bounds);
+} // namespace seq::editor::ui

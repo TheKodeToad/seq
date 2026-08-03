@@ -5,6 +5,7 @@
 
 #include "key.hpp"
 
+namespace seq {
 using SampleInt = std::int16_t;
 
 enum class VoiceType : std::uint8_t {
@@ -53,3 +54,4 @@ private:
 	int _sample_counter = 0;
 	std::array<KeyState, std::size_t(key_index_max) + 1> _key_states{};
 };
+} // namespace seq

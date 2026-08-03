@@ -7,6 +7,7 @@
 
 #include "key.hpp"
 
+namespace seq {
 std::string Key::display_name() const {
 	return fmt::format("{}{}", note_name, octave);
 }
@@ -37,3 +38,4 @@ constexpr auto key_table = compute_key_table<std::size_t(key_index_max) + 1>();
 const Key &key_by_index(KeyIndex idx) {
 	return key_table[std::size_t(idx)];
 }
+} // namespace seq

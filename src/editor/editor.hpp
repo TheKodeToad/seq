@@ -19,11 +19,13 @@
 #include "ui/piano_roll.hpp"
 #include "ui/ui.hpp"
 
-class EditorInstance;
 union SDL_Event;
 struct SDL_Renderer;
 struct TTF_Font;
 struct TTF_TextEngine;
+
+namespace seq::editor {
+class Instance;
 
 struct ColorScheme {
 	SDL_Color bg{}, bg_hover{}, bg_pressed{}, fg{}, fg_faded{};
@@ -34,13 +36,13 @@ struct ColorScheme {
 	SDL_Color piano_roll_grid{};
 };
 
-class EditorProgram {
+class Program {
 public:
-	Result<Unit, std::string> init();
+	misc::Result<misc::Unit, std::string> init();
 
 	int exec(int argc, char **argv);
 
-	Result<Unit, std::string> spawn_instance();
+	misc::Result<misc::Unit, std::string> spawn_instance();
 
 	const ColorScheme &colors() const {
 		return _colors;
@@ -55,35 +57,35 @@ public:
 	}
 
 private:
-	std::pair<EditorInstance *, bool> find_instance(std::uint64_t id);
+	std::pair<Instance *, bool> find_instance(std::uint64_t id);
 
-	std::vector<std::unique_ptr<EditorInstance>> _instances;
+	std::vector<std::unique_ptr<Instance>> _instances;
 	ColorScheme _colors;
 	UniqueSDLPtr<TTF_Font> _ui_font;
 	UniqueSDLPtr<TTF_Font> _ui_font_l;
 };
 
-// EditorInstance represents an instance of the editor program.
-class EditorInstance {
+// Instance represents an instance (i.e. window) of the editor program.
+class Instance {
 public:
-	EditorInstance() = default;
+	Instance() = default;
 
-	EditorInstance(const EditorInstance &) = delete;
+	Instance(const Instance &) = delete;
 
-	EditorInstance(EditorInstance &&) = delete;
+	Instance(Instance &&) = delete;
 
-	~EditorInstance();
+	~Instance();
 
-	EditorInstance &operator=(const EditorInstance &);
+	Instance &operator=(const Instance &);
 
-	EditorInstance &operator=(EditorInstance &&) noexcept;
+	Instance &operator=(Instance &&) noexcept;
 
-	Result<Unit, std::string> init();
+	misc::Result<misc::Unit, std::string> init();
 
 	// render processes the frame, and returns false if the instance should be closed.
-	bool render(EditorProgram *prg);
+	bool render(Program *prg);
 
-	void handle_event(EditorProgram *prg, SDL_Event event);
+	void handle_event(Program *prg, SDL_Event event);
 
 	SDL_Window *window() const {
 		return _window.get();
@@ -168,11 +170,12 @@ private:
 	int _playhead_start = 0;
 	int _playhead_sub = 0;
 
-	EditorUIState _ui_state;
-	PianoRoll _piano_roll;
+	ui::State _ui_state;
+	ui::PianoRoll _piano_roll;
 
 	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
 	bool _project_was_unsaved = false;
 	bool *_cancel_open_dialog = nullptr;
 	bool *_cancel_save_dialog = nullptr;
 };
+}

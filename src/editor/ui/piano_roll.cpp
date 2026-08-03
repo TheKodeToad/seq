@@ -13,6 +13,7 @@
 #include "src/misc/misc.hpp"
 #include "ui.hpp"
 
+namespace seq::editor::ui {
 constexpr int piano_roll_keys_width = 40;
 constexpr int piano_roll_header_height = 16;
 
@@ -34,7 +35,7 @@ static SDL_FRect piano_roll_grid_bounds(SDL_FRect bounds) {
 	};
 }
 
-void PianoRoll::show(EditorUIContext *ctx, SDL_FRect bounds) {
+void PianoRoll::show(Context *ctx, SDL_FRect bounds) {
 	SDL_FRect headerless_bounds{
 		bounds.x,
 		bounds.y + piano_roll_header_height,
@@ -72,7 +73,7 @@ void PianoRoll::show(EditorUIContext *ctx, SDL_FRect bounds) {
 	render_grid(ctx, piano_roll_grid_bounds(bounds));
 }
 
-void PianoRoll::update_header(EditorUIContext *ctx, SDL_FRect bounds, float playhead_offset) {
+void PianoRoll::update_header(Context *ctx, SDL_FRect bounds, float playhead_offset) {
 	int hovered_col = this->hovered_col(ctx->mouse_pos().x - playhead_offset, bounds);
 
 	if (!ctx->button_held(SDL_BUTTON_LEFT)) {
@@ -90,7 +91,7 @@ void PianoRoll::update_header(EditorUIContext *ctx, SDL_FRect bounds, float play
 	}
 }
 
-void PianoRoll::update_scroll(EditorUIContext *ctx, SDL_FRect bounds) {
+void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds) {
 	if (hovering_rect(ctx->mouse_pos(), bounds)) {
 		if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
 			_target_x_scale += int((ctx->mouse_wheel_motion().x + ctx->mouse_wheel_motion().y) * 5);
@@ -155,7 +156,7 @@ static SDL_FRect piano_roll_note_resize_zone_right(SDL_FRect note_bounds) {
 	};
 }
 
-void PianoRoll::update_grid(EditorUIContext *ctx, SDL_FRect bounds) {
+void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 	ProjectChannel &channel = ctx->inst()->project.active_channel();
 
 	int hovered_col = this->hovered_col(ctx->mouse_pos().x, bounds);
@@ -281,15 +282,14 @@ void PianoRoll::update_grid(EditorUIContext *ctx, SDL_FRect bounds) {
 	}
 }
 
-void PianoRoll::render_keys(EditorUIContext *ctx, SDL_FRect bounds) {
-	SDL_Rect bounds_rect{
+void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds) {
+	ctx->push_clip(SDL_Rect{
 		int(bounds.x),
 		int(bounds.y),
 		int(bounds.w),
 		int(bounds.h),
-	};
-	SDL_SetRenderClipRect(ctx->inst()->renderer(), &bounds_rect);
-	AT_SCOPE_END([&] { SDL_SetRenderClipRect(ctx->inst()->renderer(), nullptr); });
+	});
+	misc::ScopeGuard auto_pop_clip{[&] { ctx->pop_clip(); }};
 
 	for_each_row(bounds, [&](float y, int row) {
 		if (!valid_key_index(row)) {
@@ -311,7 +311,7 @@ void PianoRoll::render_keys(EditorUIContext *ctx, SDL_FRect bounds) {
 			key_fg_color = ctx->prg()->colors().piano_key_sharp;
 		}
 
-		ctx->draw(EditorUIText{
+		ctx->draw(DrawText{
 			text,
 			SDL_Point{
 				int(key_rect.x + 3),
@@ -336,14 +336,14 @@ void PianoRoll::render_keys(EditorUIContext *ctx, SDL_FRect bounds) {
 				key_bg_color = ctx->prg()->colors().piano_key;
 			}
 		}
-		ctx->draw(EditorUIFilledRect{
+		ctx->draw(DrawFilledRect{
 			key_rect,
 			key_bg_color,
 		});
 	});
 }
 
-void PianoRoll::render_header(EditorUIContext *ctx, SDL_FRect bounds, float playhead_offset) const {
+void PianoRoll::render_header(Context *ctx, SDL_FRect bounds, float playhead_offset) const {
 	int hovered_col = this->hovered_col(ctx->mouse_pos().x - playhead_offset, bounds);
 
 	float playhead_pos = _seeking
@@ -353,27 +353,27 @@ void PianoRoll::render_header(EditorUIContext *ctx, SDL_FRect bounds, float play
 	float playhead_x = bounds.x + playhead_offset + this->playhead_x(playhead_pos);
 
 	SDL_Texture *stem = ctx->inst()->texture(EditorRes::icon_playhead_stem);
-	ctx->draw(EditorUITexture{
+	ctx->draw(DrawTexture{
 		stem,
 		SDL_FRect{0, 0, float(stem->w), float(stem->h)},
 		SDL_FRect{bounds.x + playhead_x - bounds.h / 2, bounds.y, bounds.h, bounds.h},
 		ctx->prg()->colors().playhead,
 	});
 
-	ctx->draw(EditorUIFilledRect{
+	ctx->draw(DrawFilledRect{
 		bounds,
 		ctx->prg()->colors().piano_roll_grid
 	});
 }
 
-void PianoRoll::render_grid(EditorUIContext *ctx, SDL_FRect bounds) {
+void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 	ctx->push_clip(SDL_Rect{
 		int(bounds.x),
 		int(bounds.y),
 		int(bounds.w),
 		int(bounds.h)
 	});
-	AT_SCOPE_END([&] { ctx->pop_clip(); });
+	misc::ScopeGuard auto_pop_clip{[&] { ctx->pop_clip(); }};
 
 	ProjectChannel &channel = ctx->inst()->project.active_channel();
 
@@ -389,7 +389,7 @@ void PianoRoll::render_grid(EditorUIContext *ctx, SDL_FRect bounds) {
 			playhead_thickness * 2,
 			bounds.h,
 		};
-		ctx->draw(EditorUIFilledRect{
+		ctx->draw(DrawFilledRect{
 			playhead_bounds,
 			ctx->prg()->colors().playhead
 		});
@@ -460,7 +460,7 @@ void PianoRoll::render_grid(EditorUIContext *ctx, SDL_FRect bounds) {
 
 	for_each_col(bounds, [&](float x, int) {
 		if (x >= bounds.x) {
-			ctx->draw(EditorUIFilledRect{
+			ctx->draw(DrawFilledRect{
 				SDL_FRect{
 					x,
 					bounds.y,
@@ -478,7 +478,7 @@ void PianoRoll::render_grid(EditorUIContext *ctx, SDL_FRect bounds) {
 		}
 
 		if (y >= bounds.y) {
-			ctx->draw(EditorUIFilledRect{
+			ctx->draw(DrawFilledRect{
 				SDL_FRect{
 					bounds.x,
 					y,
@@ -490,13 +490,13 @@ void PianoRoll::render_grid(EditorUIContext *ctx, SDL_FRect bounds) {
 		}
 	});
 
-	ctx->draw(EditorUIFilledRect{
+	ctx->draw(DrawFilledRect{
 		bounds,
 		ctx->prg()->colors().piano_roll_bg
 	});
 }
 
-void PianoRoll::render_note(EditorUIContext *ctx, SDL_FRect bounds, int row, bool active, bool left_handle_active, bool right_handle_active) {
+void PianoRoll::render_note(Context *ctx, SDL_FRect bounds, int row, bool active, bool left_handle_active, bool right_handle_active) {
 	bounds.x += 1;
 	bounds.y += 1;
 	bounds.w -= 1;
@@ -517,7 +517,7 @@ void PianoRoll::render_note(EditorUIContext *ctx, SDL_FRect bounds, int row, boo
 		TTF_Text *text = make_key_text(ctx, key_idx, key);
 		int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
 
-		ctx->draw(EditorUIText{
+		ctx->draw(DrawText{
 			text,
 			SDL_Point{
 				int(bounds.x + handle_width + handle_padding * 2),
@@ -536,20 +536,20 @@ void PianoRoll::render_note(EditorUIContext *ctx, SDL_FRect bounds, int row, boo
 	SDL_FRect right_handle = left_handle;
 	right_handle.x = bounds.x + bounds.w - handle_padding - handle_width;
 
-	ctx->draw(EditorUIFilledRect{
+	ctx->draw(DrawFilledRect{
 		left_handle,
 		left_handle_active ? active_color : handle_color
 	});
 
-	ctx->draw(EditorUIFilledRect{
+	ctx->draw(DrawFilledRect{
 		right_handle,
 		right_handle_active ? active_color : handle_color
 	});
 
 	if (active) {
-		ctx->draw(EditorUIStrokedRect{bounds, active_color});
+		ctx->draw(DrawStrokedRect{bounds, active_color});
 	}
-	ctx->draw(EditorUIFilledRect{bounds, note_color});
+	ctx->draw(DrawFilledRect{bounds, note_color});
 }
 
 SDL_FRect PianoRoll::note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const {
@@ -629,7 +629,7 @@ void PianoRoll::clear_preview_key(ChannelState &channel) {
 }
 
 // make_key_text prepares key text for rendering, caching the result (with a lot of notes in view it can become very laggy).
-TTF_Text *PianoRoll::make_key_text(EditorUIContext *ctx, KeyIndex idx, const Key &key) {
+TTF_Text *PianoRoll::make_key_text(Context *ctx, KeyIndex idx, const Key &key) {
 	auto &entry = _key_text_cache[std::size_t(idx)];
 
 	if (entry == nullptr) {
@@ -651,3 +651,4 @@ TTF_Text *PianoRoll::make_key_text(EditorUIContext *ctx, KeyIndex idx, const Key
 
 	return entry.get();
 }
+} // namespace seq::editor::ui

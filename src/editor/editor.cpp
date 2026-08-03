@@ -16,6 +16,8 @@
 #include "ui/ui.hpp"
 
 int main(int argc, char **argv) {
+	using namespace seq;
+
 	SDL_SetAppMetadata("seq", "N/A", "io.toadlabs.seq");
 
 #ifndef NDEBUG
@@ -28,27 +30,28 @@ int main(int argc, char **argv) {
 		fmt::println(stderr, "SDL_Init failed: {}", SDL_GetError());
 		return EXIT_FAILURE;
 	}
-	AT_SCOPE_END(SDL_Quit);
+	misc::ScopeGuard auto_sdl_quit{SDL_Quit};
 
 	ok = TTF_Init();
 	if (!ok) {
 		fmt::println(stderr, "TTF_Init failed: {}", SDL_GetError());
 		return EXIT_FAILURE;
 	}
-	AT_SCOPE_END(TTF_Quit);
+	misc::ScopeGuard auto_ttf_quit{TTF_Quit};
 
-	EditorProgram prg;
+	editor::Program prg;
 
 	auto init_result = prg.init();
 	if (!init_result.is_ok()) {
-		fmt::println(stderr, "EditorProgram::init failed: {}", init_result.error());
+		fmt::println(stderr, "Program::init failed: {}", init_result.error());
 		return EXIT_FAILURE;
 	}
 
 	return prg.exec(argc, argv);
 }
 
-Result<Unit, std::string> EditorProgram::init() {
+namespace seq::editor {
+misc::Result<misc::Unit, std::string> Program::init() {
 	_instances.reserve(128);
 
 	_colors = ColorScheme{
@@ -66,11 +69,11 @@ Result<Unit, std::string> EditorProgram::init() {
 		.piano_roll_grid = {0, 0, 0, 255},
 	};
 
-	auto load_ui_font = [](float size) -> Result<TTF_Font *, std::string> {
+	auto load_ui_font = [](float size) -> misc::Result<TTF_Font *, std::string> {
 		auto font_content = EditorResData::get(EditorRes::font_ui).content;
 		TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, size);
 		if (font == nullptr) {
-			return err(fmt::format("failed to load UI font at {}pt: {}", size, SDL_GetError()));
+			return misc::err(fmt::format("failed to load UI font at {}pt: {}", size, SDL_GetError()));
 		}
 
 		return font;
@@ -78,25 +81,25 @@ Result<Unit, std::string> EditorProgram::init() {
 
 	auto ui_font = load_ui_font(11);
 	if (!ui_font.is_ok()) {
-		return err(ui_font.error());
+		return misc::err(ui_font.error());
 	}
 	_ui_font.reset(ui_font.value());
 
 	auto ui_font_l = load_ui_font(18);
 	if (!ui_font_l.is_ok()) {
-		return err(ui_font_l.error());
+		return misc::err(ui_font_l.error());
 	}
 	_ui_font_l.reset(ui_font_l.value());
 
 	auto instance_result = spawn_instance();
 	if (!instance_result.is_ok()) {
-		return err(fmt::format("failed to spawn initial instance: {}", instance_result.error()));
+		return misc::err(fmt::format("failed to spawn initial instance: {}", instance_result.error()));
 	}
 
-	return Unit{};
+	return misc::Unit{};
 }
 
-int EditorProgram::exec(int, char **) {
+int Program::exec(int, char **) {
 	while (!_instances.empty()) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
@@ -141,19 +144,19 @@ int EditorProgram::exec(int, char **) {
 	return EXIT_SUCCESS;
 }
 
-Result<Unit, std::string> EditorProgram::spawn_instance() {
-	auto &instance = _instances.emplace_back(std::make_unique<EditorInstance>());
+misc::Result<misc::Unit, std::string> Program::spawn_instance() {
+	auto &instance = _instances.emplace_back(std::make_unique<Instance>());
 
 	auto init_result = instance->init();
 	if (!init_result.is_ok()) {
 		_instances.pop_back();
-		return err(init_result.error());
+		return misc::err(init_result.error());
 	}
 
-	return Unit{};
+	return misc::Unit{};
 }
 
-std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id) {
+std::pair<Instance *, bool> Program::find_instance(std::uint64_t id) {
 	for (auto &inst : _instances) {
 		if (SDL_GetWindowID(inst->window()) == id) {
 			return {inst.get(), true};
@@ -166,7 +169,7 @@ std::pair<EditorInstance *, bool> EditorProgram::find_instance(std::uint64_t id)
 constexpr int editor_samples_per_second = 44'100;
 constexpr int editor_buffer_size = editor_samples_per_second / 10;
 
-EditorInstance::~EditorInstance() {
+Instance::~Instance() {
 	if (_cancel_open_dialog != nullptr) {
 		*_cancel_open_dialog = true;
 	}
@@ -176,16 +179,16 @@ EditorInstance::~EditorInstance() {
 	}
 }
 
-Result<Unit, std::string> EditorInstance::init() {
+misc::Result<misc::Unit, std::string> Instance::init() {
 	SDL_Window *window = SDL_CreateWindow("seq", 800, 600, SDL_WINDOW_RESIZABLE);
 	if (window == nullptr) {
-		return err(fmt::format("failed to create window: {}", SDL_GetError()));
+		return misc::err(fmt::format("failed to create window: {}", SDL_GetError()));
 	}
 	_window.reset(window);
 
 	SDL_Renderer *renderer = SDL_CreateRenderer(window, nullptr);
 	if (renderer == nullptr) {
-		return err(fmt::format("failed to create renderer: {}", SDL_GetError()));
+		return misc::err(fmt::format("failed to create renderer: {}", SDL_GetError()));
 	}
 	_renderer.reset(renderer);
 
@@ -193,7 +196,7 @@ Result<Unit, std::string> EditorInstance::init() {
 
 	TTF_TextEngine *text_engine = TTF_CreateRendererTextEngine(renderer);
 	if (text_engine == nullptr) {
-		return err(fmt::format("failed to create text engine: {}", SDL_GetError()));
+		return misc::err(fmt::format("failed to create text engine: {}", SDL_GetError()));
 	}
 	_text_engine.reset(text_engine);
 
@@ -204,12 +207,12 @@ Result<Unit, std::string> EditorInstance::init() {
 	};
 	SDL_AudioDeviceID audio_device_id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
 	if (audio_device_id == 0) {
-		return err(fmt::format("failed to create audio device: {}", SDL_GetError()));
+		return misc::err(fmt::format("failed to create audio device: {}", SDL_GetError()));
 	}
 
 	SDL_AudioStream *audio_stream = SDL_OpenAudioDeviceStream(audio_device_id, &spec, nullptr, nullptr);
 	if (audio_stream == nullptr) {
-		return err(fmt::format("failed to create audio stream: {}", SDL_GetError()));
+		return misc::err(fmt::format("failed to create audio stream: {}", SDL_GetError()));
 	}
 	_audio_stream.reset(audio_stream);
 
@@ -223,7 +226,7 @@ Result<Unit, std::string> EditorInstance::init() {
 
 		SDL_Texture *texture = IMG_LoadTexture_IO(renderer, SDL_IOFromConstMem(res.content), true);
 		if (texture == nullptr) {
-			return err(fmt::format("failed to load texture from resource {}: {}", res.filename, SDL_GetError()));
+			return misc::err(fmt::format("failed to load texture from resource {}: {}", res.filename, SDL_GetError()));
 		}
 
 		SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -233,10 +236,10 @@ Result<Unit, std::string> EditorInstance::init() {
 
 	update_title();
 
-	return Unit{};
+	return misc::Unit{};
 }
 
-bool EditorInstance::render(EditorProgram *prg) {
+bool Instance::render(Program *prg) {
 	if (_close_requested) {
 		_close_requested = false;
 		return false;
@@ -249,13 +252,13 @@ bool EditorInstance::render(EditorProgram *prg) {
 	}
 	_last_timestamp = pre_frame_ns;
 
-	_ui_state.hovered = EditorUIID::null;
+	_ui_state.hovered = ui::ID::null;
 
-	EditorUIContext ctx{
+	ui::Context ctx{
 		&_ui_state,
 		prg,
 		this,
-		EditorUIFrameData{
+		ui::FrameData{
 			.delta_time = delta_time,
 			.held_buttons = _held_buttons,
 			.pressed_buttons = _held_buttons & ~_last_held_buttons,
@@ -284,7 +287,7 @@ bool EditorInstance::render(EditorProgram *prg) {
 	SDL_RenderClear(renderer());
 
 	if (!ctx.button_held(SDL_BUTTON_LEFT)) {
-		_ui_state.active = EditorUIID::null;
+		_ui_state.active = ui::ID::null;
 	}
 
 	ctx.draw_to(renderer());
@@ -324,7 +327,7 @@ bool EditorInstance::render(EditorProgram *prg) {
 	return true;
 }
 
-void EditorInstance::handle_event(EditorProgram *, SDL_Event event) {
+void Instance::handle_event(Program *, SDL_Event event) {
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
 	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -357,13 +360,13 @@ void EditorInstance::handle_event(EditorProgram *, SDL_Event event) {
 	}
 }
 
-SDL_Texture *EditorInstance::texture(EditorRes res) const {
+SDL_Texture *Instance::texture(EditorRes res) const {
 	SDL_Texture *result = _textures[std::size_t(res)].get();
 	assert(result != nullptr);
 	return result;
 }
 
-static void play_notes_at_playhead(EditorInstance &inst) {
+static void play_notes_at_playhead(Instance &inst) {
 	int beat_rate = inst.project.samples_per_beat(editor_samples_per_second);
 
 	for (ProjectChannel &channel : inst.project.channels()) {
@@ -377,12 +380,12 @@ static void play_notes_at_playhead(EditorInstance &inst) {
 	}
 }
 
-void EditorInstance::play() {
+void Instance::play() {
 	_playing = true;
 	play_notes_at_playhead(*this);
 }
 
-void EditorInstance::pause() {
+void Instance::pause() {
 	_playing = false;
 	_playhead = _playhead_start;
 	_playhead_sub = 0;
@@ -392,12 +395,12 @@ void EditorInstance::pause() {
 	}
 }
 
-float EditorInstance::playhead_fractional() const {
+float Instance::playhead_fractional() const {
 	float sub = float(_playhead_sub) / float(project.samples_per_beat(editor_samples_per_second));
 	return float(_playhead) + sub;
 }
 
-std::string EditorInstance::playhead_time() const {
+std::string Instance::playhead_time() const {
 	int time_millis = _playhead * project.millis_per_beat();
 	time_millis += _playhead_sub * 1000 / editor_samples_per_second;
 
@@ -410,7 +413,7 @@ std::string EditorInstance::playhead_time() const {
 	return fmt::format("{:02}:{:02}:{:03}", mins, secs, millis);
 }
 
-void EditorInstance::seek(int pos) {
+void Instance::seek(int pos) {
 	_playhead = pos;
 	_playhead = std::max(_playhead, 0);
 	_playhead_sub = 0;
@@ -425,7 +428,7 @@ void EditorInstance::seek(int pos) {
 	}
 }
 
-void EditorInstance::update_sound() {
+void Instance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < editor_buffer_size) {
 		int needed = editor_buffer_size - queued;
@@ -434,7 +437,7 @@ void EditorInstance::update_sound() {
 
 		for (int i = 0; i < needed; ++i) {
 			for (ProjectChannel &channel : project.channels()) {
-				samples[i] = add_saturating(samples[i], channel.state.next_sample(editor_samples_per_second, channel.voice));
+				samples[i] = misc::add_saturating(samples[i], channel.state.next_sample(editor_samples_per_second, channel.voice));
 			}
 			tick_playhead();
 		}
@@ -443,7 +446,7 @@ void EditorInstance::update_sound() {
 	}
 }
 
-void EditorInstance::tick_playhead() {
+void Instance::tick_playhead() {
 	if (!playing()) {
 		return;
 	}
@@ -458,7 +461,7 @@ void EditorInstance::tick_playhead() {
 	}
 }
 
-void EditorInstance::trigger_open() {
+void Instance::trigger_open() {
 	if (_cancel_open_dialog != nullptr) {
 		return;
 	}
@@ -481,7 +484,7 @@ void EditorInstance::trigger_open() {
 		if (file_path_z == nullptr) {
 			return;
 		}
-		auto file_path_u8 = char_to_u8_string_view(file_path_z);
+		auto file_path_u8 = misc::char_to_u8_string_view(file_path_z);
 		std::filesystem::path file_path{file_path_u8};
 		if (file_path.empty()) {
 			return;
@@ -493,7 +496,7 @@ void EditorInstance::trigger_open() {
 	SDL_ShowOpenFileDialog(std::move(callback), window());
 }
 
-void EditorInstance::trigger_save() {
+void Instance::trigger_save() {
 	if (project.path().empty()) {
 		trigger_save_as();
 	} else {
@@ -501,7 +504,7 @@ void EditorInstance::trigger_save() {
 	}
 }
 
-void EditorInstance::trigger_save_as() {
+void Instance::trigger_save_as() {
 	if (_cancel_save_dialog != nullptr) {
 		return;
 	}
@@ -519,7 +522,7 @@ void EditorInstance::trigger_save_as() {
 			return;
 		}
 
-		auto file_path_u8 = char_to_u8_string_view(file_path_z);
+		auto file_path_u8 = misc::char_to_u8_string_view(file_path_z);
 		std::filesystem::path file_path{file_path_u8};
 		if (file_path.empty()) {
 			return;
@@ -533,7 +536,7 @@ void EditorInstance::trigger_save_as() {
 	SDL_ShowSaveFileDialog(std::move(callback), window());
 }
 
-void EditorInstance::handle_save() {
+void Instance::handle_save() {
 	auto result = project.save();
 	_project_was_unsaved = false;
 	update_title();
@@ -544,7 +547,7 @@ void EditorInstance::handle_save() {
 	}
 }
 
-void EditorInstance::handle_load(std::filesystem::path path) {
+void Instance::handle_load(std::filesystem::path path) {
 	auto result = Project::load(std::move(path));
 	if (!result.is_ok()) {
 		fmt::println(stderr, "failed to load - err code: {}", int(result.error()));
@@ -556,11 +559,11 @@ void EditorInstance::handle_load(std::filesystem::path path) {
 	update_title();
 }
 
-void EditorInstance::update_title() const {
+void Instance::update_title() const {
 	fmt::memory_buffer title;
 	std::string_view filename = project.path().empty()
 		? "Untitled"
-		: u8_to_char_string_view(project.filename());
+		: misc::u8_to_char_string_view(project.filename());
 
 	if (project.has_unsaved_changes()) {
 		fmt::format_to(std::back_inserter(title), "seq - {} *", filename);
@@ -571,3 +574,4 @@ void EditorInstance::update_title() const {
 
 	SDL_SetWindowTitle(window(), title.data());
 }
+} // namespace seq::editor

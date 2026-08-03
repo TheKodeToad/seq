@@ -8,8 +8,11 @@
 #include "toolbar.hpp"
 #include "ui.hpp"
 
+namespace seq::editor::ui {
+#define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
+
 struct ToolbarContext {
-	EditorUIContext *ui;
+	Context *ui;
 	SDL_FRect bounds;
 	float x = 0;
 };
@@ -27,7 +30,7 @@ static SDL_FRect toolbar_button_bounds(ToolbarContext *ctx) {
 	return button_bounds;
 }
 
-static bool toolbar_button(ToolbarContext *ctx, EditorUIID id, EditorRes icon, std::string_view tooltip = "", bool enabled = true) {
+static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::string_view tooltip = "", bool enabled = true) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 	SDL_Texture *icon_tex = ctx->ui->inst()->texture(icon);
 
@@ -36,7 +39,7 @@ static bool toolbar_button(ToolbarContext *ctx, EditorUIID id, EditorRes icon, s
 		tint.a = 100;
 	}
 
-	ctx->ui->draw(EditorUITexture{
+	ctx->ui->draw(DrawTexture{
 		icon_tex,
 		SDL_FRect{0, 0, float(icon_tex->w), float(icon_tex->h)},
 		SDL_FRect{button_bounds.x, button_bounds.y, float(icon_tex->w) * 2, float(icon_tex->h) * 2},
@@ -44,13 +47,13 @@ static bool toolbar_button(ToolbarContext *ctx, EditorUIID id, EditorRes icon, s
 	});
 
 	if (enabled) {
-		return editor_ui_button_base(ctx->ui, id, button_bounds);
+		return button(ctx->ui, id, button_bounds);
 	} else {
 		return false;
 	}
 }
 
-static void toolbar_channel(ToolbarContext *ctx, EditorUIID id, std::size_t idx) {
+static void toolbar_channel(ToolbarContext *ctx, ID id, std::size_t idx) {
 	id.discrim = idx;
 
 	constexpr int spacing = 4;
@@ -63,13 +66,13 @@ static void toolbar_channel(ToolbarContext *ctx, EditorUIID id, std::size_t idx)
 	};
 
 	if (ctx->ui->inst()->project.active_channel_index() == idx) {
-		ctx->ui->draw(EditorUIStrokedRect{
+		ctx->ui->draw(DrawStrokedRect{
 			button_bounds,
 			ctx->ui->prg()->colors().fg_faded,
 		});
 	}
 
-	bool triggered = editor_ui_button_base(ctx->ui, id, button_bounds);
+	bool triggered = button(ctx->ui, id, button_bounds);
 	if (triggered) {
 		ctx->ui->inst()->project.set_active_channel(idx);
 	}
@@ -104,7 +107,7 @@ static void toolbar_clock(ToolbarContext *ctx) {
 			src_rect.h * 2
 		};
 
-		ctx->ui->draw(EditorUITexture{
+		ctx->ui->draw(DrawTexture{
 			texture,
 			src_rect,
 			dst_rect,
@@ -119,7 +122,7 @@ static void toolbar_clock(ToolbarContext *ctx) {
 static void toolbar_separator(ToolbarContext *ctx) {
 	ctx->x += toolbar_spacing_base;
 
-	ctx->ui->draw(EditorUIFilledRect{
+	ctx->ui->draw(DrawFilledRect{
 		SDL_FRect{
 			ctx->bounds.x + ctx->x,
 			ctx->bounds.y + toolbar_spacing_base,
@@ -133,12 +136,12 @@ static void toolbar_separator(ToolbarContext *ctx) {
 }
 
 static void toolbar(ToolbarContext ctx) {
-	bool new_pressed = toolbar_button(&ctx, UNIQUE_EDITOR_UI_ID, EditorRes::icon_file_new, "New");
+	bool new_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_file_new, "New");
 	if (new_pressed) {
 		ctx.ui->prg()->spawn_instance();
 	}
 
-	bool open_pressed = toolbar_button(&ctx, UNIQUE_EDITOR_UI_ID, EditorRes::icon_file_open, "Open...");
+	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_file_open, "Open...");
 	if (open_pressed) {
 		ctx.ui->inst()->trigger_open();
 	}
@@ -146,7 +149,7 @@ static void toolbar(ToolbarContext ctx) {
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
 	EditorRes save_icon = save_as ? EditorRes::icon_file_save_as : EditorRes::icon_file_save;
 	std::string_view save_text = save_as ? "Save As..." : "Save";
-	bool save_pressed = toolbar_button(&ctx, UNIQUE_EDITOR_UI_ID, save_icon, save_text, ctx.ui->inst()->project.has_unsaved_changes() || save_as);
+	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, ctx.ui->inst()->project.has_unsaved_changes() || save_as);
 	if (save_pressed) {
 		if (save_as) {
 			ctx.ui->inst()->trigger_save_as();
@@ -155,12 +158,12 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
-	bool undo_pressed = toolbar_button(&ctx, UNIQUE_EDITOR_UI_ID, EditorRes::icon_undo, "Undo", ctx.ui->inst()->project.can_undo());
+	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_undo, "Undo", ctx.ui->inst()->project.can_undo());
 	if (undo_pressed) {
 		ctx.ui->inst()->project.undo();
 	}
 
-	bool redo_pressed = toolbar_button(&ctx, UNIQUE_EDITOR_UI_ID, EditorRes::icon_redo, "Redo", ctx.ui->inst()->project.can_redo());
+	bool redo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_redo, "Redo", ctx.ui->inst()->project.can_redo());
 	if (redo_pressed) {
 		ctx.ui->inst()->project.redo();
 	}
@@ -169,7 +172,7 @@ static void toolbar(ToolbarContext ctx) {
 
 	EditorRes play_pause_icon = ctx.ui->inst()->playing() ? EditorRes::icon_pause : EditorRes::icon_play;
 	std::string_view play_pause_text = ctx.ui->inst()->playing() ? "Pause" : "Play";
-	bool play_pause_pressed = toolbar_button(&ctx, UNIQUE_EDITOR_UI_ID, play_pause_icon, play_pause_text);
+	bool play_pause_pressed = toolbar_button(&ctx, UNIQUE_ID, play_pause_icon, play_pause_text);
 	if (play_pause_pressed) {
 		if (ctx.ui->inst()->playing()) {
 			ctx.ui->inst()->pause();
@@ -178,7 +181,7 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
-	bool rewind_pressed = toolbar_button(&ctx, UNIQUE_EDITOR_UI_ID, EditorRes::icon_rewind, "Rewind", ctx.ui->inst()->playing() || ctx.ui->inst()->playhead_fractional() != 0);
+	bool rewind_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_rewind, "Rewind", ctx.ui->inst()->playing() || ctx.ui->inst()->playhead_fractional() != 0);
 	if (rewind_pressed) {
 		ctx.ui->inst()->pause();
 		ctx.ui->inst()->seek(0);
@@ -189,21 +192,22 @@ static void toolbar(ToolbarContext ctx) {
 	toolbar_separator(&ctx);
 
 	for (std::size_t i = 0; i < ctx.ui->inst()->project.channels().size(); ++i) {
-		toolbar_channel(&ctx, UNIQUE_EDITOR_UI_ID, i);
+		toolbar_channel(&ctx, UNIQUE_ID, i);
 	}
 
-	bool add_channel_pressed = toolbar_button(&ctx, UNIQUE_EDITOR_UI_ID, EditorRes::icon_add, "Add Channel");
+	bool add_channel_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_add, "Add Channel");
 	if (add_channel_pressed) {
 		ctx.ui->inst()->project.create_channel();
 		ctx.ui->inst()->project.set_active_channel(ctx.ui->inst()->project.channels().size() - 1);
 	}
 
-	ctx.ui->draw(EditorUIFilledRect{
+	ctx.ui->draw(DrawFilledRect{
 		ctx.bounds,
 		ctx.ui->prg()->colors().bg,
 	});
 }
 
-void toolbar(EditorUIContext *ctx, SDL_FRect bounds) {
+void toolbar(Context *ctx, SDL_FRect bounds) {
 	toolbar(ToolbarContext{ctx, bounds});
 }
+} // namespace seq::editor::ui

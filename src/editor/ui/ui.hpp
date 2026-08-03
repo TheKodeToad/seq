@@ -11,72 +11,77 @@
 #include <SDL3/SDL_pixels.h>
 #include <SDL3/SDL_rect.h>
 
-#include "src/misc/misc.hpp"
-
-class EditorProgram;
-class EditorInstance;
 struct SDL_Texture;
 struct SDL_Renderer;
 struct TTF_Text;
 
-struct EditorUIID {
-	static const EditorUIID null;
+namespace seq::editor {
+class Program;
+class Instance;
+}; // namespace seq::editor
+
+
+#define UNIQUE_SEQ_EDITOR_UI_ID seq::editor::ui::ID{std::uintptr_t(__FILE__ "\0editor_ui_id_" UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(__COUNTER__)), 0}
+#define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(x) UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x)
+#define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x) #x
+
+namespace seq::editor::ui {
+struct ID {
+	static const ID null;
 
 	std::uintptr_t id;
 	std::size_t discrim;
 
-	bool operator==(const EditorUIID &other) const = default;
+	bool operator==(const ID &other) const = default;
 
-	bool operator!=(const EditorUIID &other) const = default;
+	bool operator!=(const ID &other) const = default;
 };
 
-inline const EditorUIID EditorUIID::null{0, 0};
+inline const ID ID::null{0, 0};
 
-#define UNIQUE_EDITOR_UI_ID EditorUIID{std::uintptr_t(__FILE__ "\0editor_ui_id_" STRINGIFY(__COUNTER__)), 0}
-
-struct EditorUIState {
-	EditorUIID hovered;
-	EditorUIID active;
+struct State {
+	ID hovered{};
+	ID active{};
 };
 
-struct EditorUIFilledRect {
+struct DrawFilledRect {
 	SDL_FRect rect;
 	SDL_Color color;
 };
 
-struct EditorUIStrokedRect {
+struct DrawStrokedRect {
 	SDL_FRect rect;
 	SDL_Color color;
 };
 
-struct EditorUITexture {
+struct DrawTexture {
 	SDL_Texture *texture;
 	SDL_FRect src_rect;
 	SDL_FRect dst_rect;
 	SDL_Color tint{255, 255, 255, 255};
 };
 
-struct EditorUIText {
+struct DrawText {
 	TTF_Text *text;
 	SDL_Point pos;
 	SDL_Color color;
 };
 
-struct EditorUIClipRect {
+struct SetClipRect {
 	SDL_Rect rect;
 };
 
-struct EditorUIClearClipRect {};
+struct ClearClipRect {};
 
-using EditorUIDrawCommand = std::variant<
-	EditorUIFilledRect,
-	EditorUIStrokedRect,
-	EditorUITexture,
-	EditorUIText,
-	EditorUIClipRect,
-	EditorUIClearClipRect>;
+using DrawCommand = std::variant<
+	DrawFilledRect,
+	DrawStrokedRect,
+	DrawTexture,
+	DrawText,
+	SetClipRect,
+	ClearClipRect>;
 
-struct EditorUIFrameData {
+struct FrameData {
 	double delta_time;
 	SDL_MouseButtonFlags held_buttons;
 	SDL_MouseButtonFlags pressed_buttons;
@@ -87,24 +92,24 @@ struct EditorUIFrameData {
 	SDL_FPoint mouse_wheel_motion;
 };
 
-class EditorUIContext {
+class Context {
 public:
-	EditorUIContext(
-		EditorUIState *state,
-		EditorProgram *prg,
-		EditorInstance *inst,
-		EditorUIFrameData frame_data
+	Context(
+		State *state,
+		Program *prg,
+		Instance *inst,
+		FrameData frame_data
 	);
 
-	EditorUIState *state() {
+	State *state() {
 		return _state;
 	}
 
-	EditorProgram *prg() const {
+	Program *prg() const {
 		return _prg;
 	}
 
-	EditorInstance *inst() const {
+	Instance *inst() const {
 		return _inst;
 	}
 
@@ -140,15 +145,15 @@ public:
 		return _frame_data.pressed_keys[scancode];
 	}
 
-	void draw(EditorUIDrawCommand cmd) {
+	void draw(DrawCommand cmd) {
 		_commands.push_back(cmd);
 	}
 
-	void draw_on_top(EditorUIDrawCommand cmd) {
+	void draw_on_top(DrawCommand cmd) {
 		_commands.insert(_commands.begin(), cmd);
 	}
 
-	std::span<const EditorUIDrawCommand> commands() const {
+	std::span<const DrawCommand> commands() const {
 		return _commands;
 	}
 
@@ -159,14 +164,15 @@ public:
 	void pop_clip();
 
 private:
-	EditorUIState *_state;
-	EditorProgram *_prg;
-	EditorInstance *_inst;
-	EditorUIFrameData _frame_data;
-	std::vector<EditorUIDrawCommand> _commands;
+	State *_state;
+	Program *_prg;
+	Instance *_inst;
+	FrameData _frame_data;
+	std::vector<DrawCommand> _commands;
 	std::vector<SDL_Rect> _clips;
 };
 
-bool editor_ui_clickable(EditorUIContext *ctx, EditorUIID id, SDL_FRect bounds);
+bool clickable(Context *ctx, ID id, SDL_FRect bounds);
 
-bool editor_ui_button_base(EditorUIContext *ctx, EditorUIID id, SDL_FRect bounds);
+bool button(Context *ctx, ID id, SDL_FRect bounds);
+} // namespace seq::editor::ui

@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
+namespace seq::editor {
 class SDLDeleter {
 public:
 	void operator()(SDL_AudioStream *) const;
@@ -93,3 +94,4 @@ void SDL_ShowSaveFileDialog(
 
 // hovering_rect returns true if the SDL_FPoint in inside the specified SDL_FRect - similar to SDL_PointInRectFloat except true is not returned if point.x == rect.x + rect.w or point.y == rect.y + rect.h.
 bool hovering_rect(SDL_FPoint point, SDL_FRect rect);
+} // namespace seq::editor

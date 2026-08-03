@@ -5,32 +5,40 @@
 #include "../sdl_util.hpp"
 #include "src/core/key.hpp"
 
-class ChannelState;
-struct EditorUIContext;
-class ProjectChannel;
 struct SDL_Renderer;
 struct SDL_FPoint;
 struct SDL_FRect;
 struct TTF_Text;
 
+namespace seq {
+class ChannelState;
+}
+
+namespace seq::editor {
+class ProjectChannel;
+}
+
+namespace seq::editor::ui {
+struct Context;
+
 class PianoRoll {
 public:
-	void show(EditorUIContext *ctx, SDL_FRect bounds);
+	void show(Context *ctx, SDL_FRect bounds);
 
 private:
-	void update_header(EditorUIContext *ctx, SDL_FRect bounds, float playhead_offset);
+	void update_header(Context *ctx, SDL_FRect bounds, float playhead_offset);
 
-	void update_scroll(EditorUIContext *ctx, SDL_FRect bounds);
+	void update_scroll(Context *ctx, SDL_FRect bounds);
 
-	void update_grid(EditorUIContext *ctx, SDL_FRect bounds);
+	void update_grid(Context *ctx, SDL_FRect bounds);
 
-	void render_keys(EditorUIContext *ctx, SDL_FRect bounds);
+	void render_keys(Context *ctx, SDL_FRect bounds);
 
-	void render_header(EditorUIContext *ctx, SDL_FRect bounds, float playhead_offset) const;
+	void render_header(Context *ctx, SDL_FRect bounds, float playhead_offset) const;
 
-	void render_grid(EditorUIContext *ctx, SDL_FRect bounds);
+	void render_grid(Context *ctx, SDL_FRect bounds);
 
-	void render_note(EditorUIContext *ctx, SDL_FRect bounds, int row, bool active, bool left_handle_active = false, bool right_handle_active = false);
+	void render_note(Context *ctx, SDL_FRect bounds, int row, bool active, bool left_handle_active = false, bool right_handle_active = false);
 
 	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
 
@@ -53,7 +61,7 @@ private:
 
 	void clear_preview_key(ChannelState &channel);
 
-	TTF_Text *make_key_text(EditorUIContext *ctx, KeyIndex idx, const Key &key);
+	TTF_Text *make_key_text(Context *ctx, KeyIndex idx, const Key &key);
 
 	int _x_scale = 15;
 	int _y_scale = 15;
@@ -91,3 +99,4 @@ private:
 
 	std::array<UniqueSDLPtr<TTF_Text>, std::size_t(key_index_max) + 1> _key_text_cache{};
 };
+} // namespace seq::editor::ui

@@ -10,6 +10,7 @@
 #include "src/core/sequence.hpp"
 #include "src/core/sound.hpp"
 
+namespace seq::editor {
 class Project;
 class ProjectChannel;
 
@@ -29,7 +30,7 @@ public:
 	Project &operator=(Project &&) noexcept;
 
 	// load reads a project from the specified path.
-	static Result<Project, SequenceReadError> load(std::filesystem::path path);
+	static misc::Result<Project, SequenceReadError> load(std::filesystem::path path);
 
 	const std::filesystem::path &path() const {
 		return _path;
@@ -43,7 +44,7 @@ public:
 
 	// save writes the project to the current file path (using a temporary file to avoid a partially written file).
 	// It is not legal to call this function if a path has not been set - please call set_path first.
-	Result<Unit, SequenceWriteError> save();
+	misc::Result<misc::Unit, SequenceWriteError> save();
 
 	bool has_unsaved_changes() const;
 
@@ -160,3 +161,4 @@ public:
 private:
 	std::vector<Column> _grid;
 };
+} // namespace seq::editor

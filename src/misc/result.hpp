@@ -2,6 +2,7 @@
 
 #include <utility>
 
+namespace seq::misc {
 template <typename T>
 struct ErrMarker {
 	T val;
@@ -126,3 +127,4 @@ private:
 		TErr _err;
 	};
 };
+}

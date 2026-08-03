@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+namespace seq {
 struct Key {
 	std::string_view note_name;
 	int octave;
@@ -41,3 +42,4 @@ inline KeyIndex &operator--(KeyIndex &idx) {
 
 // key_by_index returns a key by its index (computed at compile time).
 const Key &key_by_index(KeyIndex idx);
+} // namespace seq

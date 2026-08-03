@@ -4,6 +4,7 @@
 
 #include "sdl_util.hpp"
 
+namespace seq::editor {
 void SDLDeleter::operator()(SDL_AudioStream *stream) const {
 	SDL_DestroyAudioStream(stream);
 }
@@ -44,7 +45,7 @@ bool TTF_SetTextColor(TTF_Text *text, SDL_Color color) {
 }
 
 SDL_IOStream *SDL_IOFromConstMem(std::span<const char> mem) {
-	return SDL_IOFromConstMem(mem.data(), mem.size());
+	return ::SDL_IOFromConstMem(mem.data(), mem.size());
 }
 
 bool hovering_rect(SDL_FPoint point, SDL_FRect rect) {
@@ -53,3 +54,4 @@ bool hovering_rect(SDL_FPoint point, SDL_FRect rect) {
 		&& point.x < rect.x + rect.w
 		&& point.y < rect.y + rect.h;
 }
+} // namespace seq::editor

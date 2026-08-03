@@ -2,6 +2,7 @@
 
 #include <string_view>
 
+namespace seq::editor {
 enum class EditorRes {
 	font_ui,
 	icon_add,
@@ -29,3 +30,4 @@ struct EditorResData {
 	// The ID must be in the range [0, EditorResID::end).
 	static EditorResData get(EditorRes id);
 };
+}; // namespace seq::editor

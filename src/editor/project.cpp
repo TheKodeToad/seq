@@ -6,6 +6,7 @@
 
 #include "project.hpp"
 
+namespace seq::editor {
 namespace {
 struct CreateChannel {
 	std::size_t idx;
@@ -122,7 +123,7 @@ void Project::set_path(std::filesystem::path path) {
 	_filename = _path.filename().u8string();
 }
 
-Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
+misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 	using enum SequenceReadError;
 
 	Project result;
@@ -132,12 +133,12 @@ Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 
 	std::ifstream file{result._path, std::ios::binary};
 	if (!file.is_open()) {
-		return err(io);
+		return misc::err(io);
 	}
 
 	auto header_result = read_sequence_header(file);
 	if (!header_result.is_ok()) {
-		return err(header_result.error());
+		return misc::err(header_result.error());
 	}
 
 	const SequenceHeader &header = header_result.value();
@@ -155,7 +156,7 @@ Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 				break;
 			}
 
-			return err(event_result.error());
+			return misc::err(event_result.error());
 		}
 
 		const SequenceEvent &event = event_result.value();
@@ -168,7 +169,7 @@ Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 			const SequenceNote &note = event.get<SequenceEvent::note>();
 
 			if (event.channel_idx > result._channels.size()) {
-				return err(invalid_event_data);
+				return misc::err(invalid_event_data);
 			}
 
 			result._channels[event.channel_idx].create_note_untracked(col, note);
@@ -181,13 +182,13 @@ Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 
 	file.close();
 	if (file.fail()) {
-		return err(io);
+		return misc::err(io);
 	}
 
 	return result;
 }
 
-Result<Unit, SequenceWriteError> Project::save() {
+misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 	using enum SequenceWriteError;
 
 	assert(!_path.empty());
@@ -197,7 +198,7 @@ Result<Unit, SequenceWriteError> Project::save() {
 
 	std::ofstream file{tmp_path, std::ios::binary};
 	if (!file.is_open()) {
-		return err(io);
+		return misc::err(io);
 	}
 
 	std::vector<SequenceHeader::Channel> channels;
@@ -218,7 +219,7 @@ Result<Unit, SequenceWriteError> Project::save() {
 		file
 	);
 	if (!write_result.is_ok()) {
-		return err(write_result.error());
+		return misc::err(write_result.error());
 	}
 
 	bool done = false;
@@ -244,14 +245,14 @@ Result<Unit, SequenceWriteError> Project::save() {
 				if (rest_duration != 0) {
 					bool ok = write_sequence_rest_event(file, rest_duration);
 					if (!ok) {
-						return err(io);
+						return misc::err(io);
 					}
 				}
 				rest_duration = 0;
 
 				bool ok = write_sequence_note_event(file, channel_idx, note);
 				if (!ok) {
-					return err(io);
+					return misc::err(io);
 				}
 			}
 		}
@@ -261,7 +262,7 @@ Result<Unit, SequenceWriteError> Project::save() {
 
 	file.close();
 	if (file.fail()) {
-		return err(io);
+		return misc::err(io);
 	}
 
 	_last_save = _next_action;
@@ -269,10 +270,10 @@ Result<Unit, SequenceWriteError> Project::save() {
 	std::error_code err_code;
 	std::filesystem::rename(tmp_path, _path, err_code);
 	if (err_code.value() != 0) {
-		return err(io);
+		return misc::err(io);
 	}
 
-	return Unit{};
+	return misc::Unit{};
 }
 
 bool Project::has_unsaved_changes() const {
@@ -476,3 +477,4 @@ void ProjectChannel::update_note(
 		.target_note = target_props,
 	});
 }
+} // namespace seq::editor

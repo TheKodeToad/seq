@@ -8,6 +8,7 @@
 #include "sound.hpp"
 #include "src/misc/misc.hpp"
 
+namespace seq {
 using SampleIntLimits = std::numeric_limits<SampleInt>;
 
 static SampleInt sine_wave(SampleInt amp, double interval, int pressed_time) {
@@ -45,7 +46,6 @@ SampleInt Voice::sample(SampleInt amp, double freq, int samples_per_sec, int pre
 	case VoiceType::triangle:
 		return triangle_wave(amp, interval, pressed_time);
 	}
-
 }
 
 SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
@@ -69,8 +69,7 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 		auto amp = SampleInt(SampleIntLimits::max() * key_state.volume);
 
 		SampleInt sample = voice.sample(amp, 440 * key.freq_factor, samples_per_sec, _sample_counter);
-		result = add_saturating(result, sample);
-
+		result = misc::add_saturating(result, sample);
 	}
 
 	return result;
@@ -93,3 +92,4 @@ void ChannelState::release_all() {
 		key.volume = 0;
 	}
 }
+} // namespace seq
