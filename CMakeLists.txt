@@ -50,16 +50,18 @@ add_executable(seq
 	src/core/sequence_io.cpp
 	src/editor/editor.cpp
 	src/editor/editor.hpp
-	src/editor/piano_roll.cpp
-	src/editor/piano_roll.hpp
 	src/editor/project.cpp
 	src/editor/project.hpp
 	src/editor/resources.cpp
 	src/editor/resources.hpp
 	src/editor/sdl_util.cpp
 	src/editor/sdl_util.hpp
-	src/editor/toolbar.cpp
-	src/editor/toolbar.hpp
+	src/editor/ui/piano_roll.cpp
+	src/editor/ui/piano_roll.hpp
+	src/editor/ui/toolbar.cpp
+	src/editor/ui/toolbar.hpp
+	src/editor/ui/ui.cpp
+	src/editor/ui/ui.hpp
 	src/misc/misc.hpp
 	src/misc/result.hpp
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp

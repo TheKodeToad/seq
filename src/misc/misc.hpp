@@ -26,11 +26,15 @@ private:
 	T _func;
 };
 
+#define CONCAT_(a, b) a##b
+#define CONCAT(a, b) CONCAT_(a, b)
+
+#define STRINGIFY_(x) #x
+#define STRINGIFY(x) STRINGIFY_(x)
+
 // AT_SCOPE_END specifies a function to be invoked at the end of the current scope.
 #define AT_SCOPE_END(func) \
-	ScopeGuard AT_SCOPE_END_VARNAME_(__COUNTER__) { func }
-#define AT_SCOPE_END_JOIN_(a, b)      a##b
-#define AT_SCOPE_END_VARNAME_(suffix) AT_SCOPE_END_JOIN_(scope_guard_, suffix)
+	ScopeGuard CONCAT(scope_guard, __COUNTER__) { func }
 
 template <typename T>
 static T add_saturating(T left, T right) {

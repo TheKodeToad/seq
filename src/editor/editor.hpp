@@ -12,11 +12,12 @@
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_scancode.h>
 
-#include "piano_roll.hpp"
 #include "project.hpp"
 #include "resources.hpp"
 #include "sdl_util.hpp"
 #include "src/misc/result.hpp"
+#include "ui/piano_roll.hpp"
+#include "ui/ui.hpp"
 
 class EditorInstance;
 union SDL_Event;
@@ -25,7 +26,7 @@ struct TTF_Font;
 struct TTF_TextEngine;
 
 struct ColorScheme {
-	SDL_Color bg{}, bg_hover{}, fg{}, fg_faded{};
+	SDL_Color bg{}, bg_hover{}, bg_pressed{}, fg{}, fg_faded{};
 	SDL_Color playhead{};
 	SDL_Color piano_key{}, piano_key_hover{};
 	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
@@ -167,32 +168,11 @@ private:
 	int _playhead_start = 0;
 	int _playhead_sub = 0;
 
+	EditorUIState _ui_state;
 	PianoRoll _piano_roll;
 
 	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
 	bool _project_was_unsaved = false;
 	bool *_cancel_open_dialog = nullptr;
 	bool *_cancel_save_dialog = nullptr;
-};
-
-// EditorFrameContext state and state change for a single frame.
-struct EditorFrameContext {
-	EditorProgram *prg = nullptr;
-	EditorInstance *inst = nullptr;
-	double delta_time = 0;
-	std::bitset<SDL_SCANCODE_COUNT> held_keys;
-	std::bitset<SDL_SCANCODE_COUNT> pressed_keys;
-	SDL_MouseButtonFlags held_buttons = 0;
-	SDL_MouseButtonFlags pressed_buttons = 0;
-	SDL_FPoint mouse_pos{};
-	SDL_FPoint mouse_motion{};
-	SDL_FPoint mouse_wheel_motion{};
-
-	bool button_held(std::uint32_t button) const {
-		return (held_buttons & SDL_BUTTON_MASK(button)) != 0;
-	}
-
-	bool button_pressed(std::uint32_t button) const {
-		return (pressed_buttons & SDL_BUTTON_MASK(button)) != 0;
-	}
 };

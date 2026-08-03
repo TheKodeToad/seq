@@ -11,8 +11,9 @@
 
 #include "editor.hpp"
 #include "resources.hpp"
-#include "src/editor/toolbar.hpp"
 #include "src/misc/result.hpp"
+#include "ui/toolbar.hpp"
+#include "ui/ui.hpp"
 
 int main(int argc, char **argv) {
 	SDL_SetAppMetadata("seq", "N/A", "io.toadlabs.seq");
@@ -53,6 +54,7 @@ Result<Unit, std::string> EditorProgram::init() {
 	_colors = ColorScheme{
 		.bg = {30, 30, 30, 255},
 		.bg_hover = {60, 60, 60, 255},
+		.bg_pressed = {80, 80, 80, 255},
 		.fg = {255, 255, 255, 255},
 		.fg_faded = {150, 150, 150, 255},
 		.playhead = {80, 255, 80, 255},
@@ -247,23 +249,25 @@ bool EditorInstance::render(EditorProgram *prg) {
 	}
 	_last_timestamp = pre_frame_ns;
 
-	EditorFrameContext ctx{
-		.prg = prg,
-		.inst = this,
-		.delta_time = delta_time,
-		.held_keys = _held_keys,
-		.pressed_keys = _held_keys & ~_last_held_keys,
-		.held_buttons = _held_buttons,
-		.pressed_buttons = _held_buttons & ~_last_held_buttons,
-		.mouse_pos = _mouse_pos,
-		.mouse_motion = {_mouse_pos.x - _last_mouse_pos.x, _mouse_pos.y - _last_mouse_pos.y},
-		.mouse_wheel_motion = _mouse_wheel_motion,
+	_ui_state.hovered = EditorUIID::null;
+
+	EditorUIContext ctx{
+		&_ui_state,
+		prg,
+		this,
+		EditorUIFrameData{
+			.delta_time = delta_time,
+			.held_buttons = _held_buttons,
+			.pressed_buttons = _held_buttons & ~_last_held_buttons,
+			.held_keys = _held_keys,
+			.pressed_keys = _last_held_keys & ~_last_held_keys,
+			.mouse_pos = _mouse_pos,
+			.mouse_motion = SDL_FPoint{_mouse_pos.x - _last_mouse_pos.x, _mouse_pos.y - _last_mouse_pos.y},
+			.mouse_wheel_motion = _mouse_wheel_motion,
+		}
 	};
 
 	update_sound();
-
-	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
-	SDL_RenderClear(renderer());
 
 	int screen_w = 0, screen_h = 0;
 	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
@@ -273,13 +277,17 @@ bool EditorInstance::render(EditorProgram *prg) {
 	SDL_FRect toolbar_bounds{0, 0, float(screen_w), toolbar_height};
 	SDL_FRect piano_roll_bounds{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)};
 
-	update_toolbar(ctx, toolbar_bounds);
-	_piano_roll.update(ctx, piano_roll_bounds);
+	toolbar(&ctx, toolbar_bounds);
+	_piano_roll.show(&ctx, piano_roll_bounds);
 
-	render_toolbar(ctx, toolbar_bounds);
-	_piano_roll.render(ctx, piano_roll_bounds);
+	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
+	SDL_RenderClear(renderer());
 
-	render_toolbar_tooltips(ctx, toolbar_bounds);
+	if (!ctx.button_held(SDL_BUTTON_LEFT)) {
+		_ui_state.active = EditorUIID::null;
+	}
+
+	ctx.draw_to(renderer());
 
 	SDL_RenderPresent(renderer());
 
@@ -301,7 +309,7 @@ bool EditorInstance::render(EditorProgram *prg) {
 		update_title();
 	}
 
-	if (ctx.pressed_keys[SDL_SCANCODE_SPACE]) {
+	if (ctx.key_pressed(SDL_SCANCODE_SPACE)) {
 		if (playing()) {
 			pause();
 		} else {
