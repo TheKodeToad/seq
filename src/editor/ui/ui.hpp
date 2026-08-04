@@ -3,6 +3,7 @@
 #include <bitset>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -13,13 +14,14 @@
 
 struct SDL_Texture;
 struct SDL_Renderer;
+struct TTF_Font;
 struct TTF_Text;
+struct TTF_TextEngine;
 
 namespace seq::editor {
 class Program;
 class Instance;
 }; // namespace seq::editor
-
 
 #define UNIQUE_SEQ_EDITOR_UI_ID seq::editor::ui::ID{std::uintptr_t(__FILE__ "\0editor_ui_id_" UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(__COUNTER__)), 0}
 #define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(x) UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x)
@@ -61,8 +63,16 @@ struct DrawTexture {
 	SDL_Color tint{255, 255, 255, 255};
 };
 
-struct DrawText {
+struct DrawTextRaw {
 	TTF_Text *text;
+	SDL_Point pos;
+	SDL_Color color;
+};
+
+struct DrawText {
+	TTF_TextEngine *engine;
+	TTF_Font *font;
+	std::string_view text;
 	SDL_Point pos;
 	SDL_Color color;
 };
@@ -77,6 +87,7 @@ using DrawCommand = std::variant<
 	DrawFilledRect,
 	DrawStrokedRect,
 	DrawTexture,
+	DrawTextRaw,
 	DrawText,
 	SetClipRect,
 	ClearClipRect>;

@@ -311,7 +311,7 @@ void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds) {
 			key_fg_color = ctx->prg()->colors().piano_key_sharp;
 		}
 
-		ctx->draw(DrawText{
+		ctx->draw(DrawTextRaw{
 			text,
 			SDL_Point{
 				int(key_rect.x + 3),
@@ -517,7 +517,7 @@ void PianoRoll::render_note(Context *ctx, SDL_FRect bounds, int row, bool active
 		TTF_Text *text = make_key_text(ctx, key_idx, key);
 		int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
 
-		ctx->draw(DrawText{
+		ctx->draw(DrawTextRaw{
 			text,
 			SDL_Point{
 				int(bounds.x + handle_width + handle_padding * 2),

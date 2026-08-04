@@ -46,11 +46,45 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 		tint,
 	});
 
+	bool triggered = false;
 	if (enabled) {
-		return button(ctx->ui, id, button_bounds);
+		triggered = button(ctx->ui, id, button_bounds);
 	} else {
-		return false;
+		clickable(ctx->ui, id, button_bounds);
 	}
+
+	if (
+		ctx->ui->state()->active == id
+		|| (ctx->ui->state()->active == ID::null && ctx->ui->state()->hovered == id)
+	) {
+		int font_height = TTF_GetFontHeight(ctx->ui->prg()->ui_font());
+		int text_width = 0;
+		TTF_GetStringSize(ctx->ui->prg()->ui_font(), tooltip.data(), tooltip.size(), &text_width, nullptr);
+
+		int tooltip_width = text_width + toolbar_spacing_base * 2;
+		SDL_FRect tooltip_bounds{
+			button_bounds.x + (button_bounds.w - float(tooltip_width)) / 2,
+			button_bounds.y + button_bounds.h + toolbar_spacing_base,
+			float(tooltip_width),
+			float(font_height + toolbar_spacing_base * 2)
+		};
+		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx->bounds.x + toolbar_spacing_base);
+
+		ctx->ui->draw_on_top(DrawFilledRect{
+			tooltip_bounds,
+			ctx->ui->prg()->colors().bg_hover
+		});
+
+		ctx->ui->draw_on_top(DrawText{
+			ctx->ui->inst()->text_engine(),
+			ctx->ui->prg()->ui_font(),
+			tooltip,
+			SDL_Point{int(tooltip_bounds.x + toolbar_spacing_base), int(tooltip_bounds.y + toolbar_spacing_base)},
+			ctx->ui->prg()->colors().fg,
+		});
+	}
+
+	return triggered;
 }
 
 static void toolbar_channel(ToolbarContext *ctx, ID id, std::size_t idx) {

@@ -35,9 +35,17 @@ static void draw_cmd(SDL_Renderer *renderer, DrawTexture tex) {
 	SDL_SetTextureAlphaMod(tex.texture, 255);
 }
 
-static void draw_cmd(SDL_Renderer *, DrawText text) {
+static void draw_cmd(SDL_Renderer *, DrawTextRaw text) {
 	TTF_SetTextColor(text.text, text.color);
 	TTF_DrawRendererText(text.text, float(text.pos.x), float(text.pos.y));
+}
+
+static void draw_cmd(SDL_Renderer *, DrawText text) {
+	TTF_Text *ttf_text = TTF_CreateText(text.engine, text.font, text.text.data(), text.text.size());
+	misc::ScopeGuard auto_destroy_text{[&] { TTF_DestroyText(ttf_text); }};
+
+	TTF_SetTextColor(ttf_text, text.color);
+	TTF_DrawRendererText(ttf_text, float(text.pos.x), float(text.pos.y));
 }
 
 static void draw_cmd(SDL_Renderer *renderer, SetClipRect rect) {
@@ -119,4 +127,4 @@ bool button(Context *ctx, ID id, SDL_FRect bounds) {
 
 	return triggered;
 }
-}
+} // namespace seq::editor::ui
