@@ -3,7 +3,6 @@
 #include <bitset>
 #include <cstdint>
 #include <span>
-#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -33,10 +32,10 @@ struct ID {
 
 	std::uintptr_t id;
 	std::size_t discrim;
-
-	bool operator==(const ID &other) const = default;
-
-	bool operator!=(const ID &other) const = default;
+	
+	bool operator ==(const ID &other) const = default;
+	
+	bool operator !=(const ID &other) const = default;
 };
 
 inline const ID ID::null{0, 0};
@@ -72,7 +71,7 @@ struct DrawTextRaw {
 struct DrawText {
 	TTF_TextEngine *engine;
 	TTF_Font *font;
-	std::string_view text;
+	std::string text;
 	SDL_Point pos;
 	SDL_Color color;
 };

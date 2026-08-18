@@ -53,7 +53,7 @@ public:
 	}
 
 	TTF_Font *ui_font_l() const {
-		return _ui_font.get();
+		return _ui_font_l.get();
 	}
 
 private:

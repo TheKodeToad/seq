@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
+#include <fmt/base.h>
 
 #include "../editor.hpp"
 #include "toolbar.hpp"
@@ -78,7 +79,7 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 		ctx->ui->draw_on_top(DrawText{
 			ctx->ui->inst()->text_engine(),
 			ctx->ui->prg()->ui_font(),
-			tooltip,
+			std::string{tooltip},
 			SDL_Point{int(tooltip_bounds.x + toolbar_spacing_base), int(tooltip_bounds.y + toolbar_spacing_base)},
 			ctx->ui->prg()->colors().fg,
 		});
@@ -98,6 +99,15 @@ static void toolbar_channel(ToolbarContext *ctx, ID id, std::size_t idx) {
 		.w = button_bounds.w - spacing * 2,
 		.h = button_bounds.h - spacing * 2,
 	};
+
+	ctx->ui->draw(DrawText{
+		ctx->ui->inst()->text_engine(),
+		ctx->ui->prg()->ui_font(),
+		std::to_string(idx),
+		// FIXME: perhaps there's a better way than using the magic number (3)
+		SDL_Point{int(button_bounds.x + 3), int(button_bounds.y)},
+		ctx->ui->prg()->colors().fg,
+	});
 
 	if (ctx->ui->inst()->project.active_channel_index() == idx) {
 		ctx->ui->draw(DrawStrokedRect{
