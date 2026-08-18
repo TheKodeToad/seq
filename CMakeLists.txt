@@ -9,7 +9,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 find_package(SDL3 REQUIRED)
 find_package(SDL3_ttf REQUIRED)
 find_package(SDL3_image REQUIRED)
-add_subdirectory(external/fmt)
+find_package(fmt REQUIRED)
 
 add_subdirectory(tools)
 
@@ -41,7 +41,6 @@ add_custom_command(
 )
 
 add_executable(seq 
-	WIN32
 	src/core/key.cpp
 	src/core/key.hpp
 	src/core/sound.hpp
