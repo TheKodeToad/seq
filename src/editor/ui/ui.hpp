@@ -102,13 +102,23 @@ struct FrameData {
 	SDL_FPoint mouse_wheel_motion;
 };
 
+struct Theme {
+	SDL_Color bg{}, bg_hover{}, bg_pressed{}, fg{}, fg_faded{};
+	SDL_Color playhead{};
+	SDL_Color piano_key{}, piano_key_hover{};
+	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
+	SDL_Color piano_roll_bg{};
+	SDL_Color piano_roll_grid{};
+};
+
 class Context {
 public:
 	Context(
 		State *state,
 		Program *prg,
 		Instance *inst,
-		FrameData frame_data
+		FrameData frame_data,
+		const Theme &theme
 	);
 
 	State *state() {
@@ -154,6 +164,10 @@ public:
 	bool key_pressed(SDL_Scancode scancode) const {
 		return _frame_data.pressed_keys[scancode];
 	}
+	
+	const Theme &theme() const {
+		return *_theme;
+	}
 
 	void draw(DrawCommand cmd) {
 		_commands.push_back(cmd);
@@ -178,6 +192,7 @@ private:
 	Program *_prg;
 	Instance *_inst;
 	FrameData _frame_data;
+	const Theme *_theme;
 	std::vector<DrawCommand> _commands;
 	std::vector<SDL_Rect> _clips;
 };

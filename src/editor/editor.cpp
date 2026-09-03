@@ -54,7 +54,7 @@ namespace seq::editor {
 misc::Result<misc::Unit, std::string> Program::init() {
 	_instances.reserve(128);
 
-	_colors = ColorScheme{
+	_theme = ui::Theme{
 		.bg = {30, 30, 30, 255},
 		.bg_hover = {60, 60, 60, 255},
 		.bg_pressed = {80, 80, 80, 255},
@@ -267,7 +267,8 @@ bool Instance::render(Program *prg) {
 			.mouse_pos = _mouse_pos,
 			.mouse_motion = SDL_FPoint{_mouse_pos.x - _last_mouse_pos.x, _mouse_pos.y - _last_mouse_pos.y},
 			.mouse_wheel_motion = _mouse_wheel_motion,
-		}
+		},
+		prg->theme(),
 	};
 
 	update_sound();

@@ -307,9 +307,9 @@ void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds) {
 
 		SDL_Color key_fg_color;
 		if (key.is_sharp()) {
-			key_fg_color = ctx->prg()->colors().piano_key;
+			key_fg_color = ctx->prg()->theme().piano_key;
 		} else {
-			key_fg_color = ctx->prg()->colors().piano_key_sharp;
+			key_fg_color = ctx->prg()->theme().piano_key_sharp;
 		}
 
 		ctx->draw(DrawTextRaw{
@@ -326,15 +326,15 @@ void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds) {
 		SDL_Color key_bg_color;
 		if (key.is_sharp()) {
 			if (hovered) {
-				key_bg_color = ctx->prg()->colors().piano_key_sharp_hover;
+				key_bg_color = ctx->prg()->theme().piano_key_sharp_hover;
 			} else {
-				key_bg_color = ctx->prg()->colors().piano_key_sharp;
+				key_bg_color = ctx->prg()->theme().piano_key_sharp;
 			}
 		} else {
 			if (hovered) {
-				key_bg_color = ctx->prg()->colors().piano_key_hover;
+				key_bg_color = ctx->prg()->theme().piano_key_hover;
 			} else {
-				key_bg_color = ctx->prg()->colors().piano_key;
+				key_bg_color = ctx->prg()->theme().piano_key;
 			}
 		}
 		ctx->draw(DrawFilledRect{
@@ -358,12 +358,12 @@ void PianoRoll::render_header(Context *ctx, SDL_FRect bounds, float playhead_off
 		stem,
 		SDL_FRect{0, 0, float(stem->w), float(stem->h)},
 		SDL_FRect{bounds.x + playhead_x - bounds.h / 2, bounds.y, bounds.h, bounds.h},
-		ctx->prg()->colors().playhead,
+		ctx->prg()->theme().playhead,
 	});
 
 	ctx->draw(DrawFilledRect{
 		bounds,
-		ctx->prg()->colors().piano_roll_grid
+		ctx->prg()->theme().piano_roll_grid
 	});
 }
 
@@ -392,7 +392,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 		};
 		ctx->draw(DrawFilledRect{
 			playhead_bounds,
-			ctx->prg()->colors().playhead
+			ctx->prg()->theme().playhead
 		});
 	}
 
@@ -468,7 +468,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 					1,
 					bounds.h
 				},
-				ctx->prg()->colors().piano_roll_grid
+				ctx->prg()->theme().piano_roll_grid
 			});
 		}
 	});
@@ -486,14 +486,14 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 					bounds.w,
 					1
 				},
-				ctx->prg()->colors().piano_roll_grid
+				ctx->prg()->theme().piano_roll_grid
 			});
 		}
 	});
 
 	ctx->draw(DrawFilledRect{
 		bounds,
-		ctx->prg()->colors().piano_roll_bg
+		ctx->prg()->theme().piano_roll_bg
 	});
 }
 
@@ -524,7 +524,7 @@ void PianoRoll::render_note(Context *ctx, SDL_FRect bounds, int row, bool active
 				int(bounds.x + handle_width + handle_padding * 2),
 				int(bounds.y + (bounds.h - float(font_height)) / 2)
 			},
-			ctx->prg()->colors().fg,
+			ctx->prg()->theme().fg,
 		});
 	}
 

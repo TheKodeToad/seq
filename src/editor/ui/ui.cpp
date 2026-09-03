@@ -11,11 +11,13 @@ Context::Context(
 	State *state,
 	Program *prg,
 	Instance *inst,
-	FrameData frame_data
-) : _state(state),
-    _prg(prg),
-    _inst(inst),
-    _frame_data(frame_data) {}
+	FrameData frame_data,
+	const Theme &theme
+) : _state{state},
+    _prg{prg},
+    _inst{inst},
+    _frame_data{frame_data},
+    _theme{&theme} {}
 
 static void draw_cmd(SDL_Renderer *renderer, DrawFilledRect rect) {
 	SDL_SetRenderDrawColor(renderer, rect.color);
@@ -113,9 +115,9 @@ bool button(Context *ctx, ID id, SDL_FRect bounds) {
 
 	SDL_Color color{};
 	if (ctx->state()->active == id) {
-		color = ctx->prg()->colors().bg_pressed;
+		color = ctx->prg()->theme().bg_pressed;
 	} else if (ctx->state()->hovered == id) {
-		color = ctx->prg()->colors().bg_hover;
+		color = ctx->prg()->theme().bg_hover;
 	}
 
 	if (color.a != 0) {

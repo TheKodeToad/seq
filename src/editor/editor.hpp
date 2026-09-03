@@ -28,15 +28,6 @@ struct TTF_TextEngine;
 namespace seq::editor {
 class Instance;
 
-struct ColorScheme {
-	SDL_Color bg{}, bg_hover{}, bg_pressed{}, fg{}, fg_faded{};
-	SDL_Color playhead{};
-	SDL_Color piano_key{}, piano_key_hover{};
-	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
-	SDL_Color piano_roll_bg{};
-	SDL_Color piano_roll_grid{};
-};
-
 class Program {
 public:
 	misc::Result<misc::Unit, std::string> init();
@@ -45,8 +36,8 @@ public:
 
 	misc::Result<misc::Unit, std::string> spawn_instance();
 
-	const ColorScheme &colors() const {
-		return _colors;
+	const ui::Theme &theme() const {
+		return _theme;
 	}
 
 	TTF_Font *ui_font() const {
@@ -61,7 +52,7 @@ private:
 	std::pair<Instance *, bool> find_instance(std::uint64_t id);
 
 	std::vector<std::unique_ptr<Instance>> _instances;
-	ColorScheme _colors;
+	ui::Theme _theme;
 	UniqueSDLPtr<TTF_Font> _ui_font;
 	UniqueSDLPtr<TTF_Font> _ui_font_l;
 };

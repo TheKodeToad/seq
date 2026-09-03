@@ -73,7 +73,7 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 
 		ctx->ui->draw_on_top(DrawFilledRect{
 			tooltip_bounds,
-			ctx->ui->prg()->colors().bg_hover
+			ctx->ui->prg()->theme().bg_hover
 		});
 
 		ctx->ui->draw_on_top(DrawText{
@@ -81,7 +81,7 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 			ctx->ui->prg()->ui_font(),
 			std::string{tooltip},
 			SDL_Point{int(tooltip_bounds.x + toolbar_spacing_base), int(tooltip_bounds.y + toolbar_spacing_base)},
-			ctx->ui->prg()->colors().fg,
+			ctx->ui->prg()->theme().fg,
 		});
 	}
 
@@ -106,13 +106,13 @@ static void toolbar_channel(ToolbarContext *ctx, ID id, std::size_t idx) {
 		std::to_string(idx + 1),
 		// FIXME: perhaps there's a better way than using the magic number (3)
 		SDL_Point{int(button_bounds.x + 3), int(button_bounds.y)},
-		ctx->ui->prg()->colors().fg,
+		ctx->ui->prg()->theme().fg,
 	});
 
 	if (ctx->ui->inst()->project.active_channel_index() == idx) {
 		ctx->ui->draw(DrawStrokedRect{
 			button_bounds,
-			ctx->ui->prg()->colors().fg_faded,
+			ctx->ui->prg()->theme().fg_faded,
 		});
 	}
 
@@ -173,7 +173,7 @@ static void toolbar_separator(ToolbarContext *ctx) {
 			1,
 			ctx->bounds.h - toolbar_spacing_base * 2
 		},
-		ctx->ui->prg()->colors().fg_faded
+		ctx->ui->prg()->theme().fg_faded
 	});
 
 	ctx->x += toolbar_spacing_base;
@@ -247,7 +247,7 @@ static void toolbar(ToolbarContext ctx) {
 
 	ctx.ui->draw(DrawFilledRect{
 		ctx.bounds,
-		ctx.ui->prg()->colors().bg,
+		ctx.ui->prg()->theme().bg,
 	});
 }
 
