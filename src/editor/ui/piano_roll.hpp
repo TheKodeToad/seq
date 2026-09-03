@@ -19,7 +19,7 @@ class ProjectChannel;
 }
 
 namespace seq::editor::ui {
-struct Context;
+class Context;
 
 class PianoRoll {
 public:

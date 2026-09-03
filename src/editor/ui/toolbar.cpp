@@ -1,4 +1,4 @@
-#include <cmath>
+#include <algorithm>
 #include <cstddef>
 
 #include <SDL3/SDL.h>
@@ -103,7 +103,7 @@ static void toolbar_channel(ToolbarContext *ctx, ID id, std::size_t idx) {
 	ctx->ui->draw(DrawText{
 		ctx->ui->inst()->text_engine(),
 		ctx->ui->prg()->ui_font(),
-		std::to_string(idx),
+		std::to_string(idx + 1),
 		// FIXME: perhaps there's a better way than using the magic number (3)
 		SDL_Point{int(button_bounds.x + 3), int(button_bounds.y)},
 		ctx->ui->prg()->colors().fg,

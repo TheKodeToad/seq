@@ -263,7 +263,7 @@ bool Instance::render(Program *prg) {
 			.held_buttons = _held_buttons,
 			.pressed_buttons = _held_buttons & ~_last_held_buttons,
 			.held_keys = _held_keys,
-			.pressed_keys = _last_held_keys & ~_last_held_keys,
+			.pressed_keys = _held_keys & ~_last_held_keys,
 			.mouse_pos = _mouse_pos,
 			.mouse_motion = SDL_FPoint{_mouse_pos.x - _last_mouse_pos.x, _mouse_pos.y - _last_mouse_pos.y},
 			.mouse_wheel_motion = _mouse_wheel_motion,
@@ -276,11 +276,25 @@ bool Instance::render(Program *prg) {
 	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
 
 	constexpr int toolbar_height = 32;
-
 	SDL_FRect toolbar_bounds{0, 0, float(screen_w), toolbar_height};
-	SDL_FRect piano_roll_bounds{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)};
+		
+	constexpr int side_pane_width = 160;
+	SDL_FRect content_bounds{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)};
+	SDL_FRect side_pane_bounds{
+		content_bounds.x + content_bounds.w - side_pane_width, 
+		content_bounds.y, 
+		side_pane_width, 
+		content_bounds.h
+	};
+	SDL_FRect piano_roll_bounds{
+		content_bounds.x, 
+		content_bounds.y, 
+		content_bounds.w - side_pane_width, 
+		content_bounds.h
+	};
 
 	toolbar(&ctx, toolbar_bounds);
+	_side_pane.show(&ctx, side_pane_bounds);
 	_piano_roll.show(&ctx, piano_roll_bounds);
 
 	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
@@ -317,6 +331,13 @@ bool Instance::render(Program *prg) {
 			pause();
 		} else {
 			play();
+		}
+	}
+
+	for (std::size_t i = 0; i < 9; ++i) {
+		auto key = SDL_Scancode(SDL_SCANCODE_1 + i);
+		if (ctx.key_pressed(key) && i < project.channels().size()) {
+			project.set_active_channel(i);
 		}
 	}
 

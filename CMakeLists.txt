@@ -58,6 +58,8 @@ add_executable(seq
 	src/editor/sdl_util.hpp
 	src/editor/ui/piano_roll.cpp
 	src/editor/ui/piano_roll.hpp
+	src/editor/ui/side_pane.cpp
+	src/editor/ui/side_pane.hpp
 	src/editor/ui/toolbar.cpp
 	src/editor/ui/toolbar.hpp
 	src/editor/ui/ui.cpp

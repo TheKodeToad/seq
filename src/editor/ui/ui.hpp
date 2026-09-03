@@ -34,7 +34,7 @@ struct ID {
 	std::size_t discrim;
 	
 	bool operator ==(const ID &other) const = default;
-	
+
 	bool operator !=(const ID &other) const = default;
 };
 

@@ -17,6 +17,7 @@
 #include "sdl_util.hpp"
 #include "src/misc/result.hpp"
 #include "ui/piano_roll.hpp"
+#include "ui/side_pane.hpp"
 #include "ui/ui.hpp"
 
 union SDL_Event;
@@ -172,6 +173,7 @@ private:
 
 	ui::State _ui_state;
 	ui::PianoRoll _piano_roll;
+	ui::SidePane _side_pane;
 
 	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
 	bool _project_was_unsaved = false;
