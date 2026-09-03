@@ -115,9 +115,9 @@ bool button(Context *ctx, ID id, SDL_FRect bounds) {
 
 	SDL_Color color{};
 	if (ctx->state()->active == id) {
-		color = ctx->prg()->theme().bg_pressed;
+		color = ctx->theme().bg_pressed;
 	} else if (ctx->state()->hovered == id) {
-		color = ctx->prg()->theme().bg_hover;
+		color = ctx->theme().bg_hover;
 	}
 
 	if (color.a != 0) {
