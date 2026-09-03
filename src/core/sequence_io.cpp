@@ -5,6 +5,7 @@
 #include <span>
 
 #include "sequence.hpp"
+#include "sound.hpp"
 
 namespace seq {
 static const std::array sequence_header_magic{'s', 'e', 'q', '\0'};
@@ -84,7 +85,7 @@ static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(s
 			}
 		}
 
-		if (!voice_type_valid(type.value())) {
+		if (!misc::contains(all_voice_types, type.value())) {
 			return misc::err(invalid_voice_type);
 		}
 

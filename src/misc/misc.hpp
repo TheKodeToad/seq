@@ -41,6 +41,18 @@ inline std::string_view u8_to_char_string_view(std::u8string_view view) {
 }
 
 inline std::u8string_view char_to_u8_string_view(std::string_view view) {
+	// FIXME: undefined behaviour (probably)
 	return {reinterpret_cast<const char8_t *>(view.data()), view.length()};
 }
+
+template <typename TContainer, typename TItem>
+inline bool contains(const TContainer &haystack, const TItem &needle) {
+	for (const auto &item : haystack) {
+		if (item == needle) {
+			return true;
+		}
+	}
+
+	return false;
 }
+} // namespace seq::misc

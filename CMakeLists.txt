@@ -29,6 +29,10 @@ set(EDITOR_RESOURCES
 	icon_play.png
 	icon_playhead_stem.png
 	icon_rewind.png
+	icon_wave_pulse.png
+	icon_wave_saw.png
+	icon_wave_sine.png
+	icon_wave_tri.png
 )
 set(EDITOR_RESOURCES_PREFIXED ${EDITOR_RESOURCES})
 list(TRANSFORM EDITOR_RESOURCES_PREFIXED PREPEND ${EDITOR_RES_DIR}/)

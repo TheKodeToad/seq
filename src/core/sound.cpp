@@ -15,8 +15,8 @@ static SampleInt sine_wave(SampleInt amp, double interval, int pressed_time) {
 	return SampleInt(std::sin((pressed_time / interval) * std::numbers::pi * 2) * amp);
 }
 
-static SampleInt pulse_wave(SampleInt amp, double interval, int pressed_time) {
-	if (std::fmod(pressed_time, interval) < interval * .5) {
+static SampleInt pulse_wave(SampleInt amp, double interval, double duty_cycle, int pressed_time) {
+	if (std::fmod(pressed_time, interval) < interval * duty_cycle) {
 		return SampleInt(-amp);
 	} else {
 		return amp;
@@ -38,7 +38,7 @@ SampleInt Voice::sample(SampleInt amp, double freq, int samples_per_sec, int pre
 
 	switch (type) {
 	case VoiceType::pulse:
-		return pulse_wave(amp, interval, pressed_time);
+		return pulse_wave(amp, interval, duty_cycle / 100.0, pressed_time);
 	case VoiceType::sine:
 		return sine_wave(amp, interval, pressed_time);
 	case VoiceType::sawtooth:

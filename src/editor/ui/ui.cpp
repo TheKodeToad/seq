@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 
 #include <SDL3/SDL.h>
@@ -128,5 +129,57 @@ bool button(Context *ctx, ID id, SDL_FRect bounds) {
 	}
 
 	return triggered;
+}
+
+int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max) {
+	clickable(ctx, id, bounds);
+
+	SDL_FRect inner{
+		bounds.x + spacing_base,
+		bounds.y + spacing_base,
+		bounds.w - spacing_base * 2,
+		bounds.h - spacing_base * 2,
+	};
+
+	if (ctx->state()->active == id) {
+		float relative_mouse = ctx->mouse_pos().x - inner.x;
+		relative_mouse = std::clamp(relative_mouse, 0.0F, inner.w - 1);
+		current = min + int((relative_mouse / inner.w) * float(max));
+	}
+
+	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
+	auto text = std::to_string(current);
+	int text_width = 0;
+	TTF_GetStringSize(ctx->prg()->ui_font(), text.data(), text.size(), &text_width, nullptr);
+
+	ctx->draw(DrawText{
+		.engine = ctx->inst()->text_engine(),
+		.font = ctx->prg()->ui_font_l(),
+		.text = text,
+		.pos = SDL_Point{
+			int(bounds.x + (bounds.w - float(text_width)) / 2),
+			int(bounds.y + (bounds.h - float(font_height)) / 2),
+		},
+		.color = ctx->theme().fg,
+	});
+
+	float fraction = float(current - min) / float(max - min);
+	SDL_FRect bar{inner.x, inner.y, inner.w * fraction, inner.h};
+
+	SDL_Color bar_color = ctx->theme().bg_hover;
+	if (ctx->state()->hovered == id || ctx->state()->active == id) {
+		bar_color = ctx->theme().bg_pressed;
+	}
+	ctx->draw(DrawFilledRect{
+		.rect = bar,
+		.color = bar_color,
+	});
+
+	ctx->draw(DrawFilledRect{
+		.rect = bounds,
+		.color = ctx->theme().bg_deep,
+	});
+
+	return current;
 }
 } // namespace seq::editor::ui

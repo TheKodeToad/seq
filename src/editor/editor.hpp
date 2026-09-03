@@ -171,4 +171,4 @@ private:
 	bool *_cancel_open_dialog = nullptr;
 	bool *_cancel_save_dialog = nullptr;
 };
-}
+} // namespace seq::editor

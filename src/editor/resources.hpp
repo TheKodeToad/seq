@@ -17,6 +17,10 @@ enum class EditorRes {
 	icon_play,
 	icon_playhead_stem,
 	icon_rewind,
+	icon_wave_pulse,
+	icon_wave_saw,
+	icon_wave_sine,
+	icon_wave_tri,
 	end,
 };
 

@@ -15,21 +15,18 @@ enum class VoiceType : std::uint8_t {
 	triangle = 3,
 };
 
-inline bool voice_type_valid(VoiceType type) {
-	// the compiler should do a good job at optimising this
-	switch (type) {
-	case VoiceType::sine:
-	case VoiceType::pulse:
-	case VoiceType::sawtooth:
-	case VoiceType::triangle:
-		return true;
-	default:
-		return false;
-	}
-}
+constexpr std::array all_voice_types{
+	VoiceType::sine,
+	VoiceType::pulse,
+	VoiceType::sawtooth,
+	VoiceType::triangle,
+};
 
 struct Voice {
 	VoiceType type;
+	// NOTE: properties are not mutually exclusive to avoid them being discarded when switching type
+	// duty_cycle holds the pulse wave duty cycle, as a percent.
+	int duty_cycle = 50;
 
 	SampleInt sample(SampleInt amp, double freq, int samples_per_sec, int pressed_time) const;
 };

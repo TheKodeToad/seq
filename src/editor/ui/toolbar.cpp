@@ -18,8 +18,6 @@ struct ToolbarContext {
 	float x = 0;
 };
 
-constexpr int toolbar_spacing_base = 4;
-
 static SDL_FRect toolbar_button_bounds(ToolbarContext *ctx) {
 	SDL_FRect button_bounds{
 		ctx->bounds.x + ctx->x,
@@ -62,25 +60,22 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 		int text_width = 0;
 		TTF_GetStringSize(ctx->ui->prg()->ui_font(), tooltip.data(), tooltip.size(), &text_width, nullptr);
 
-		int tooltip_width = text_width + toolbar_spacing_base * 2;
+		int tooltip_width = text_width + spacing_base * 2;
 		SDL_FRect tooltip_bounds{
 			button_bounds.x + (button_bounds.w - float(tooltip_width)) / 2,
-			button_bounds.y + button_bounds.h + toolbar_spacing_base,
+			button_bounds.y + button_bounds.h + spacing_base,
 			float(tooltip_width),
-			float(font_height + toolbar_spacing_base * 2)
+			float(font_height + spacing_base * 2)
 		};
-		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx->bounds.x + toolbar_spacing_base);
+		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx->bounds.x + spacing_base);
 
-		ctx->ui->draw_on_top(DrawFilledRect{
-			tooltip_bounds,
-			ctx->ui->prg()->theme().bg_hover
-		});
+		ctx->ui->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->ui->prg()->theme().bg_hover});
 
 		ctx->ui->draw_on_top(DrawText{
 			ctx->ui->inst()->text_engine(),
 			ctx->ui->prg()->ui_font(),
 			std::string{tooltip},
-			SDL_Point{int(tooltip_bounds.x + toolbar_spacing_base), int(tooltip_bounds.y + toolbar_spacing_base)},
+			SDL_Point{int(tooltip_bounds.x + spacing_base), int(tooltip_bounds.y + spacing_base)},
 			ctx->ui->prg()->theme().fg,
 		});
 	}
@@ -123,7 +118,7 @@ static void toolbar_channel(ToolbarContext *ctx, ID id, std::size_t idx) {
 }
 
 static void toolbar_clock(ToolbarContext *ctx) {
-	ctx->x += toolbar_spacing_base;
+	ctx->x += spacing_base;
 
 	std::string time = ctx->ui->inst()->playhead_time();
 	SDL_Texture *texture = ctx->ui->inst()->texture(EditorRes::icon_clock_digits);
@@ -160,23 +155,25 @@ static void toolbar_clock(ToolbarContext *ctx) {
 		ctx->x += dst_rect.w;
 	}
 
-	ctx->x += toolbar_spacing_base;
+	ctx->x += spacing_base;
 }
 
 static void toolbar_separator(ToolbarContext *ctx) {
-	ctx->x += toolbar_spacing_base;
+	ctx->x += spacing_base;
 
-	ctx->ui->draw(DrawFilledRect{
-		SDL_FRect{
-			ctx->bounds.x + ctx->x,
-			ctx->bounds.y + toolbar_spacing_base,
-			1,
-			ctx->bounds.h - toolbar_spacing_base * 2
-		},
-		ctx->ui->prg()->theme().fg_faded
-	});
+	ctx->ui->draw(
+		DrawFilledRect{
+			SDL_FRect{
+				ctx->bounds.x + ctx->x,
+				ctx->bounds.y + spacing_base,
+				1,
+				ctx->bounds.h - spacing_base * 2,
+			},
+			ctx->ui->prg()->theme().fg_faded,
+		}
+	);
 
-	ctx->x += toolbar_spacing_base;
+	ctx->x += spacing_base;
 }
 
 static void toolbar(ToolbarContext ctx) {

@@ -22,8 +22,8 @@ class Program;
 class Instance;
 }; // namespace seq::editor
 
-#define UNIQUE_SEQ_EDITOR_UI_ID seq::editor::ui::ID{std::uintptr_t(__FILE__ "\0editor_ui_id_" UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(__COUNTER__)), 0}
-#define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(x) UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x)
+#define UNIQUE_SEQ_EDITOR_UI_ID                seq::editor::ui::ID{std::uintptr_t(__FILE__ "\0editor_ui_id_" UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(__COUNTER__)), 0}
+#define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(x)  UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x)
 #define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x) #x
 
 namespace seq::editor::ui {
@@ -32,10 +32,10 @@ struct ID {
 
 	std::uintptr_t id;
 	std::size_t discrim;
-	
-	bool operator ==(const ID &other) const = default;
 
-	bool operator !=(const ID &other) const = default;
+	bool operator==(const ID &other) const = default;
+
+	bool operator!=(const ID &other) const = default;
 };
 
 inline const ID ID::null{0, 0};
@@ -103,13 +103,16 @@ struct FrameData {
 };
 
 struct Theme {
-	SDL_Color bg{}, bg_hover{}, bg_pressed{}, fg{}, fg_faded{};
+	SDL_Color bg{}, bg_hover{}, bg_pressed{}, bg_deep{};
+	SDL_Color fg{}, fg_faded{};
 	SDL_Color playhead{};
 	SDL_Color piano_key{}, piano_key_hover{};
 	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
 	SDL_Color piano_roll_bg{};
 	SDL_Color piano_roll_grid{};
 };
+
+constexpr int spacing_base = 4;
 
 class Context {
 public:
@@ -164,7 +167,7 @@ public:
 	bool key_pressed(SDL_Scancode scancode) const {
 		return _frame_data.pressed_keys[scancode];
 	}
-	
+
 	const Theme &theme() const {
 		return *_theme;
 	}
@@ -200,4 +203,6 @@ private:
 bool clickable(Context *ctx, ID id, SDL_FRect bounds);
 
 bool button(Context *ctx, ID id, SDL_FRect bounds);
+
+int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max);
 } // namespace seq::editor::ui

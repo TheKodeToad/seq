@@ -357,7 +357,7 @@ void PianoRoll::render_header(Context *ctx, SDL_FRect bounds, float playhead_off
 		ctx->theme().playhead,
 	});
 
-	ctx->draw(DrawFilledRect{bounds, ctx->theme().piano_roll_grid});
+	ctx->draw(DrawFilledRect{bounds, ctx->theme().bg_deep});
 }
 
 void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
