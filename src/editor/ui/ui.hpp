@@ -191,6 +191,10 @@ public:
 
 	void pop_clip();
 
+	void set_cursor(SDL_SystemCursor cursor);
+
+	SDL_SystemCursor cursor() const;
+
 private:
 	State *_state;
 	Program *_prg;
@@ -199,6 +203,7 @@ private:
 	const Theme *_theme;
 	std::vector<DrawCommand> _commands;
 	std::vector<SDL_Rect> _clips;
+	SDL_SystemCursor _cursor = SDL_SYSTEM_CURSOR_DEFAULT;
 };
 
 bool clickable(Context *ctx, ID id, SDL_FRect bounds);

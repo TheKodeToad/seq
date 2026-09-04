@@ -21,6 +21,10 @@ void SDLDeleter::operator()(SDL_Texture *texture) const {
 	SDL_DestroyTexture(texture);
 }
 
+void SDLDeleter::operator()(SDL_Cursor *cursor) const {
+	SDL_DestroyCursor(cursor);
+}
+
 void SDLDeleter::operator()(TTF_Font *font) const {
 	TTF_CloseFont(font);
 }

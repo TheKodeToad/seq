@@ -70,6 +70,15 @@ misc::Result<misc::Unit, std::string> Program::init() {
 		.piano_roll_grid = {0, 0, 0, 255},
 	};
 
+	for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i) {
+		SDL_Cursor *cursor = SDL_CreateSystemCursor(SDL_SystemCursor(i));
+		if (cursor == nullptr) {
+			return misc::err(fmt::format("failed to load system cursor {}: {}", i, SDL_GetError()));
+		}
+
+		_system_cursors[i].reset(cursor);
+	}
+
 	auto load_ui_font = [](float size) -> misc::Result<TTF_Font *, std::string> {
 		auto font_content = EditorResData::get(EditorRes::font_ui).content;
 		TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, size);
@@ -307,6 +316,8 @@ bool Instance::render(Program *prg) {
 	}
 
 	ctx.draw_to(renderer());
+
+	SDL_SetCursor(prg->system_cursor(ctx.cursor()));
 
 	SDL_RenderPresent(renderer());
 

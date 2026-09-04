@@ -14,6 +14,7 @@ public:
 	void operator()(SDL_Renderer *) const;
 	void operator()(SDL_Texture *) const;
 	void operator()(SDL_Window *) const;
+	void operator()(SDL_Cursor *) const;
 	void operator()(TTF_Font *) const;
 	void operator()(TTF_Text *) const;
 	void operator()(TTF_TextEngine *) const;

@@ -48,11 +48,16 @@ public:
 		return _ui_font_l.get();
 	}
 
+	SDL_Cursor *system_cursor(SDL_SystemCursor cursor) {
+		return _system_cursors[cursor].get();
+	}
+
 private:
 	std::pair<Instance *, bool> find_instance(std::uint64_t id);
 
 	std::vector<std::unique_ptr<Instance>> _instances;
 	ui::Theme _theme;
+	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> _system_cursors;
 	UniqueSDLPtr<TTF_Font> _ui_font;
 	UniqueSDLPtr<TTF_Font> _ui_font_l;
 };

@@ -50,6 +50,10 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 		triggered = button(ctx->ui, id, button_bounds);
 	} else {
 		clickable(ctx->ui, id, button_bounds);
+
+		if (ctx->ui->state()->hovered == id) {
+			ctx->ui->set_cursor(SDL_SYSTEM_CURSOR_NOT_ALLOWED);
+		}
 	}
 
 	if (

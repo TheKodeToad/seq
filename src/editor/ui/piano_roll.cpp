@@ -256,6 +256,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 	case FloatingNoteType::none:
 		break;
 	case FloatingNoteType::create:
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
 		_floating_note_row = hovered_row;
 		if (hovered_col != _floating_note_col || _floating_note_extent_changed) {
 			_floating_note_extent_changed = true;
@@ -272,11 +273,13 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 		}
 		break;
 	case FloatingNoteType::move:
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_MOVE);
 		_floating_note_row = hovered_row;
 		_floating_note_col = int(_floating_note_source_col) + (hovered_col - _floating_note_drag_origin);
 		_floating_note_col = std::max(_floating_note_col, 0);
 		break;
 	case FloatingNoteType::resize:
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
 		_floating_note_extent = hovered_col - _floating_note_col;
 		break;
 	}
@@ -438,6 +441,11 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 			bool left_handle_active = hovering_rect(ctx->mouse_pos(), bounds) && hovering_rect(ctx->mouse_pos(), resize_zone_left);
 			bool right_handle_active = hovering_rect(ctx->mouse_pos(), bounds) && hovering_rect(ctx->mouse_pos(), resize_zone_right);
 
+			if (left_handle_active || right_handle_active) {
+				ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
+			} else if (active) {
+				ctx->set_cursor(SDL_SYSTEM_CURSOR_MOVE);
+			}
 			render_note(ctx, note_bounds, int(note.key), active, left_handle_active, right_handle_active);
 		}
 	});

@@ -90,6 +90,16 @@ void Context::pop_clip() {
 	_clips.pop_back();
 }
 
+void Context::set_cursor(SDL_SystemCursor cursor) {
+	if (_cursor == SDL_SYSTEM_CURSOR_DEFAULT) {
+		_cursor = cursor;
+	}
+}
+
+SDL_SystemCursor Context::cursor() const {
+	return _cursor;
+}
+
 bool clickable(Context *ctx, ID id, SDL_FRect bounds) {
 	if (hovering_rect(ctx->mouse_pos(), bounds)) {
 		if (ctx->state()->hovered == ID::null) {
@@ -114,6 +124,9 @@ bool clickable(Context *ctx, ID id, SDL_FRect bounds) {
 bool button(Context *ctx, ID id, SDL_FRect bounds) {
 	bool triggered = clickable(ctx, id, bounds);
 
+	if (ctx->state()->hovered == id || ctx->state()->active == id) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+	}
 	SDL_Color color{};
 	if (ctx->state()->active == id) {
 		color = ctx->theme().bg_pressed;
@@ -147,6 +160,12 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 
 	// HACK: update when we stop being active so that apply on release can be implemented by caller
 	clickable(ctx, id, bounds);
+
+	if (ctx->state()->active == id) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
+	} else if (ctx->state()->hovered == id) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+	}
 
 	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
 	auto text = std::to_string(current);
