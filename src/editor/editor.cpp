@@ -317,11 +317,13 @@ bool Instance::render(Program *prg) {
 
 	ctx.draw_to(renderer());
 
-	SDL_SetCursor(prg->system_cursor(ctx.cursor()));
+	if (SDL_GetWindowFlags(window()) & SDL_WINDOW_MOUSE_FOCUS) {
+		SDL_SetCursor(prg->system_cursor(ctx.cursor()));
+	}
 
 	SDL_RenderPresent(renderer());
 
-	std::uint32_t post_frame_ms = SDL_GetTicks();
+	std::uint64_t post_frame_ms = SDL_GetTicks();
 
 	if (_last_fps_sample == 0) {
 		_last_fps_sample = post_frame_ms;
