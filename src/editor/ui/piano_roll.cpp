@@ -484,11 +484,11 @@ void PianoRoll::render_note(Context *ctx, SDL_FRect bounds, int row, bool active
 	constexpr float handle_padding = 2;
 	constexpr float handle_width = 2;
 
-	auto key_idx = KeyIndex(row);
-	const Key &key = key_by_index(key_idx);
-
 	constexpr int min_width_for_label = 34;
 	if (valid_key_index(row) && bounds.w >= min_width_for_label) {
+		auto key_idx = KeyIndex(row);
+		const Key &key = key_by_index(key_idx);
+
 		TTF_Text *text = make_key_text(ctx, key_idx, key);
 		int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
 
