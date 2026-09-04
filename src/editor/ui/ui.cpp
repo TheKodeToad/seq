@@ -132,8 +132,6 @@ bool button(Context *ctx, ID id, SDL_FRect bounds) {
 }
 
 int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max) {
-	clickable(ctx, id, bounds);
-
 	SDL_FRect inner{
 		bounds.x + spacing_base,
 		bounds.y + spacing_base,
@@ -146,6 +144,9 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max)
 		relative_mouse = std::clamp(relative_mouse, 0.0F, inner.w - 1);
 		current = min + int((relative_mouse / inner.w) * float(max));
 	}
+
+	// HACK: update when we stop being active so that apply on release can be implemented by caller
+	clickable(ctx, id, bounds);
 
 	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
 	auto text = std::to_string(current);

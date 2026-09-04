@@ -81,6 +81,22 @@ struct UpdateNote {
 		channel.create_note_untracked(source_col, source_note);
 	}
 };
+
+struct UpdateVoice {
+	std::size_t channel_idx;
+	Voice old_voice;
+	Voice new_voice;
+
+	void apply(Project &project) const {
+		ProjectChannel &channel = project.channels()[channel_idx];
+		channel.voice = new_voice;
+	}
+
+	void rollback(Project &project) const {
+		ProjectChannel &channel = project.channels()[channel_idx];
+		channel.voice = old_voice;
+	}
+};
 }; // namespace
 
 using AnyAction = std::variant<
@@ -88,7 +104,8 @@ using AnyAction = std::variant<
 	DeleteChannel,
 	CreateNote,
 	DeleteNote,
-	UpdateNote>;
+	UpdateNote,
+	UpdateVoice>;
 
 class Project::Action : public AnyAction {
 public:
@@ -205,9 +222,7 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 	channels.reserve(_channels.size());
 
 	for (const auto &channel : _channels) {
-		channels.push_back(SequenceHeader::Channel{
-			.voice = {channel.voice}
-		});
+		channels.push_back(SequenceHeader::Channel{.voice = {channel.voice}});
 	}
 
 	auto write_result = write_sequence_header(
@@ -374,6 +389,18 @@ ProjectChannel::ProjectChannel() {
 #ifdef NDEBUG
 	_grid.reserve(4096);
 #endif
+}
+
+void ProjectChannel::update_voice(Project &project, Voice voice) {
+	Voice old_voice = std::move(this->voice);
+	this->voice = voice;
+
+	auto idx = std::size_t(this - project.channels().data());
+	project.push_action(UpdateVoice{
+		.channel_idx = idx,
+		.old_voice = old_voice,
+		.new_voice = std::move(voice),
+	});
 }
 
 std::size_t ProjectChannel::column_count() const {

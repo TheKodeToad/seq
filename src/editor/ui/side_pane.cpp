@@ -78,8 +78,11 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			.dst_rect = button_bounds,
 		});
 
-		if (button(ctx, id, button_bounds)) {
-			channel.voice.type = type;
+		bool pressed = button(ctx, id, button_bounds);
+		if (pressed && channel.voice.type != type) {
+			Voice new_voice = channel.voice;
+			new_voice.type = type;
+			channel.update_voice(ctx->inst()->project, new_voice);
 		}
 
 		voice_button_x += voice_button_size + spacing_base * 2;
@@ -88,14 +91,22 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	y += voice_button_size + spacing_base * 2;
 
 	if (channel.voice.type == VoiceType::pulse) {
-		channel.voice.duty_cycle = slider(
+		static const auto slider_id = UNIQUE_ID;
+		int duty_cycle = slider(
 			ctx,
-			UNIQUE_ID,
+			slider_id,
 			SDL_FRect{bounds.x + spacing_base, y, bounds.w - spacing_base * 2, 25},
 			channel.voice.duty_cycle,
 			1,
 			50
 		);
+
+		// HACK: apply on release
+		if (ctx->state()->active != slider_id && duty_cycle != channel.voice.duty_cycle) {
+			Voice new_voice = channel.voice;
+			new_voice.duty_cycle = duty_cycle;
+			channel.update_voice(ctx->inst()->project, new_voice);
+		}
 	}
 
 	ctx->draw(DrawFilledRect{

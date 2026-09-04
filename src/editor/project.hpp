@@ -121,6 +121,8 @@ public:
 	Voice voice{VoiceType::pulse};
 	ChannelState state;
 
+	void update_voice(Project &project, Voice voice);
+
 	static constexpr int max_column_notes = 16;
 	using Column = std::array<SequenceNote, max_column_notes>;
 
