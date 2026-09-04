@@ -3,6 +3,7 @@
 #include <bitset>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -204,5 +205,5 @@ bool clickable(Context *ctx, ID id, SDL_FRect bounds);
 
 bool button(Context *ctx, ID id, SDL_FRect bounds);
 
-int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max);
+int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, std::string_view suffix = {});
 } // namespace seq::editor::ui

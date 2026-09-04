@@ -12,7 +12,6 @@ namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
 void SidePane::show(Context *ctx, SDL_FRect bounds) const {
-
 	float y = bounds.y + spacing_base * 2;
 
 	ProjectChannel &channel = ctx->inst()->project.active_channel();
@@ -91,6 +90,16 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	y += voice_button_size + spacing_base * 2;
 
 	if (channel.voice.type == VoiceType::pulse) {
+		ctx->draw(DrawText{
+			.engine = ctx->inst()->text_engine(),
+			.font = ctx->prg()->ui_font(),
+			.text = "Duty Cycle:",
+			.pos = SDL_Point{int(bounds.x + spacing_base * 2), int(y)},
+			.color = ctx->theme().fg,
+		});
+
+		y += float(TTF_GetFontHeight(ctx->prg()->ui_font())) + spacing_base;
+
 		static const auto slider_id = UNIQUE_ID;
 		int duty_cycle = slider(
 			ctx,
@@ -98,7 +107,8 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			SDL_FRect{bounds.x + spacing_base, y, bounds.w - spacing_base * 2, 25},
 			channel.voice.duty_cycle,
 			1,
-			50
+			50,
+			"%"
 		);
 
 		// HACK: apply on release

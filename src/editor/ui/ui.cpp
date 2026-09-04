@@ -131,7 +131,7 @@ bool button(Context *ctx, ID id, SDL_FRect bounds) {
 	return triggered;
 }
 
-int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max) {
+int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, std::string_view suffix) {
 	SDL_FRect inner{
 		bounds.x + spacing_base,
 		bounds.y + spacing_base,
@@ -150,12 +150,13 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max)
 
 	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
 	auto text = std::to_string(current);
+	text += suffix;
 	int text_width = 0;
 	TTF_GetStringSize(ctx->prg()->ui_font(), text.data(), text.size(), &text_width, nullptr);
 
 	ctx->draw(DrawText{
 		.engine = ctx->inst()->text_engine(),
-		.font = ctx->prg()->ui_font_l(),
+		.font = ctx->prg()->ui_font(),
 		.text = text,
 		.pos = SDL_Point{
 			int(bounds.x + (bounds.w - float(text_width)) / 2),
