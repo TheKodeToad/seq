@@ -23,10 +23,10 @@ constexpr std::array all_voice_types{
 };
 
 struct Voice {
-	VoiceType type;
+	VoiceType type{};
 	// NOTE: properties are not mutually exclusive to avoid them being discarded when switching type
 	// duty_cycle holds the pulse wave duty cycle, as a percent.
-	int duty_cycle = 50;
+	std::uint8_t duty_cycle = 50;
 
 	SampleInt sample(SampleInt amp, double freq, int samples_per_sec, int pressed_time) const;
 };

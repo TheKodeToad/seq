@@ -114,7 +114,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		// HACK: apply on release
 		if (ctx->state()->active != slider_id && duty_cycle != channel.voice.duty_cycle) {
 			Voice new_voice = channel.voice;
-			new_voice.duty_cycle = duty_cycle;
+			new_voice.duty_cycle = std::uint8_t(duty_cycle);
 			channel.update_voice(ctx->inst()->project, new_voice);
 		}
 	}

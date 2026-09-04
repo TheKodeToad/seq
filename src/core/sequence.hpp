@@ -19,6 +19,7 @@ enum class SequenceReadError {
 	invalid_header,
 	missing_channels,
 	invalid_voice_type,
+	invalid_channel_data,
 	invalid_event_type,
 	invalid_event_data,
 	end_of_events,
@@ -65,7 +66,7 @@ struct SequenceEvent {
 	Payload payload;
 
 	template <Type T, typename... TArgs>
-	static Payload make_payload(TArgs&&... args) {
+	static Payload make_payload(TArgs &&...args) {
 		return Payload{std::in_place_index<T>, std::forward<TArgs>(args)...};
 	}
 
@@ -96,4 +97,4 @@ misc::Result<SequenceEvent, SequenceReadError> read_sequence_event(std::ifstream
 bool write_sequence_rest_event(std::ofstream &file, std::uint16_t duration);
 
 bool write_sequence_note_event(std::ofstream &file, std::uint8_t channel_idx, SequenceNote note);
-}
+} // namespace seq

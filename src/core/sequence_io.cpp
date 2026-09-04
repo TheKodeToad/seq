@@ -76,6 +76,8 @@ static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(s
 	channels.reserve(channel_count.value());
 
 	for (std::uint8_t i = 0; i < channel_count.value(); ++i) {
+		Voice voice{};
+
 		auto type = read_little_endian<VoiceType>(file);
 		if (!type.is_ok()) {
 			if (file.eof()) {
@@ -84,14 +86,26 @@ static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(s
 				return misc::err(io);
 			}
 		}
+		voice.type = type.value();
 
 		if (!misc::contains(all_voice_types, type.value())) {
 			return misc::err(invalid_voice_type);
 		}
 
-		channels.push_back(SequenceHeader::Channel{
-			.voice = {.type = type.value()},
-		});
+		if (voice.type == VoiceType::pulse) {
+			auto duty_cycle = read_little_endian<std::uint8_t>(file);
+			if (!duty_cycle.is_ok()) {
+				if (file.eof()) {
+					return misc::err(invalid_channel_data);
+				} else {
+					return misc::err(io);
+				}
+			}
+
+			voice.duty_cycle = duty_cycle.value();
+		}
+
+		channels.push_back(SequenceHeader::Channel{.voice = voice});
 	}
 
 	return SequenceHeader{
@@ -210,6 +224,13 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 		bool ok = write_little_endian(file, channel.voice.type);
 		if (!ok) {
 			return misc::err(io);
+		}
+
+		if (channel.voice.type == VoiceType::pulse) {
+			bool ok = write_little_endian(file, channel.voice.duty_cycle);
+			if (!ok) {
+				return misc::err(io);
+			}
 		}
 	}
 
