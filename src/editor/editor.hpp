@@ -133,6 +133,8 @@ public:
 	void trigger_export();
 
 private:
+	void show_ui(ui::Context *ctx, SDL_FRect bounds);
+
 	void update_sound();
 
 	void tick_playhead();

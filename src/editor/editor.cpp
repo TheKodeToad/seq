@@ -264,8 +264,6 @@ bool Instance::render(Program *prg) {
 	}
 	_last_timestamp = pre_frame_ns;
 
-	_ui_state.hovered = ui::ID::null;
-
 	SDL_FPoint mouse_pos = _mouse_pos;
 	if (_mouse_left) {
 		// HACK: keep previous position for a frame to avoid weird behaviour if the mouse leave event happens at the time as mouse release
@@ -294,34 +292,7 @@ bool Instance::render(Program *prg) {
 	int screen_w = 0, screen_h = 0;
 	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
 
-	constexpr int toolbar_height = 32;
-	SDL_FRect toolbar_bounds{0, 0, float(screen_w), toolbar_height};
-
-	constexpr int side_pane_width = 200;
-	SDL_FRect content_bounds{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)};
-	SDL_FRect side_pane_bounds{
-		content_bounds.x,
-		content_bounds.y,
-		side_pane_width,
-		content_bounds.h
-	};
-	SDL_FRect piano_roll_bounds{
-		content_bounds.x + side_pane_width,
-		content_bounds.y,
-		content_bounds.w - side_pane_width,
-		content_bounds.h
-	};
-
-	toolbar(&ctx, toolbar_bounds);
-	_side_pane.show(&ctx, side_pane_bounds);
-	_piano_roll.show(&ctx, piano_roll_bounds);
-
-	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
-	SDL_RenderClear(renderer());
-
-	if (!ctx.button_held(SDL_BUTTON_LEFT)) {
-		_ui_state.active = ui::ID::null;
-	}
+	show_ui(&ctx, SDL_FRect{0, 0, float(screen_w), float(screen_h)});
 
 	ctx.draw_to(renderer());
 
@@ -475,6 +446,39 @@ void Instance::seek(int pos) {
 		play_notes_at_playhead(*this);
 	} else {
 		_playhead_start = _playhead;
+	}
+}
+
+void Instance::show_ui(ui::Context *ctx, SDL_FRect bounds) {
+	_ui_state.hovered = ui::ID::null;
+
+	constexpr int toolbar_height = 32;
+	SDL_FRect toolbar_bounds{0, 0, bounds.w, toolbar_height};
+
+	constexpr int side_pane_width = 200;
+	SDL_FRect content_bounds{0, toolbar_height, bounds.w, float(bounds.h - toolbar_height)};
+	SDL_FRect side_pane_bounds{
+		content_bounds.x,
+		content_bounds.y,
+		side_pane_width,
+		content_bounds.h
+	};
+	SDL_FRect piano_roll_bounds{
+		content_bounds.x + side_pane_width,
+		content_bounds.y,
+		content_bounds.w - side_pane_width,
+		content_bounds.h
+	};
+
+	ui::toolbar(ctx, toolbar_bounds);
+	_side_pane.show(ctx, side_pane_bounds);
+	_piano_roll.show(ctx, piano_roll_bounds);
+
+	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
+	SDL_RenderClear(renderer());
+
+	if (!ctx->button_held(SDL_BUTTON_LEFT)) {
+		_ui_state.active = ui::ID::null;
 	}
 }
 
