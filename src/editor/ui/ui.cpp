@@ -121,7 +121,27 @@ bool clickable(Context *ctx, ID id, SDL_FRect bounds) {
 	return false;
 }
 
+ButtonPalette ButtonPalette::transparent(const Theme &theme) {
+	return ButtonPalette{
+		.normal = SDL_Color{},
+		.hover = theme.bg_hover,
+		.pressed = theme.bg_pressed,
+	};
+}
+
+ButtonPalette ButtonPalette::danger(const Theme &theme) {
+	return ButtonPalette{
+		.normal = theme.danger,
+		.hover = theme.danger_hover,
+		.pressed = theme.danger_pressed,
+	};
+}
+
 bool button(Context *ctx, ID id, SDL_FRect bounds) {
+	return button(ctx, id, bounds, ButtonPalette::transparent(ctx->theme()));
+}
+
+bool button(Context *ctx, ID id, SDL_FRect bounds, ButtonPalette palette) {
 	bool triggered = clickable(ctx, id, bounds);
 
 	if (ctx->state()->hovered == id || ctx->state()->active == id) {
@@ -129,9 +149,11 @@ bool button(Context *ctx, ID id, SDL_FRect bounds) {
 	}
 	SDL_Color color{};
 	if (ctx->state()->active == id) {
-		color = ctx->theme().bg_pressed;
+		color = palette.pressed;
 	} else if (ctx->state()->hovered == id) {
-		color = ctx->theme().bg_hover;
+		color = palette.hover;
+	} else {
+		color = palette.normal;
 	}
 
 	if (color.a != 0) {
@@ -142,6 +164,27 @@ bool button(Context *ctx, ID id, SDL_FRect bounds) {
 	}
 
 	return triggered;
+}
+
+bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, ButtonPalette palette) {
+
+	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
+	int text_width = 0;
+	TTF_GetStringSize(ctx->prg()->ui_font(), text.data(), text.size(), &text_width, nullptr);
+
+	ctx->draw(DrawText{
+		.engine = ctx->inst()->text_engine(),
+		.font = ctx->prg()->ui_font(),
+		.text = std::move(text),
+		.pos = SDL_Point{
+			int(bounds.x + (bounds.w - float(text_width)) / 2),
+			int(bounds.y + (bounds.h - float(font_height)) / 2),
+		},
+		.color = ctx->theme().fg,
+	});
+		
+
+	return button(ctx, id, bounds, palette);
 }
 
 int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, std::string_view suffix) {

@@ -12,6 +12,7 @@ namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
 void SidePane::show(Context *ctx, SDL_FRect bounds) const {
+	constexpr float padding = spacing_base * 2;
 	float y = bounds.y + spacing_base * 2;
 
 	ProjectChannel &channel = ctx->inst()->project.active_channel();
@@ -20,7 +21,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		.engine = ctx->inst()->text_engine(),
 		.font = ctx->prg()->ui_font_l(),
 		.text = "Channel Properties",
-		.pos = SDL_Point{int(bounds.x + spacing_base * 2), int(y)},
+		.pos = SDL_Point{int(bounds.x + padding), int(y)},
 		.color = ctx->theme().fg,
 	});
 
@@ -30,14 +31,14 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		.engine = ctx->inst()->text_engine(),
 		.font = ctx->prg()->ui_font(),
 		.text = "Voice:",
-		.pos = SDL_Point{int(bounds.x + spacing_base * 2), int(y)},
+		.pos = SDL_Point{int(bounds.x + padding), int(y)},
 		.color = ctx->theme().fg,
 	});
 
 	y += float(TTF_GetFontHeight(ctx->prg()->ui_font())) + spacing_base;
 
 	constexpr int voice_button_size = 32;
-	float voice_button_x = bounds.x + spacing_base;
+	float voice_button_x = bounds.x + padding;
 	for (VoiceType type : all_voice_types) {
 		EditorRes icon = EditorRes::end;
 		switch (type) {
@@ -94,7 +95,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			.engine = ctx->inst()->text_engine(),
 			.font = ctx->prg()->ui_font(),
 			.text = "Duty Cycle:",
-			.pos = SDL_Point{int(bounds.x + spacing_base * 2), int(y)},
+			.pos = SDL_Point{int(bounds.x + padding), int(y)},
 			.color = ctx->theme().fg,
 		});
 
@@ -104,7 +105,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		int duty_cycle = slider(
 			ctx,
 			slider_id,
-			SDL_FRect{bounds.x + spacing_base, y, bounds.w - spacing_base * 2, 25},
+			SDL_FRect{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal},
 			channel.voice.duty_cycle,
 			1,
 			50,
@@ -117,6 +118,13 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			new_voice.duty_cycle = std::uint8_t(duty_cycle);
 			channel.update_voice(ctx->inst()->project, new_voice);
 		}
+
+		y += button_size_normal + spacing_base * 2;
+	}
+
+	bool delete_pressed = text_button(ctx, UNIQUE_ID, SDL_FRect{bounds.x + padding, y, 100, button_size_normal}, "Delete Channel", ButtonPalette::danger(ctx->theme()));
+	if (delete_pressed) {
+		ctx->inst()->project.delete_channel(ctx->inst()->project.active_channel_index());
 	}
 
 	ctx->draw(DrawFilledRect{

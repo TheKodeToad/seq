@@ -106,6 +106,7 @@ struct FrameData {
 struct Theme {
 	SDL_Color bg{}, bg_hover{}, bg_pressed{}, bg_deep{};
 	SDL_Color fg{}, fg_faded{};
+	SDL_Color danger{}, danger_hover{}, danger_pressed{};
 	SDL_Color playhead{};
 	SDL_Color piano_key{}, piano_key_hover{};
 	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
@@ -114,6 +115,7 @@ struct Theme {
 };
 
 constexpr int spacing_base = 4;
+constexpr int button_size_normal = 26;
 
 class Context {
 public:
@@ -208,7 +210,23 @@ private:
 
 bool clickable(Context *ctx, ID id, SDL_FRect bounds);
 
+struct ButtonPalette {
+	SDL_Color normal;
+	SDL_Color hover;
+	SDL_Color pressed;
+
+	static ButtonPalette transparent(const Theme &theme);
+
+	static ButtonPalette danger(const Theme &theme);
+};
+
+// button, when no palette is provided, creates a transparent button.
 bool button(Context *ctx, ID id, SDL_FRect bounds);
+
+// button, when a palette is provided, creates a button with the chosen colours.
+bool button(Context *ctx, ID id, SDL_FRect bounds, ButtonPalette palette);
+
+bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, ButtonPalette palette);
 
 int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, std::string_view suffix = {});
 } // namespace seq::editor::ui
