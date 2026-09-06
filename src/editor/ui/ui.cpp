@@ -146,7 +146,10 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled) {
 bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette palette) {
 	bool triggered = clickable(ctx, id, bounds);
 
-	if (ctx->state()->hovered == id || ctx->state()->active == id) {
+	if (
+		(ctx->state()->hovered == id && ctx->state()->active == ID::null) 
+		|| ctx->state()->active == id
+	) {
 		if (enabled) {
 			ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
 		} else {
