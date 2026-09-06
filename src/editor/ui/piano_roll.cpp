@@ -55,9 +55,9 @@ void PianoRoll::show(Context *ctx, SDL_FRect bounds) {
 	bool should_play_preview = (hovering_rect(ctx->mouse_pos(), headerless_bounds) && ctx->button_pressed(SDL_BUTTON_LEFT))
 		|| (ctx->button_held(SDL_BUTTON_LEFT) && _playing_preview_key);
 	if (should_play_preview && valid_key_index(hovered_row)) {
-		replace_preview_key(ctx->inst()->project.active_channel().state, KeyIndex(hovered_row));
+		replace_preview_key(ctx->inst()->preview_channel, KeyIndex(hovered_row));
 	} else {
-		clear_preview_key(ctx->inst()->project.active_channel().state);
+		clear_preview_key(ctx->inst()->preview_channel);
 	}
 
 	render_header(ctx, piano_roll_header_bounds(bounds), piano_roll_keys_width);

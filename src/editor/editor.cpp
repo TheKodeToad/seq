@@ -329,7 +329,6 @@ bool Instance::render(Program *prg) {
 		SDL_SetCursor(prg->system_cursor(ctx.cursor()));
 	}
 
-
 	SDL_SetRenderDrawColor(renderer(), 255, 255, 255, 255);
 	SDL_RenderPresent(renderer());
 
@@ -494,6 +493,8 @@ void Instance::update_sound() {
 
 				samples[i] = misc::add_saturating(samples[i], channel.state.next_sample(editor_samples_per_second, channel.voice));
 			}
+			const ProjectChannel &active_channel = project.active_channel();
+			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(editor_samples_per_second, active_channel.voice));
 			tick_playhead();
 		}
 

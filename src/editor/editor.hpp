@@ -122,6 +122,8 @@ public:
 
 	Project project;
 
+	ChannelState preview_channel;
+
 	void trigger_open();
 
 	void trigger_save();
