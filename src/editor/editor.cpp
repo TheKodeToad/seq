@@ -487,11 +487,12 @@ void Instance::update_sound() {
 
 		for (int i = 0; i < needed; ++i) {
 			for (ProjectChannel &channel : project.channels()) {
+				SampleInt next = channel.state.next_sample(editor_samples_per_second, channel.voice);
 				if (channel.muted) {
 					continue;
 				}
 
-				samples[i] = misc::add_saturating(samples[i], channel.state.next_sample(editor_samples_per_second, channel.voice));
+				samples[i] = misc::add_saturating(samples[i], next);
 			}
 			const ProjectChannel &active_channel = project.active_channel();
 			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(editor_samples_per_second, active_channel.voice));
