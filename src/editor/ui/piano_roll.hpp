@@ -32,7 +32,7 @@ private:
 
 	void update_grid(Context *ctx, SDL_FRect bounds);
 
-	void render_keys(Context *ctx, SDL_FRect bounds);
+	void render_keys(Context *ctx, SDL_FRect bounds, SDL_FRect outer_bounds);
 
 	void render_header(Context *ctx, SDL_FRect bounds, float playhead_offset) const;
 

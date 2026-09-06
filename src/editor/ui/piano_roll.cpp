@@ -69,7 +69,8 @@ void PianoRoll::show(Context *ctx, SDL_FRect bounds) {
 			bounds.y + piano_roll_header_height,
 			piano_roll_keys_width,
 			bounds.h - piano_roll_header_height,
-		}
+		},
+		bounds
 	);
 	render_grid(ctx, piano_roll_grid_bounds(bounds));
 }
@@ -285,7 +286,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 	}
 }
 
-void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds) {
+void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds, SDL_FRect outer_bounds) {
 	ctx->push_clip(SDL_Rect{
 		int(bounds.x),
 		int(bounds.y),
@@ -320,7 +321,8 @@ void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds) {
 			key_fg_color,
 		});
 
-		bool hovered = ctx->mouse_pos().y >= key_rect.y && ctx->mouse_pos().y < key_rect.y + key_rect.h;
+		bool hovered = (hovering_rect(ctx->mouse_pos(), outer_bounds) || _playing_preview_key)
+			&& ctx->mouse_pos().y >= key_rect.y && ctx->mouse_pos().y < key_rect.y + key_rect.h;
 
 		SDL_Color key_bg_color;
 		if (key.is_sharp()) {
@@ -350,7 +352,7 @@ void PianoRoll::render_header(Context *ctx, SDL_FRect bounds, float playhead_off
 		? float(std::max(hovered_col, 0))
 		: ctx->inst()->playhead_fractional();
 
-	float playhead_x = bounds.x + playhead_offset + this->playhead_x(playhead_pos);
+	float playhead_x = playhead_offset + this->playhead_x(playhead_pos);
 
 	SDL_Texture *stem = ctx->inst()->texture(EditorRes::icon_playhead_stem);
 	ctx->draw(DrawTexture{
