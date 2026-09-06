@@ -102,6 +102,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			button_size_normal,
 		},
 		"New Channel",
+		true,
 		ButtonPalette::transparent(ctx->theme())
 	);
 	if (add_channel_pressed) {
@@ -211,9 +212,21 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		y += button_size_normal + spacing_base * 2;
 	}
 
-	bool delete_pressed = text_button(ctx, UNIQUE_ID, SDL_FRect{bounds.x + padding, y, 100, button_size_normal}, "Delete Channel", ButtonPalette::danger(ctx->theme()));
+	bool delete_pressed = text_button(
+		ctx,
+		UNIQUE_ID,
+		SDL_FRect{
+			bounds.x + padding,
+			y,
+			100,
+			button_size_normal,
+		},
+		"Delete Channel",
+		project.channels().size() > 1,
+		ButtonPalette::danger(ctx->theme())
+	);
 	if (delete_pressed) {
-		ctx->inst()->project.delete_channel(ctx->inst()->project.active_channel_index());
+		ctx->inst()->project.delete_channel(project.active_channel_index());
 	}
 
 	ctx->draw(DrawFilledRect{

@@ -66,6 +66,7 @@ misc::Result<misc::Unit, std::string> Program::init() {
 		.danger = {255, 0, 0, 255},
 		.danger_hover = {255, 80, 80, 255},
 		.danger_pressed = {255, 120, 120, 255},
+		.danger_disabled = {100, 0, 0, 255},
 		.playhead = {80, 255, 80, 255},
 		.piano_key = {255, 255, 255, 255},
 		.piano_key_hover = {230, 230, 230, 255},

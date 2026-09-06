@@ -126,6 +126,7 @@ ButtonPalette ButtonPalette::transparent(const Theme &theme) {
 		.normal = SDL_Color{},
 		.hover = theme.bg_hover,
 		.pressed = theme.bg_pressed,
+		.disabled = SDL_Color{},
 	};
 }
 
@@ -134,21 +135,28 @@ ButtonPalette ButtonPalette::danger(const Theme &theme) {
 		.normal = theme.danger,
 		.hover = theme.danger_hover,
 		.pressed = theme.danger_pressed,
+		.disabled = theme.danger_disabled,
 	};
 }
 
-bool button(Context *ctx, ID id, SDL_FRect bounds) {
-	return button(ctx, id, bounds, ButtonPalette::transparent(ctx->theme()));
+bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled) {
+	return button(ctx, id, bounds, enabled, ButtonPalette::transparent(ctx->theme()));
 }
 
-bool button(Context *ctx, ID id, SDL_FRect bounds, ButtonPalette palette) {
+bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette palette) {
 	bool triggered = clickable(ctx, id, bounds);
 
 	if (ctx->state()->hovered == id || ctx->state()->active == id) {
-		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+		if (enabled) {
+			ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+		} else {
+			ctx->set_cursor(SDL_SYSTEM_CURSOR_NOT_ALLOWED);
+		}
 	}
 	SDL_Color color{};
-	if (ctx->state()->active == id) {
+	if (!enabled) {
+		color = palette.disabled;
+	} else if (ctx->state()->active == id) {
 		color = palette.pressed;
 	} else if (ctx->state()->hovered == id) {
 		color = palette.hover;
@@ -163,15 +171,20 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, ButtonPalette palette) {
 		});
 	}
 
-	return triggered;
+	return enabled && triggered;
 }
 
-bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, ButtonPalette palette) {
-
+bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, bool enabled, ButtonPalette palette) {
 	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
 	int text_width = 0;
 	TTF_GetStringSize(ctx->prg()->ui_font(), text.data(), text.size(), &text_width, nullptr);
 
+	SDL_Color text_color;
+	if (enabled) {
+		text_color = ctx->theme().fg;
+	} else {
+		text_color = ctx->theme().fg_faded;
+	}
 	ctx->draw(DrawText{
 		.engine = ctx->inst()->text_engine(),
 		.font = ctx->prg()->ui_font(),
@@ -180,11 +193,10 @@ bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, Button
 			int(bounds.x + (bounds.w - float(text_width)) / 2),
 			int(bounds.y + (bounds.h - float(font_height)) / 2),
 		},
-		.color = ctx->theme().fg,
+		.color = enabled ? ctx->theme().fg : ctx->theme().fg_faded,
 	});
-		
 
-	return button(ctx, id, bounds, palette);
+	return button(ctx, id, bounds, enabled, palette);
 }
 
 int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, std::string_view suffix) {
