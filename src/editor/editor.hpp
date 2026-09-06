@@ -128,6 +128,8 @@ public:
 
 	void trigger_save_as();
 
+	void trigger_export();
+
 private:
 	void update_sound();
 
@@ -173,7 +175,7 @@ private:
 
 	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
 	bool _project_was_unsaved = false;
-	bool *_cancel_open_dialog = nullptr;
-	bool *_cancel_save_dialog = nullptr;
+	// _cancel_dialog is set to a new
+	bool *_cancel_dialog = nullptr;
 };
 } // namespace seq::editor

@@ -203,6 +203,11 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
+	bool export_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_file_export, "Export");
+	if (export_pressed) {
+		ctx.ui->inst()->trigger_export();
+	}
+
 	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_undo, "Undo", ctx.ui->inst()->project.can_undo());
 	if (undo_pressed) {
 		ctx.ui->inst()->project.undo();

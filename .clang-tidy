@@ -23,6 +23,7 @@ Checks:
   - '-readability-isolate-declaration'
   - '-readability-else-after-return'
   - '-readability-math-missing-parentheses'
+  - '-readability-simplify-boolean-expr'
   - '-misc-use-anonymous-namespace'
   - '-misc-non-private-member-variables-in-classes'
 CheckOptions:

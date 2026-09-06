@@ -7,6 +7,7 @@ enum class EditorRes {
 	font_ui,
 	icon_add,
 	icon_clock_digits,
+	icon_file_export,
 	icon_file_new,
 	icon_file_open,
 	icon_file_save,
@@ -34,4 +35,4 @@ struct EditorResData {
 	// The ID must be in the range [0, EditorResID::end).
 	static EditorResData get(EditorRes id);
 };
-}; // namespace seq::editor
+} // namespace seq::editor

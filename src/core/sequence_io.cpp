@@ -1,54 +1,20 @@
-#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
-#include <span>
 
 #include "sequence.hpp"
 #include "sound.hpp"
+#include "src/misc/io.hpp"
+
+using namespace std::literals;
 
 namespace seq {
-static const std::array sequence_header_magic{'s', 'e', 'q', '\0'};
-
-template <std::size_t N>
-static misc::Result<std::array<char, N>, misc::Unit> read_n(std::ifstream &file) {
-	std::array<char, N> result{};
-	file.read(result.data(), result.size());
-	if (file.fail()) {
-		return misc::err(misc::Unit{});
-	}
-	return result;
-}
-
-template <typename T>
-static misc::Result<T, misc::Unit> read_little_endian(std::ifstream &file) {
-	if constexpr (std::endian::native == std::endian::little) {
-		// TODO: check whether this is actually safe
-		T result;
-		file.read(reinterpret_cast<char *>(&result), sizeof result);
-		if (file.fail()) {
-			return misc::err(misc::Unit{});
-		}
-		return result;
-
-	} else {
-		auto read = read_n<sizeof(T)>(file);
-		if (!read.is_ok()) {
-			return misc::err(misc::Unit{});
-		}
-
-		T result = 0;
-		for (std::size_t i = 0; i < read.value().size(); ++i) {
-			result |= T(read.value()[i]) << i * 8;
-		}
-		return result;
-	}
-}
+static constexpr auto sequence_header_magic = "seq\0"sv;
 
 static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(std::ifstream &file) {
 	using enum SequenceReadError;
 
-	auto bpm = read_little_endian<std::uint16_t>(file);
+	auto bpm = misc::read_little_endian<std::uint16_t>(file);
 	if (!bpm.is_ok()) {
 		if (file.eof()) {
 			return misc::err(invalid_header);
@@ -63,7 +29,7 @@ static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(s
 		return misc::err(io);
 	}
 
-	auto channel_count = read_little_endian<std::uint8_t>(file);
+	auto channel_count = misc::read_little_endian<std::uint8_t>(file);
 	if (!channel_count.is_ok()) {
 		if (file.eof()) {
 			return misc::err(missing_channels);
@@ -78,7 +44,7 @@ static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(s
 	for (std::uint8_t i = 0; i < channel_count.value(); ++i) {
 		Voice voice{};
 
-		auto type = read_little_endian<VoiceType>(file);
+		auto type = misc::read_little_endian<VoiceType>(file);
 		if (!type.is_ok()) {
 			if (file.eof()) {
 				return misc::err(missing_channels);
@@ -93,7 +59,7 @@ static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(s
 		}
 
 		if (voice.type == VoiceType::pulse) {
-			auto duty_cycle = read_little_endian<std::uint8_t>(file);
+			auto duty_cycle = misc::read_little_endian<std::uint8_t>(file);
 			if (!duty_cycle.is_ok()) {
 				if (file.eof()) {
 					return misc::err(invalid_channel_data);
@@ -118,7 +84,7 @@ static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(s
 misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstream &file) {
 	using enum SequenceReadError;
 
-	auto magic = read_n<sequence_header_magic.size()>(file);
+	auto magic = misc::read_n<sequence_header_magic.size()>(file);
 	if (!magic.is_ok()) {
 		if (file.eof()) {
 			return misc::err(missing_magic);
@@ -127,12 +93,12 @@ misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstre
 		}
 	}
 
-	if (magic.value() != sequence_header_magic) {
+	if (std::string_view{magic.value().data(), magic.value().size()} != sequence_header_magic) {
 		return misc::err(missing_magic);
 	}
 
 	// the major version should be bumped when existing files are no longer valid by the new format
-	auto version_major = read_little_endian<std::uint16_t>(file);
+	auto version_major = misc::read_little_endian<std::uint16_t>(file);
 	if (!version_major.is_ok()) {
 		if (file.eof()) {
 			return misc::err(missing_version);
@@ -142,7 +108,7 @@ misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstre
 	}
 
 	// the minor version should be bumped when new files are no longer valid by the existing format
-	auto version_minor = read_little_endian<std::uint16_t>(file);
+	auto version_minor = misc::read_little_endian<std::uint16_t>(file);
 	if (!version_minor.is_ok()) {
 		if (file.eof()) {
 			return misc::err(missing_version);
@@ -163,49 +129,33 @@ misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstre
 	}
 }
 
-static bool write(std::ofstream &file, std::span<const char> chars) {
-	file.write(chars.data(), chars.size());
-	return !file.fail();
-}
-
-template <typename T>
-static bool write_little_endian(std::ofstream &file, T value) {
-	if constexpr (std::endian::native == std::endian::little) {
-		file.write(reinterpret_cast<char *>(&value), sizeof value);
-		return !file.fail();
-	} else {
-		std::array<char, sizeof(T)> buf;
-
-		for (std::size_t i = 0; i < buf.size(); ++i) {
-			buf[i] = value & (T(0xFF) << i * 8);
-		}
-
-		return write(file, std::span{buf});
-	}
-}
-
 misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const SequenceHeader &header, std::ofstream &file) {
 	using enum SequenceWriteError;
 
-	bool ok = write(file, sequence_header_magic);
-	if (!ok) {
+	file << sequence_header_magic;
+	if (file.bad()) {
 		return misc::err(io);
 	}
 
 	constexpr std::uint16_t current_version_major = 0;
-	ok = write_little_endian(file, current_version_major);
+	bool ok = misc::write_little_endian(file, current_version_major);
 	if (!ok) {
 		return misc::err(io);
 	}
 
 	constexpr std::uint16_t current_version_minor = 0;
-	ok = write_little_endian(file, current_version_minor);
+	ok = misc::write_little_endian(file, current_version_minor);
 	if (!ok) {
 		return misc::err(io);
 	}
 
-	write_little_endian<std::uint16_t>(file, header.bpm);
-	write(file, std::array<char, 62>{});
+	if (!misc::write_little_endian<std::uint16_t>(file, header.bpm)) {
+		return misc::err(io);
+	}
+
+	if (!misc::write(file, std::array<const char, 62>{})) {
+		return misc::err(io);
+	}
 
 	std::size_t channel_count = header.channels.size();
 	if (channel_count < 1) {
@@ -215,19 +165,19 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 		return misc::err(too_many_channels);
 	}
 
-	ok = write_little_endian(file, std::uint8_t(channel_count));
+	ok = misc::write_little_endian(file, std::uint8_t(channel_count));
 	if (!ok) {
 		return misc::err(io);
 	}
 
 	for (const auto &channel : header.channels) {
-		bool ok = write_little_endian(file, channel.voice.type);
+		bool ok = misc::write_little_endian(file, channel.voice.type);
 		if (!ok) {
 			return misc::err(io);
 		}
 
 		if (channel.voice.type == VoiceType::pulse) {
-			bool ok = write_little_endian(file, channel.voice.duty_cycle);
+			bool ok = misc::write_little_endian(file, channel.voice.duty_cycle);
 			if (!ok) {
 				return misc::err(io);
 			}
@@ -240,7 +190,7 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 static misc::Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::ifstream &file) {
 	using enum SequenceReadError;
 
-	auto type = read_little_endian<SequenceEvent::Type>(file);
+	auto type = misc::read_little_endian<SequenceEvent::Type>(file);
 	if (!type.is_ok()) {
 		if (file.eof()) {
 			return misc::err(end_of_events);
@@ -251,7 +201,7 @@ static misc::Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std
 
 	switch (type.value()) {
 	case SequenceEvent::rest: {
-		auto duration = read_little_endian<std::uint16_t>(file);
+		auto duration = misc::read_little_endian<std::uint16_t>(file);
 		if (!duration.is_ok()) {
 			if (file.eof()) {
 				return misc::err(invalid_event_data);
@@ -266,9 +216,9 @@ static misc::Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std
 		};
 	}
 	case SequenceEvent::note: {
-		auto channel_idx = read_little_endian<std::uint8_t>(file);
-		auto key = read_little_endian<KeyIndex>(file);
-		auto duration = read_little_endian<SequenceNote::Duration>(file);
+		auto channel_idx = misc::read_little_endian<std::uint8_t>(file);
+		auto key = misc::read_little_endian<KeyIndex>(file);
+		auto duration = misc::read_little_endian<SequenceNote::Duration>(file);
 		bool ok = channel_idx.is_ok() && key.is_ok() && duration.is_ok();
 		if (!ok) {
 			if (file.eof()) {
@@ -303,14 +253,14 @@ misc::Result<SequenceEvent, SequenceReadError> read_sequence_event(std::ifstream
 }
 
 bool write_sequence_rest_event(std::ofstream &file, std::uint16_t duration) {
-	return write_little_endian<std::uint8_t>(file, SequenceEvent::rest)
-		&& write_little_endian(file, duration);
+	return misc::write_little_endian<std::uint8_t>(file, SequenceEvent::rest)
+		&& misc::write_little_endian(file, duration);
 }
 
 bool write_sequence_note_event(std::ofstream &file, std::uint8_t channel_idx, SequenceNote note) {
-	return write_little_endian<std::uint8_t>(file, SequenceEvent::note)
-		&& write_little_endian(file, channel_idx)
-		&& write_little_endian(file, note.key)
-		&& write_little_endian(file, note.duration);
+	return misc::write_little_endian<std::uint8_t>(file, SequenceEvent::note)
+		&& misc::write_little_endian(file, channel_idx)
+		&& misc::write_little_endian(file, note.key)
+		&& misc::write_little_endian(file, note.duration);
 }
 } // namespace seq

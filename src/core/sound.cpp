@@ -62,7 +62,7 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 		const Key &key = key_by_index(i);
 
 		int pressed_time = _sample_counter - key_state.pressed_at;
-		if (key_state.duration != 0 && pressed_time > key_state.duration) {
+		if (key_state.duration != 0 && pressed_time >= key_state.duration) {
 			continue;
 		}
 

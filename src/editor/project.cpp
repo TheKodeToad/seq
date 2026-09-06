@@ -97,7 +97,7 @@ struct UpdateVoice {
 		channel.voice = old_voice;
 	}
 };
-}; // namespace
+} // namespace
 
 using AnyAction = std::variant<
 	CreateChannel,
@@ -237,12 +237,11 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 		return misc::err(write_result.error());
 	}
 
-	bool done = false;
 	std::uint16_t rest_duration = 0;
-	for (std::size_t col = 0; !done; ++col) {
-		done = true;
+	for (std::size_t col = 0;; ++col) {
+		bool done = true;
 
-		for (std::uint8_t channel_idx = 0; channel_idx < _channels.size(); ++channel_idx) {
+		for (std::uint8_t channel_idx = 0; channel_idx < std::uint8_t(_channels.size()); ++channel_idx) {
 			const auto &channel = _channels[channel_idx];
 			if (col >= channel.column_count()) {
 				continue;
@@ -270,6 +269,10 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 					return misc::err(io);
 				}
 			}
+		}
+
+		if (done) {
+			break;
 		}
 
 		++rest_duration;

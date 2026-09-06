@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -10,6 +11,7 @@
 #include <fmt/format.h>
 
 #include "editor.hpp"
+#include "export.hpp"
 #include "resources.hpp"
 #include "src/misc/result.hpp"
 #include "ui/toolbar.hpp"
@@ -180,12 +182,8 @@ constexpr int editor_samples_per_second = 44'100;
 constexpr int editor_buffer_size = editor_samples_per_second / 10;
 
 Instance::~Instance() {
-	if (_cancel_open_dialog != nullptr) {
-		*_cancel_open_dialog = true;
-	}
-
-	if (_cancel_save_dialog != nullptr) {
-		*_cancel_save_dialog = true;
+	if (_cancel_dialog != nullptr) {
+		*_cancel_dialog = true;
 	}
 }
 
@@ -498,18 +496,18 @@ void Instance::tick_playhead() {
 }
 
 void Instance::trigger_open() {
-	if (_cancel_open_dialog != nullptr) {
+	if (_cancel_dialog != nullptr) {
 		return;
 	}
 
 	auto cancel = std::make_unique<bool>(false);
-	_cancel_open_dialog = cancel.get();
+	_cancel_dialog = cancel.get();
 
 	auto callback = [cancel = std::move(cancel), inst = this](auto files, int) {
 		if (*cancel) {
 			return;
 		}
-		inst->_cancel_open_dialog = nullptr;
+		inst->_cancel_dialog = nullptr;
 
 		assert(files.empty() || files.size() == 1);
 		if (files.empty()) {
@@ -541,18 +539,18 @@ void Instance::trigger_save() {
 }
 
 void Instance::trigger_save_as() {
-	if (_cancel_save_dialog != nullptr) {
+	if (_cancel_dialog != nullptr) {
 		return;
 	}
 
 	auto cancel = std::make_unique<bool>(false);
-	_cancel_save_dialog = cancel.get();
+	_cancel_dialog = cancel.get();
 
 	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int) {
 		if (*cancel) {
 			return;
 		}
-		inst->_cancel_save_dialog = nullptr;
+		inst->_cancel_dialog = nullptr;
 
 		if (file_path_z == nullptr) {
 			return;
@@ -567,6 +565,40 @@ void Instance::trigger_save_as() {
 		// FIXME: this instance may no longer be valid
 		inst->project.set_path(std::move(file_path));
 		inst->handle_save();
+	};
+
+	SDL_ShowSaveFileDialog(std::move(callback), window());
+}
+
+void Instance::trigger_export() {
+	if (_cancel_dialog != nullptr) {
+		return;
+	}
+
+	auto cancel = std::make_unique<bool>(false);
+	_cancel_dialog = cancel.get();
+
+	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int) {
+		if (*cancel) {
+			return;
+		}
+		inst->_cancel_dialog = nullptr;
+
+		if (file_path_z == nullptr) {
+			return;
+		}
+
+		std::ofstream out{file_path_z, std::ios::binary};
+
+		if (!export_wav(out, inst->project, editor_samples_per_second)) {
+			fmt::println("failed to export wav file");
+			return;
+		}
+
+		out.close();
+		if (out.fail()) {
+			fmt::println("failed to close exported wav file");
+		}
 	};
 
 	SDL_ShowSaveFileDialog(std::move(callback), window());

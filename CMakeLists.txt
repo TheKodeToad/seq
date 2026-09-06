@@ -19,6 +19,7 @@ set(EDITOR_RESOURCES
 	font_ui.ttf
 	icon_add.png
 	icon_clock_digits.png
+	icon_file_export.png
 	icon_file_new.png
 	icon_file_open.png
 	icon_file_save.png
@@ -54,6 +55,8 @@ add_executable(seq
 	src/core/sequence_io.cpp
 	src/editor/editor.cpp
 	src/editor/editor.hpp
+	src/editor/export.cpp
+	src/editor/export.hpp
 	src/editor/project.cpp
 	src/editor/project.hpp
 	src/editor/resources.cpp
@@ -68,6 +71,8 @@ add_executable(seq
 	src/editor/ui/toolbar.hpp
 	src/editor/ui/ui.cpp
 	src/editor/ui/ui.hpp
+	src/misc/io.cpp
+	src/misc/io.hpp
 	src/misc/misc.hpp
 	src/misc/result.hpp
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
