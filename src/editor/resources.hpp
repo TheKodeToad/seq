@@ -6,6 +6,8 @@ namespace seq::editor {
 enum class EditorRes {
 	font_ui,
 	icon_add,
+	icon_channel_muted,
+	icon_channel_unmuted,
 	icon_clock_digits,
 	icon_file_export,
 	icon_file_new,

@@ -488,6 +488,10 @@ void Instance::update_sound() {
 
 		for (int i = 0; i < needed; ++i) {
 			for (ProjectChannel &channel : project.channels()) {
+				if (channel.muted) {
+					continue;
+				}
+
 				samples[i] = misc::add_saturating(samples[i], channel.state.next_sample(editor_samples_per_second, channel.voice));
 			}
 			tick_playhead();

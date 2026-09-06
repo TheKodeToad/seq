@@ -62,12 +62,44 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			});
 		}
 
-		SDL_Texture *icon = ctx->inst()->texture(voice_type_icon(channel.voice.type));
+		SDL_Texture *channel_icon = ctx->inst()->texture(voice_type_icon(channel.voice.type));
 		ctx->draw(DrawTexture{
-			.texture = icon,
-			.src_rect = SDL_FRect{0, 0, float(icon->w), float(icon->h)},
-			.dst_rect = SDL_FRect{channel_bounds.x, channel_bounds.y, channel_bounds.h, channel_bounds.h},
+			.texture = channel_icon,
+			.src_rect = SDL_FRect{0, 0, float(channel_icon->w), float(channel_icon->h)},
+			.dst_rect = SDL_FRect{
+				channel_bounds.x,
+				channel_bounds.y,
+				channel_bounds.h,
+				channel_bounds.h,
+			},
 		});
+
+		constexpr int mute_size = 24;
+		float mute_offset = (channel_bounds.h - mute_size) / 2;
+		SDL_FRect mute_bounds{
+			channel_bounds.x + channel_bounds.w - mute_size - mute_offset,
+			channel_bounds.y + mute_offset,
+			mute_size,
+			mute_size,
+		};
+
+		SDL_Texture *mute_icon = ctx->inst()->texture(
+			channel.muted
+				? EditorRes::icon_channel_muted
+				: EditorRes::icon_channel_unmuted
+		);
+		ctx->draw(DrawTexture{
+			.texture = mute_icon,
+			.src_rect = SDL_FRect{0, 0, float(channel_icon->w), float(channel_icon->h)},
+			.dst_rect = mute_bounds,
+		});
+
+		ID mute_id = UNIQUE_ID;
+		mute_id.discrim = i;
+		bool mute_pressed = button(ctx, mute_id, mute_bounds);
+		if (mute_pressed) {
+			channel.muted = !channel.muted;
+		}
 
 		std::string text = fmt::format("Channel #{}", i + 1);
 
@@ -149,7 +181,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	constexpr int voice_button_size = 32;
 	float voice_button_x = bounds.x + padding;
 	for (VoiceType type : all_voice_types) {
-		auto id = UNIQUE_ID;
+		ID id = UNIQUE_ID;
 		id.discrim = int(type);
 
 		SDL_FRect button_bounds{voice_button_x, y, voice_button_size, voice_button_size};
@@ -192,15 +224,8 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		y += float(TTF_GetFontHeight(ctx->prg()->ui_font())) + spacing_base;
 
 		static const auto slider_id = UNIQUE_ID;
-		int duty_cycle = slider(
-			ctx,
-			slider_id,
-			SDL_FRect{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal},
-			channel.voice.duty_cycle,
-			1,
-			50,
-			"%"
-		);
+		SDL_FRect duty_cycle_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
+		int duty_cycle = slider(ctx, slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, "%");
 
 		// HACK: apply on release
 		if (ctx->state()->active != slider_id && duty_cycle != channel.voice.duty_cycle) {

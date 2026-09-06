@@ -119,6 +119,7 @@ public:
 	ProjectChannel();
 
 	Voice voice{VoiceType::pulse};
+	bool muted = false;
 	ChannelState state;
 
 	void update_voice(Project &project, Voice voice);

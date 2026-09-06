@@ -18,6 +18,8 @@ set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
 set(EDITOR_RESOURCES 
 	font_ui.ttf
 	icon_add.png
+	icon_channel_muted.png
+	icon_channel_unmuted.png
 	icon_clock_digits.png
 	icon_file_export.png
 	icon_file_new.png
