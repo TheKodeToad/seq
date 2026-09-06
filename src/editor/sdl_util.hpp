@@ -40,7 +40,7 @@ template <typename T>
 void SDL_ShowOpenFileDialog(
 	T &&callback,
 	SDL_Window *window,
-	std::span<SDL_DialogFileFilter> filters = {},
+	std::span<const SDL_DialogFileFilter> filters = {},
 	const char *default_loc = nullptr,
 	bool allow_many = false
 ) {
@@ -72,7 +72,7 @@ template <typename T>
 void SDL_ShowSaveFileDialog(
 	T &&callback,
 	SDL_Window *window,
-	std::span<SDL_DialogFileFilter> filters = {},
+	std::span<const SDL_DialogFileFilter> filters = {},
 	const char *default_loc = nullptr
 ) {
 	auto wrapper_cb = [](void *userdata, const char *const *filelist, int filter) {

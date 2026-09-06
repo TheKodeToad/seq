@@ -550,7 +550,11 @@ void Instance::trigger_open() {
 		inst->handle_load(std::move(file_path));
 	};
 
-	SDL_ShowOpenFileDialog(std::move(callback), window());
+	static const auto filters = std::to_array<SDL_DialogFileFilter>({
+		{"seq Sequence File", "seq"},
+		{"All Files", "*"},
+	});
+	SDL_ShowOpenFileDialog(std::move(callback), window(), filters);
 }
 
 void Instance::trigger_save() {
@@ -590,7 +594,8 @@ void Instance::trigger_save_as() {
 		inst->handle_save();
 	};
 
-	SDL_ShowSaveFileDialog(std::move(callback), window());
+	static const auto filters = std::to_array<SDL_DialogFileFilter>({{"seq Sequence File", "seq"}});
+	SDL_ShowSaveFileDialog(std::move(callback), window(), filters);
 }
 
 void Instance::trigger_export() {
@@ -624,7 +629,11 @@ void Instance::trigger_export() {
 		}
 	};
 
-	SDL_ShowSaveFileDialog(std::move(callback), window());
+	static const auto filters = std::to_array<SDL_DialogFileFilter>({
+		{"WAV Audio", "wav"},
+		{"All Files", "*"},
+	});
+	SDL_ShowSaveFileDialog(std::move(callback), window(), filters);
 }
 
 void Instance::handle_save() {
