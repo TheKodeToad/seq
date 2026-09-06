@@ -119,6 +119,15 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		bool channel_pressed = button(ctx, button_id, channel_bounds);
 		if (channel_pressed) {
 			project.set_active_channel(i);
+		} else if (
+			hovering_rect(ctx->mouse_pos(), channel_bounds)
+			&& ctx->button_pressed(SDL_BUTTON_MIDDLE)
+		) {
+			if (!project.set_solo_channel(i)) {
+				for (ProjectChannel &channel : project.channels()) {
+					channel.muted = false;
+				}
+			}
 		}
 
 		y += channel_bounds.h + spacing_base;

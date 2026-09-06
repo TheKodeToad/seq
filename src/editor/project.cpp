@@ -388,6 +388,22 @@ void Project::delete_channel_untracked(std::size_t idx) {
 	}
 }
 
+bool Project::set_solo_channel(std::size_t idx) {
+	bool changed = false;
+
+	for (std::size_t channel_idx = 0; channel_idx < _channels.size(); ++channel_idx) {
+		ProjectChannel &channel = _channels[channel_idx];
+
+		bool should_mute = channel_idx != idx;
+		if (channel.muted != should_mute) {
+			changed = true;
+		}
+		channel.muted = should_mute;
+	}
+	
+	return changed;
+}
+
 ProjectChannel::ProjectChannel() {
 #ifdef NDEBUG
 	_grid.reserve(4096);

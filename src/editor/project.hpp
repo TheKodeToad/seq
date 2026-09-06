@@ -95,6 +95,8 @@ public:
 		_active_channel_idx = idx;
 	}
 
+	bool set_solo_channel(std::size_t idx);
+
 private:
 	class Action;
 	friend ProjectChannel;
