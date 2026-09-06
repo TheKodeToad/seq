@@ -296,16 +296,16 @@ bool Instance::render(Program *prg) {
 	constexpr int toolbar_height = 32;
 	SDL_FRect toolbar_bounds{0, 0, float(screen_w), toolbar_height};
 
-	constexpr int side_pane_width = 250;
+	constexpr int side_pane_width = 200;
 	SDL_FRect content_bounds{0, toolbar_height, float(screen_w), float(screen_h - toolbar_height)};
 	SDL_FRect side_pane_bounds{
-		content_bounds.x + content_bounds.w - side_pane_width,
+		content_bounds.x,
 		content_bounds.y,
 		side_pane_width,
 		content_bounds.h
 	};
 	SDL_FRect piano_roll_bounds{
-		content_bounds.x,
+		content_bounds.x + side_pane_width,
 		content_bounds.y,
 		content_bounds.w - side_pane_width,
 		content_bounds.h

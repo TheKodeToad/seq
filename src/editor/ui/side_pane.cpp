@@ -3,29 +3,137 @@
 
 #include <SDL3/SDL.h>
 #include <fmt/base.h>
+#include <fmt/format.h>
 
 #include "../editor.hpp"
+#include "../resources.hpp"
 #include "side_pane.hpp"
 #include "ui.hpp"
 
 namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
+static EditorRes voice_type_icon(VoiceType type) {
+	switch (type) {
+	case VoiceType::sine:
+		return EditorRes::icon_wave_sine;
+	case VoiceType::pulse:
+		return EditorRes::icon_wave_pulse;
+	case VoiceType::sawtooth:
+		return EditorRes::icon_wave_saw;
+	case VoiceType::triangle:
+		return EditorRes::icon_wave_tri;
+	}
+
+	assert(false && "Unhandled VoiceType");
+}
+
 void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	constexpr float padding = spacing_base * 2;
 	float y = bounds.y + spacing_base * 2;
 
-	ProjectChannel &channel = ctx->inst()->project.active_channel();
-
 	ctx->draw(DrawText{
 		.engine = ctx->inst()->text_engine(),
 		.font = ctx->prg()->ui_font_l(),
-		.text = "Channel Properties",
+		.text = "Channels",
 		.pos = SDL_Point{int(bounds.x + padding), int(y)},
 		.color = ctx->theme().fg,
 	});
 
 	y += float(TTF_GetFontHeight(ctx->prg()->ui_font_l())) + spacing_base;
+
+	Project &project = ctx->inst()->project;
+	int ui_font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
+
+	for (std::size_t i = 0; i < project.channels().size(); ++i) {
+		SDL_FRect channel_bounds{
+			bounds.x + padding,
+			y,
+			bounds.w - padding * 2,
+			32,
+		};
+
+		ProjectChannel &channel = project.channels()[i];
+
+		if (project.active_channel_index() == i) {
+			ctx->draw(DrawStrokedRect{
+				.rect = channel_bounds,
+				.color = ctx->theme().fg_faded,
+			});
+		}
+
+		SDL_Texture *icon = ctx->inst()->texture(voice_type_icon(channel.voice.type));
+		ctx->draw(DrawTexture{
+			.texture = icon,
+			.src_rect = SDL_FRect{0, 0, float(icon->w), float(icon->h)},
+			.dst_rect = SDL_FRect{channel_bounds.x, channel_bounds.y, channel_bounds.h, channel_bounds.h},
+		});
+
+		std::string text = fmt::format("Channel #{}", i + 1);
+
+		ctx->draw(DrawText{
+			.engine = ctx->inst()->text_engine(),
+			.font = ctx->prg()->ui_font(),
+			.text = std::move(text),
+			.pos = SDL_Point{
+				int(channel_bounds.x + channel_bounds.h + spacing_base),
+				int(y + (channel_bounds.h - float(ui_font_height)) / 2),
+			},
+			.color = ctx->theme().fg,
+		});
+
+		ID button_id = UNIQUE_ID;
+		button_id.discrim = i;
+		bool channel_pressed = button(ctx, button_id, channel_bounds);
+		if (channel_pressed) {
+			project.set_active_channel(i);
+		}
+
+		y += channel_bounds.h + spacing_base;
+	}
+
+	bool add_channel_pressed = text_button(
+		ctx,
+		UNIQUE_ID,
+		SDL_FRect{
+			bounds.x + padding,
+			y,
+			bounds.w - padding * 2,
+			button_size_normal,
+		},
+		"New Channel",
+		ButtonPalette::transparent(ctx->theme())
+	);
+	if (add_channel_pressed) {
+		project.create_channel();
+		project.set_active_channel(project.channels().size() - 1);
+	}
+
+	y += button_size_normal + spacing_base * 2;
+
+	ctx->draw(DrawFilledRect{
+		.rect = SDL_FRect{
+			bounds.x + padding,
+			y,
+			bounds.w - padding * 2,
+			1,
+		},
+		.color = ctx->theme().fg_faded,
+	});
+
+	y += spacing_base * 2;
+
+	ctx->draw(DrawText{
+		.engine = ctx->inst()->text_engine(),
+		.font = ctx->prg()->ui_font_l(),
+		.text = "Selected Channel",
+		.pos = SDL_Point{int(bounds.x + padding), int(y)},
+		.color = ctx->theme().fg,
+	});
+
+	y += float(TTF_GetFontHeight(ctx->prg()->ui_font_l())) + spacing_base;
+
+	ProjectChannel &channel = ctx->inst()->project.active_channel();
 
 	ctx->draw(DrawText{
 		.engine = ctx->inst()->text_engine(),
@@ -40,25 +148,6 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	constexpr int voice_button_size = 32;
 	float voice_button_x = bounds.x + padding;
 	for (VoiceType type : all_voice_types) {
-		EditorRes icon = EditorRes::end;
-		switch (type) {
-		case VoiceType::sine:
-			icon = EditorRes::icon_wave_sine;
-			break;
-		case VoiceType::pulse:
-			icon = EditorRes::icon_wave_pulse;
-			break;
-		case VoiceType::sawtooth:
-			icon = EditorRes::icon_wave_saw;
-			break;
-		case VoiceType::triangle:
-			icon = EditorRes::icon_wave_tri;
-			break;
-		default:
-			continue;
-		}
-		assert(icon != EditorRes::end);
-
 		auto id = UNIQUE_ID;
 		id.discrim = int(type);
 
@@ -71,7 +160,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			});
 		}
 
-		SDL_Texture *texture = ctx->inst()->texture(icon);
+		SDL_Texture *texture = ctx->inst()->texture(voice_type_icon(type));
 		ctx->draw(DrawTexture{
 			.texture = texture,
 			.src_rect = SDL_FRect{0, 0, float(texture->w), float(texture->h)},

@@ -31,8 +31,8 @@ struct EditorResData {
 
 	static constexpr int count = int(EditorRes::end);
 
-	// get returns the EditorResource by the specified ID.
-	// The ID must be in the range [0, EditorResID::end).
+	// get returns the EditorRes by the specified ID.
+	// The ID must be in the range [0, EditorRes::end).
 	static EditorResData get(EditorRes id);
 };
 } // namespace seq::editor

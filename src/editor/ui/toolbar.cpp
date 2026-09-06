@@ -87,40 +87,6 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 	return triggered;
 }
 
-static void toolbar_channel(ToolbarContext *ctx, ID id, std::size_t idx) {
-	id.discrim = idx;
-
-	constexpr int spacing = 4;
-	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
-	button_bounds = SDL_FRect{
-		.x = button_bounds.x + spacing,
-		.y = button_bounds.y + spacing,
-		.w = button_bounds.w - spacing * 2,
-		.h = button_bounds.h - spacing * 2,
-	};
-
-	ctx->ui->draw(DrawText{
-		ctx->ui->inst()->text_engine(),
-		ctx->ui->prg()->ui_font(),
-		std::to_string(idx + 1),
-		// FIXME: perhaps there's a better way than using the magic number (3)
-		SDL_Point{int(button_bounds.x + 3), int(button_bounds.y)},
-		ctx->ui->prg()->theme().fg,
-	});
-
-	if (ctx->ui->inst()->project.active_channel_index() == idx) {
-		ctx->ui->draw(DrawStrokedRect{
-			button_bounds,
-			ctx->ui->prg()->theme().fg_faded,
-		});
-	}
-
-	bool triggered = button(ctx->ui, id, button_bounds);
-	if (triggered) {
-		ctx->ui->inst()->project.set_active_channel(idx);
-	}
-}
-
 static void toolbar_clock(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 
@@ -238,18 +204,6 @@ static void toolbar(ToolbarContext ctx) {
 	}
 
 	toolbar_clock(&ctx);
-
-	toolbar_separator(&ctx);
-
-	for (std::size_t i = 0; i < ctx.ui->inst()->project.channels().size(); ++i) {
-		toolbar_channel(&ctx, UNIQUE_ID, i);
-	}
-
-	bool add_channel_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_add, "Add Channel");
-	if (add_channel_pressed) {
-		ctx.ui->inst()->project.create_channel();
-		ctx.ui->inst()->project.set_active_channel(ctx.ui->inst()->project.channels().size() - 1);
-	}
 
 	ctx.ui->draw(DrawFilledRect{
 		ctx.bounds,
