@@ -262,6 +262,12 @@ bool Instance::render(Program *prg) {
 
 	_ui_state.hovered = ui::ID::null;
 
+	SDL_FPoint mouse_pos = _mouse_pos;
+	if (_mouse_left) {
+		// HACK: keep previous position for a frame to avoid weird behaviour if the mouse leave event happens at the time as mouse release
+		mouse_pos = _last_mouse_pos;
+		_mouse_left = false;
+	}
 	ui::Context ctx{
 		&_ui_state,
 		prg,
@@ -272,8 +278,8 @@ bool Instance::render(Program *prg) {
 			.pressed_buttons = _held_buttons & ~_last_held_buttons,
 			.held_keys = _held_keys,
 			.pressed_keys = _held_keys & ~_last_held_keys,
-			.mouse_pos = _mouse_pos,
-			.mouse_motion = SDL_FPoint{_mouse_pos.x - _last_mouse_pos.x, _mouse_pos.y - _last_mouse_pos.y},
+			.mouse_pos = mouse_pos,
+			.mouse_motion = SDL_FPoint{mouse_pos.x - _last_mouse_pos.x, mouse_pos.y - _last_mouse_pos.y},
 			.mouse_wheel_motion = _mouse_wheel_motion,
 		},
 		prg->theme(),
@@ -319,6 +325,8 @@ bool Instance::render(Program *prg) {
 		SDL_SetCursor(prg->system_cursor(ctx.cursor()));
 	}
 
+
+	SDL_SetRenderDrawColor(renderer(), 255, 255, 255, 255);
 	SDL_RenderPresent(renderer());
 
 	std::uint64_t post_frame_ms = SDL_GetTicks();
@@ -357,6 +365,10 @@ bool Instance::render(Program *prg) {
 	_last_held_keys = _held_keys;
 	_last_held_buttons = _held_buttons;
 	_last_mouse_pos = _mouse_pos;
+	if (_mouse_left) {
+		_mouse_left = false;
+		_mouse_pos = {-1, -1};
+	}
 	_mouse_wheel_motion = {0, 0};
 	return true;
 }
@@ -369,6 +381,7 @@ void Instance::handle_event(Program *, SDL_Event event) {
 		break;
 	case SDL_EVENT_WINDOW_MOUSE_LEAVE:
 		_mouse_pos = SDL_FPoint{-1, -1};
+		_mouse_left = true;
 		break;
 	case SDL_EVENT_KEY_DOWN:
 		_held_keys[event.key.scancode] = true;

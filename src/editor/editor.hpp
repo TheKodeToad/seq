@@ -161,6 +161,7 @@ private:
 	SDL_MouseButtonFlags _held_buttons = 0;
 	SDL_MouseButtonFlags _last_held_buttons = 0;
 	SDL_FPoint _mouse_pos{-1, -1};
+	bool _mouse_left = false;
 	SDL_FPoint _last_mouse_pos{};
 	SDL_FPoint _mouse_wheel_motion{};
 

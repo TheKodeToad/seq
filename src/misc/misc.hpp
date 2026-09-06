@@ -29,11 +29,16 @@ private:
 
 template <typename T>
 static T add_saturating(T left, T right) {
-	if (left > std::numeric_limits<T>::max() - right) {
-		return std::numeric_limits<T>::max();
+	if (right < 0) {
+		if (left < std::numeric_limits<T>::min() - right) {
+			return std::numeric_limits<T>::min();
+		}
 	} else {
-		return T(left + right);
+		if (left > std::numeric_limits<T>::max() - right) {
+			return std::numeric_limits<T>::max();
+		}
 	}
+	return T(left + right);
 }
 
 inline std::string_view u8_to_char_string_view(std::u8string_view view) {
