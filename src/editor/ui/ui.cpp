@@ -20,6 +20,16 @@ Context::Context(
     _frame_data{frame_data},
     _theme{&theme} {}
 
+void Context::block_input() {
+	_frame_data.held_buttons = 0;
+	_frame_data.pressed_buttons = 0;
+	_frame_data.held_keys = 0;
+	_frame_data.pressed_keys = 0;
+	_frame_data.mouse_pos = SDL_FPoint{-1, -1};
+	_frame_data.mouse_motion = SDL_FPoint{0, 0};
+	_frame_data.mouse_wheel_motion = SDL_FPoint{0, 0};
+}
+
 static void draw_cmd(SDL_Renderer *renderer, DrawFilledRect rect) {
 	SDL_SetRenderDrawColor(renderer, rect.color);
 	SDL_RenderFillRect(renderer, &rect.rect);

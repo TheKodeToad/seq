@@ -3,6 +3,7 @@
 #include <bitset>
 #include <cassert>
 #include <cstdint>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -124,6 +125,8 @@ public:
 
 	ChannelState preview_channel;
 
+	void request_close();
+
 	void trigger_open();
 
 	void trigger_save();
@@ -132,8 +135,10 @@ public:
 
 	void trigger_export();
 
+	void set_overlay(std::function<void(ui::Context *)> overlay);
+
 private:
-	void show_ui(ui::Context *ctx, SDL_FRect bounds);
+	void show_ui(ui::Context *ctx);
 
 	void update_sound();
 
@@ -174,6 +179,7 @@ private:
 	int _playhead_start = 0;
 	int _playhead_sub = 0;
 
+	std::function<void(ui::Context *)> _overlay;
 	ui::State _ui_state;
 	ui::PianoRoll _piano_roll;
 	ui::SidePane _side_pane;

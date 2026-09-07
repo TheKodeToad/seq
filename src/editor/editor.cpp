@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <utility>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -14,6 +15,7 @@
 #include "export.hpp"
 #include "resources.hpp"
 #include "src/misc/result.hpp"
+#include "ui/message_box.hpp"
 #include "ui/toolbar.hpp"
 #include "ui/ui.hpp"
 
@@ -251,10 +253,52 @@ misc::Result<misc::Unit, std::string> Instance::init() {
 	return misc::Unit{};
 }
 
+static void unsaved_overlay(ui::Context *ctx) {
+	if (!ctx->inst()->project.has_unsaved_changes()) {
+		ctx->inst()->request_close();
+		return;
+	}
+
+	SDL_FRect outer_bounds = ctx->screen_bounds();
+	constexpr int message_width = 400;
+	constexpr int message_height = 100;
+	SDL_FRect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
+
+	std::size_t selected = ui::message_box(
+		ctx,
+		UNIQUE_SEQ_EDITOR_UI_ID,
+		bounds,
+		"Confirm Save",
+		"The current sequence has unsaved changes.\nWould you like to save them before closing?",
+		{"Cancel", "Don't Save", "Save"}
+	);
+	switch (selected) {
+	default:
+		assert(selected == 0);
+		break;
+	case 1:
+		ctx->inst()->set_overlay(nullptr);
+		break;
+	case 2:
+		ctx->inst()->project = Project{};
+		ctx->inst()->request_close();
+		break;
+	case 3:
+		ctx->inst()->trigger_save();
+		break;
+	}
+
+	ctx->block_input();
+}
+
 bool Instance::render(Program *prg) {
 	if (_close_requested) {
-		_close_requested = false;
-		return false;
+		if (project.has_unsaved_changes()) {
+			_close_requested = false;
+			_overlay = unsaved_overlay;
+		} else {
+			return false;
+		}
 	}
 
 	std::uint64_t pre_frame_ns = SDL_GetTicksNS();
@@ -270,6 +314,9 @@ bool Instance::render(Program *prg) {
 		mouse_pos = _last_mouse_pos;
 		_mouse_left = false;
 	}
+
+	int screen_w = 0, screen_h = 0;
+	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
 	ui::Context ctx{
 		&_ui_state,
 		prg,
@@ -283,16 +330,14 @@ bool Instance::render(Program *prg) {
 			.mouse_pos = mouse_pos,
 			.mouse_motion = SDL_FPoint{mouse_pos.x - _last_mouse_pos.x, mouse_pos.y - _last_mouse_pos.y},
 			.mouse_wheel_motion = _mouse_wheel_motion,
+			.screen_bounds = SDL_FRect{0, 0, float(screen_w), float(screen_h)},
 		},
 		prg->theme(),
 	};
 
 	update_sound();
 
-	int screen_w = 0, screen_h = 0;
-	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
-
-	show_ui(&ctx, SDL_FRect{0, 0, float(screen_w), float(screen_h)});
+	show_ui(&ctx);
 
 	ctx.draw_to(renderer());
 
@@ -449,77 +494,8 @@ void Instance::seek(int pos) {
 	}
 }
 
-void Instance::show_ui(ui::Context *ctx, SDL_FRect bounds) {
-	_ui_state.hovered = ui::ID::null;
-
-	constexpr int toolbar_height = 32;
-	SDL_FRect toolbar_bounds{0, 0, bounds.w, toolbar_height};
-
-	constexpr int side_pane_width = 200;
-	SDL_FRect content_bounds{0, toolbar_height, bounds.w, float(bounds.h - toolbar_height)};
-	SDL_FRect side_pane_bounds{
-		content_bounds.x,
-		content_bounds.y,
-		side_pane_width,
-		content_bounds.h
-	};
-	SDL_FRect piano_roll_bounds{
-		content_bounds.x + side_pane_width,
-		content_bounds.y,
-		content_bounds.w - side_pane_width,
-		content_bounds.h
-	};
-
-	ui::toolbar(ctx, toolbar_bounds);
-	_side_pane.show(ctx, side_pane_bounds);
-	_piano_roll.show(ctx, piano_roll_bounds);
-
-	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
-	SDL_RenderClear(renderer());
-
-	if (!ctx->button_held(SDL_BUTTON_LEFT)) {
-		_ui_state.active = ui::ID::null;
-	}
-}
-
-void Instance::update_sound() {
-	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
-	if (queued < editor_buffer_size) {
-		int needed = editor_buffer_size - queued;
-		static std::array<SampleInt, editor_buffer_size> samples;
-		samples.fill(0);
-
-		for (int i = 0; i < needed; ++i) {
-			for (ProjectChannel &channel : project.channels()) {
-				SampleInt next = channel.state.next_sample(editor_samples_per_second, channel.voice);
-				if (channel.muted) {
-					continue;
-				}
-
-				samples[i] = misc::add_saturating(samples[i], next);
-			}
-			const ProjectChannel &active_channel = project.active_channel();
-			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(editor_samples_per_second, active_channel.voice));
-			tick_playhead();
-		}
-
-		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(needed * sizeof(std::int16_t)));
-	}
-}
-
-void Instance::tick_playhead() {
-	if (!playing()) {
-		return;
-	}
-	++_playhead_sub;
-
-	int beat_rate = project.samples_per_beat(editor_samples_per_second);
-	if (_playhead_sub > beat_rate) {
-		++_playhead;
-		_playhead_sub = 0;
-
-		play_notes_at_playhead(*this);
-	}
+void Instance::request_close() {
+	_close_requested = true;
 }
 
 void Instance::trigger_open() {
@@ -638,6 +614,88 @@ void Instance::trigger_export() {
 		{"All Files", "*"},
 	});
 	SDL_ShowSaveFileDialog(std::move(callback), window(), filters);
+}
+
+void Instance::set_overlay(std::function<void(ui::Context *)> overlay) {
+	_overlay = std::move(overlay);
+}
+
+void Instance::show_ui(ui::Context *ctx) {
+	SDL_FRect bounds = ctx->screen_bounds();
+	_ui_state.hovered = ui::ID::null;
+
+	if (_overlay != nullptr) {
+		_overlay(ctx);
+	}
+
+	constexpr int toolbar_height = 32;
+	SDL_FRect toolbar_bounds{0, 0, bounds.w, toolbar_height};
+
+	constexpr int side_pane_width = 200;
+	SDL_FRect content_bounds{0, toolbar_height, bounds.w, float(bounds.h - toolbar_height)};
+	SDL_FRect side_pane_bounds{
+		content_bounds.x,
+		content_bounds.y,
+		side_pane_width,
+		content_bounds.h
+	};
+	SDL_FRect piano_roll_bounds{
+		content_bounds.x + side_pane_width,
+		content_bounds.y,
+		content_bounds.w - side_pane_width,
+		content_bounds.h
+	};
+
+	ui::toolbar(ctx, toolbar_bounds);
+	_side_pane.show(ctx, side_pane_bounds);
+	_piano_roll.show(ctx, piano_roll_bounds);
+
+	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
+	SDL_RenderClear(renderer());
+
+	if ((_held_buttons & SDL_BUTTON_LEFT) == 0) {
+		_ui_state.active = ui::ID::null;
+	}
+}
+
+void Instance::update_sound() {
+	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
+	if (queued < editor_buffer_size) {
+		int needed = editor_buffer_size - queued;
+		static std::array<SampleInt, editor_buffer_size> samples;
+		samples.fill(0);
+
+		for (int i = 0; i < needed; ++i) {
+			for (ProjectChannel &channel : project.channels()) {
+				SampleInt next = channel.state.next_sample(editor_samples_per_second, channel.voice);
+				if (channel.muted) {
+					continue;
+				}
+
+				samples[i] = misc::add_saturating(samples[i], next);
+			}
+			const ProjectChannel &active_channel = project.active_channel();
+			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(editor_samples_per_second, active_channel.voice));
+			tick_playhead();
+		}
+
+		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(needed * sizeof(std::int16_t)));
+	}
+}
+
+void Instance::tick_playhead() {
+	if (!playing()) {
+		return;
+	}
+	++_playhead_sub;
+
+	int beat_rate = project.samples_per_beat(editor_samples_per_second);
+	if (_playhead_sub > beat_rate) {
+		++_playhead;
+		_playhead_sub = 0;
+
+		play_notes_at_playhead(*this);
+	}
 }
 
 void Instance::handle_save() {

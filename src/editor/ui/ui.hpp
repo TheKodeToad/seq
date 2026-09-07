@@ -101,6 +101,7 @@ struct FrameData {
 	SDL_FPoint mouse_pos;
 	SDL_FPoint mouse_motion;
 	SDL_FPoint mouse_wheel_motion;
+	SDL_FRect screen_bounds;
 };
 
 struct Theme {
@@ -155,6 +156,10 @@ public:
 		return _frame_data.mouse_wheel_motion;
 	}
 
+	SDL_FRect screen_bounds() const {
+		return _frame_data.screen_bounds;
+	}
+
 	bool button_held(int button) const {
 		return (_frame_data.held_buttons & SDL_BUTTON_MASK(button)) != 0;
 	}
@@ -170,6 +175,8 @@ public:
 	bool key_pressed(SDL_Scancode scancode) const {
 		return _frame_data.pressed_keys[scancode];
 	}
+
+	void block_input();
 
 	const Theme &theme() const {
 		return *_theme;
