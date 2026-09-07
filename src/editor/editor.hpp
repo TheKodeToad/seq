@@ -140,6 +140,8 @@ public:
 private:
 	void show_ui(ui::Context *ctx);
 
+	void handle_shortcuts(ui::Context *ctx);
+
 	void update_sound();
 
 	void tick_playhead();

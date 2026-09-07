@@ -336,6 +336,7 @@ bool Instance::render(Program *prg) {
 	};
 
 	update_sound();
+	handle_shortcuts(&ctx);
 
 	show_ui(&ctx);
 
@@ -348,30 +349,9 @@ bool Instance::render(Program *prg) {
 	SDL_SetRenderDrawColor(renderer(), 255, 255, 255, 255);
 	SDL_RenderPresent(renderer());
 
-	std::uint64_t post_frame_ms = SDL_GetTicks();
-
-	if (_last_fps_sample == 0) {
-		_last_fps_sample = post_frame_ms;
-	}
-
-	++_fps_counter;
-	if (SDL_GetTicks() - _last_fps_sample >= 1000) {
-		_last_fps_sample = post_frame_ms;
-		_fps = _fps_counter;
-		_fps_counter = 0;
-	}
-
 	if (_project_was_unsaved != project.has_unsaved_changes()) {
 		_project_was_unsaved = project.has_unsaved_changes();
 		update_title();
-	}
-
-	if (ctx.key_pressed(SDL_SCANCODE_SPACE)) {
-		if (playing()) {
-			pause();
-		} else {
-			play();
-		}
 	}
 
 	for (std::size_t i = 0; i < 9; ++i) {
@@ -389,6 +369,19 @@ bool Instance::render(Program *prg) {
 		_mouse_pos = {-1, -1};
 	}
 	_mouse_wheel_motion = {0, 0};
+
+	std::uint64_t post_frame_ms = SDL_GetTicks();
+
+	if (_last_fps_sample == 0) {
+		_last_fps_sample = post_frame_ms;
+	}
+
+	++_fps_counter;
+	if (SDL_GetTicks() - _last_fps_sample >= 1000) {
+		_last_fps_sample = post_frame_ms;
+		_fps = _fps_counter;
+		_fps_counter = 0;
+	}
 	return true;
 }
 
@@ -655,6 +648,38 @@ void Instance::show_ui(ui::Context *ctx) {
 
 	if ((_held_buttons & SDL_BUTTON_LEFT) == 0) {
 		_ui_state.active = ui::ID::null;
+	}
+}
+
+void Instance::handle_shortcuts(ui::Context *ctx) {
+	if (ctx->key_pressed(SDL_SCANCODE_SPACE)) {
+		if (playing()) {
+			pause();
+		} else {
+			play();
+		}
+	}
+
+	if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
+		if (ctx->key_pressed(SDL_SCANCODE_Z)) {
+			if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
+				if (project.can_redo()) {
+					project.redo();
+				}
+			} else {
+				if (project.can_undo()) {
+					project.undo();
+				}
+			}
+		} else if (ctx->key_pressed(SDL_SCANCODE_S)) {
+			if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
+				trigger_save_as();
+			} else {
+				trigger_save();
+			}
+		} else if (ctx->key_pressed(SDL_SCANCODE_O)) {
+			trigger_open();
+		}
 	}
 }
 
