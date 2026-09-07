@@ -583,7 +583,7 @@ void PianoRoll::replace_preview_key(ChannelState &channel, KeyIndex key) {
 	if (!_playing_preview_key || key != _preview_key) {
 		clear_preview_key(channel);
 
-		channel.press_key(key, .1, 0);
+		channel.press_key(key, -1);
 		_preview_key = key;
 		_playing_preview_key = true;
 	}

@@ -34,7 +34,7 @@ std::vector<SampleInt> export_samples(const Project &project, int samples_per_se
 					continue;
 				}
 
-				state.press_key(note.key, 0.1F, samples_per_beat * note.duration);
+				state.press_key(note.key, samples_per_beat * note.duration);
 			}
 		}
 

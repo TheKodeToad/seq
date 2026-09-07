@@ -33,9 +33,10 @@ static SampleInt triangle_wave(SampleInt amp, double interval, int pressed_time)
 	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
 }
 
-SampleInt Voice::sample(SampleInt amp, double freq, int samples_per_sec, int pressed_time) const {
+SampleInt Voice::sample(double freq, int samples_per_sec, int pressed_time) const {
 	double interval = samples_per_sec / freq;
 
+	auto amp = SampleInt(std::numeric_limits<SampleInt>::max() * (float(volume) / 1000.0));
 	switch (type) {
 	case VoiceType::pulse:
 		return pulse_wave(amp, interval, duty_cycle / 100.0, pressed_time);
@@ -55,41 +56,38 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 
 	for (auto i = KeyIndex(0); i <= key_index_max; ++i) {
 		const auto &key_state = _key_states[std::size_t(i)];
-		if (key_state.volume == 0) {
+		if (key_state.duration == 0) {
 			continue;
 		}
 
 		const Key &key = key_by_index(i);
 
 		int pressed_time = _sample_counter - key_state.pressed_at;
-		if (key_state.duration != 0 && pressed_time >= key_state.duration) {
+		if (key_state.duration != -1 && pressed_time >= key_state.duration) {
 			continue;
 		}
 
-		auto amp = SampleInt(SampleIntLimits::max() * key_state.volume);
-
-		SampleInt sample = voice.sample(amp, 440 * key.freq_factor, samples_per_sec, _sample_counter);
+		SampleInt sample = voice.sample(440 * key.freq_factor, samples_per_sec, _sample_counter);
 		result = misc::add_saturating(result, sample);
 	}
 
 	return result;
 }
 
-void ChannelState::press_key(KeyIndex idx, float volume, int duration) {
+void ChannelState::press_key(KeyIndex idx, int duration) {
 	_key_states[std::size_t(idx)] = KeyState{
-		.volume = volume,
 		.pressed_at = _sample_counter,
 		.duration = duration,
 	};
 }
 
 void ChannelState::release_key(KeyIndex idx) {
-	_key_states[std::size_t(idx)].volume = 0;
+	_key_states[std::size_t(idx)].duration = 0;
 }
 
 void ChannelState::release_all() {
 	for (auto &key : _key_states) {
-		key.volume = 0;
+		key.duration = 0;
 	}
 }
 } // namespace seq

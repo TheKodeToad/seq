@@ -342,7 +342,7 @@ bool Instance::render(Program *prg) {
 
 	ctx.draw_to(renderer());
 
-	if (SDL_GetWindowFlags(window()) & SDL_WINDOW_MOUSE_FOCUS) {
+	if ((SDL_GetWindowFlags(window()) & SDL_WINDOW_MOUSE_FOCUS) != 0) {
 		SDL_SetCursor(prg->system_cursor(ctx.cursor()));
 	}
 
@@ -434,7 +434,7 @@ static void play_notes_at_playhead(Instance &inst) {
 				continue;
 			}
 
-			channel.state.press_key(note.key, 0.1, beat_rate * note.duration);
+			channel.state.press_key(note.key, beat_rate * note.duration);
 		}
 	}
 }

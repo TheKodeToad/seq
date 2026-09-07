@@ -221,6 +221,28 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 	y += voice_button_size + spacing_base * 2;
 
+	ctx->draw(DrawText{
+		.engine = ctx->inst()->text_engine(),
+		.font = ctx->prg()->ui_font(),
+		.text = "Volume:",
+		.pos = SDL_Point{int(bounds.x + padding), int(y)},
+		.color = ctx->theme().fg,
+	});
+
+	y += float(TTF_GetFontHeight(ctx->prg()->ui_font())) + spacing_base;
+
+	static const auto volume_slider_id = UNIQUE_ID;
+	SDL_FRect volume_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
+	int volume = slider(ctx, volume_slider_id, volume_bounds, channel.voice.volume, 1, 100, "%");
+
+	if (ctx->state()->active != volume_slider_id && volume != channel.voice.volume) {
+		Voice new_voice = channel.voice;
+		new_voice.volume = std::uint8_t(volume);
+		channel.update_voice(ctx->inst()->project, new_voice);
+	}
+
+	y += button_size_normal + spacing_base * 2;
+
 	if (channel.voice.type == VoiceType::pulse) {
 		ctx->draw(DrawText{
 			.engine = ctx->inst()->text_engine(),
@@ -232,12 +254,12 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 		y += float(TTF_GetFontHeight(ctx->prg()->ui_font())) + spacing_base;
 
-		static const auto slider_id = UNIQUE_ID;
+		static const auto duty_cycle_slider_id = UNIQUE_ID;
 		SDL_FRect duty_cycle_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
-		int duty_cycle = slider(ctx, slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, "%");
+		int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, "%");
 
 		// HACK: apply on release
-		if (ctx->state()->active != slider_id && duty_cycle != channel.voice.duty_cycle) {
+		if (ctx->state()->active != duty_cycle_slider_id && duty_cycle != channel.voice.duty_cycle) {
 			Voice new_voice = channel.voice;
 			new_voice.duty_cycle = std::uint8_t(duty_cycle);
 			channel.update_voice(ctx->inst()->project, new_voice);

@@ -27,13 +27,14 @@ struct Voice {
 	// NOTE: properties are not mutually exclusive to avoid them being discarded when switching type
 	// duty_cycle holds the pulse wave duty cycle, as a percent.
 	std::uint8_t duty_cycle = 50;
+	std::uint8_t volume = 100;
 
-	SampleInt sample(SampleInt amp, double freq, int samples_per_sec, int pressed_time) const;
+	SampleInt sample(double freq, int samples_per_sec, int pressed_time) const;
 };
 
 class ChannelState {
 public:
-	void press_key(KeyIndex idx, float volume, int duration);
+	void press_key(KeyIndex idx, int duration);
 
 	void release_key(KeyIndex idx);
 
@@ -43,7 +44,6 @@ public:
 
 private:
 	struct KeyState {
-		float volume;
 		int pressed_at;
 		int duration;
 	};
