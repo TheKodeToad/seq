@@ -194,16 +194,14 @@ Instance::~Instance() {
 }
 
 misc::Result<misc::Unit, std::string> Instance::init() {
-	SDL_Window *window = SDL_CreateWindow("seq", 800, 600, SDL_WINDOW_RESIZABLE);
-	if (window == nullptr) {
+	SDL_Window *window = nullptr;
+	SDL_Renderer *renderer = nullptr;
+	bool ok = SDL_CreateWindowAndRenderer("seq", 800, 600, SDL_WINDOW_RESIZABLE, &window, &renderer);
+	if (!ok) {
 		return misc::err(fmt::format("failed to create window: {}", SDL_GetError()));
 	}
-	_window.reset(window);
 
-	SDL_Renderer *renderer = SDL_CreateRenderer(window, nullptr);
-	if (renderer == nullptr) {
-		return misc::err(fmt::format("failed to create renderer: {}", SDL_GetError()));
-	}
+	_window.reset(window);
 	_renderer.reset(renderer);
 
 	SDL_SetRenderVSync(renderer, 1);
