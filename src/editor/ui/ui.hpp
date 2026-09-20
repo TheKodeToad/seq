@@ -23,7 +23,7 @@ class Program;
 class Instance;
 } // namespace seq::editor
 
-#define UNIQUE_SEQ_EDITOR_UI_ID                seq::editor::ui::ID{std::uintptr_t(__FILE__ "\0editor_ui_id_" UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(__COUNTER__)), 0}
+#define UNIQUE_SEQ_EDITOR_UI_ID                seq::editor::ui::ID{std::uintptr_t(__FILE__ "\0editor_ui_id_" UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(__LINE__)), 0}
 #define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY_(x)  UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x)
 #define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x) #x
 
