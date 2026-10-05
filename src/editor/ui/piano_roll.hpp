@@ -76,10 +76,8 @@ private:
 	int _x_scroll = 0;
 	// _y_scroll is the vertical scroll from the bottom.
 	int _y_scroll = _y_scale * 12 * 4;
-	double _x_scale_anim = _x_scale;
 	double _x_scroll_anim = _x_scroll;
 	double _y_scroll_anim = _y_scroll;
-	int _target_x_scale = _x_scale;
 	int _target_x_scroll = _x_scroll;
 	int _target_y_scroll = _y_scroll;
 

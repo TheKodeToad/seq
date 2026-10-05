@@ -97,8 +97,8 @@ void PianoRoll::update_header(Context *ctx, SDL_FRect bounds, float playhead_off
 void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds) {
 	if (hovering_rect(ctx->mouse_pos(), bounds)) {
 		if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
-			_target_x_scale += int((ctx->mouse_wheel_motion().x + ctx->mouse_wheel_motion().y) * 5);
-			_target_x_scale = std::max(_target_x_scale, 5);
+			_x_scale += int((ctx->mouse_wheel_motion().x + ctx->mouse_wheel_motion().y) * 5);
+			_x_scale = std::max(_x_scale, 5);
 		} else {
 			auto scroll_x = int(ctx->mouse_wheel_motion().x * 50);
 			auto scroll_y = int(ctx->mouse_wheel_motion().y * -50);
@@ -113,16 +113,25 @@ void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds) {
 		}
 
 		if (ctx->button_held(SDL_BUTTON_MIDDLE)) {
-			_target_x_scroll -= int(ctx->mouse_motion().x);
-			_target_y_scroll += int(ctx->mouse_motion().y);
+			auto dx = int(ctx->mouse_motion().x);
+			auto dy = int(ctx->mouse_motion().y);
+			// NOTE: bypass animation
+			_target_x_scroll -= dx;
+			_x_scroll_anim -= dx;
+			_target_y_scroll += dy;
+			_y_scroll_anim += dy;
 		}
 	}
 
+	// NOTE: the animated value can go out of bounds too if animation is bypassed (like with middle-click-and-drag)
 	_target_x_scroll = std::max(_target_x_scroll, 0);
+	_x_scroll_anim = std::max(_x_scroll_anim, 0.0);
 	_target_y_scroll = std::max(_target_y_scroll, 0);
+	_y_scroll_anim = std::max(_y_scroll_anim, 0.0);
 
 	auto max_y_scroll = int(float(_y_scale * (int(key_index_max) + 1)) - bounds.h);
 	_target_y_scroll = std::min(_target_y_scroll, max_y_scroll);
+	_y_scroll_anim = std::min(_y_scroll_anim, double(max_y_scroll));
 
 	auto step_scroll = [](double current, double target, double delta) {
 		// https://stackoverflow.com/a/2666355
@@ -134,9 +143,6 @@ void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds) {
 	_y_scroll_anim = step_scroll(_y_scroll_anim, _target_y_scroll, ctx->delta_time());
 	_x_scroll = int(std::round(_x_scroll_anim));
 	_y_scroll = int(std::round(_y_scroll_anim));
-
-	_x_scale_anim = step_scroll(_x_scale_anim, _target_x_scale, ctx->delta_time());
-	_x_scale = int(std::round(_x_scale_anim));
 }
 
 constexpr int piano_roll_note_resize_zone = 8;
