@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <vector>
 
 #include "../sdl_util.hpp"
 #include "src/core/key.hpp"
@@ -32,6 +33,10 @@ private:
 
 	void update_grid(Context *ctx, SDL_FRect bounds);
 
+	void commit_floating_note(Context *ctx);
+
+	void commit_moved_selection(Context *ctx);
+
 	void render_keys(Context *ctx, SDL_FRect bounds, SDL_FRect outer_bounds);
 
 	void render_header(Context *ctx, SDL_FRect bounds, float playhead_offset) const;
@@ -44,9 +49,11 @@ private:
 
 	float playhead_x(float playhead) const;
 
-	int hovered_col(float mouse_x, SDL_FRect bounds) const;
+	SDL_FPoint screen_pos_to_grid_pos(SDL_FPoint pos, SDL_FRect bounds) const;
 
-	int hovered_row(float mouse_y, SDL_FRect bounds) const;
+	SDL_Point screen_pos_cell(SDL_FPoint pos, SDL_FRect bounds) const;
+
+	SDL_Point grid_pos_cell(SDL_FPoint pos) const;
 
 	template <typename T>
 	void for_each_col(SDL_FRect bounds, const T &func) const;
@@ -55,7 +62,7 @@ private:
 	void for_each_row(SDL_FRect bounds, const T &func) const;
 
 	template <typename T>
-	void for_each_note_col(SDL_FRect bounds, const ProjectChannel &channel, const T &func) const;
+	void for_each_note_col(SDL_FRect bounds, const T &func) const;
 
 	void replace_preview_key(ChannelState &channel, KeyIndex key);
 
@@ -96,6 +103,13 @@ private:
 	KeyIndex _floating_note_source_key = KeyIndex(0);
 	int _floating_note_drag_origin = 0;
 	bool _floating_note_extent_changed = false;
+	
+	bool _casting_selection = false;
+	SDL_Point _cast_selection_origin{};
+	SDL_Rect _selection{};
+	bool _moving_selection = false;
+	SDL_Point _selection_drag_origin{};
+	SDL_Point _selection_offset{};
 
 	std::array<UniqueSDLPtr<TTF_Text>, std::size_t(key_index_max) + 1> _key_text_cache{};
 };

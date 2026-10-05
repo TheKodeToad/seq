@@ -2,6 +2,7 @@
 #include <fstream>
 #include <variant>
 
+#include <SDL3/SDL.h>
 #include <fmt/base.h>
 
 #include "project.hpp"
@@ -11,7 +12,7 @@ namespace {
 struct CreateChannel {
 	std::size_t idx;
 
-	void apply(Project &project) const {
+	static void apply(Project &project) {
 		project.create_channel_untracked();
 	}
 
@@ -97,6 +98,38 @@ struct UpdateVoice {
 		channel.voice = old_voice;
 	}
 };
+
+struct MoveRegion {
+	std::size_t channel_idx;
+	SDL_Rect source;
+	SDL_Point target;
+	std::vector<ProjectChannel::Column> old_target_columns;
+
+	void apply(Project &project) {
+		ProjectChannel &channel = project.channels()[channel_idx];
+
+		assert(old_target_columns.empty());
+		old_target_columns.reserve(source.w);
+		for (std::size_t col = 0; col < std::size_t(source.w); ++col) {
+			old_target_columns.push_back(channel.notes_starting_at(target.x + col));
+		}
+
+		channel.move_region_untracked(source, target);
+	}
+
+	void rollback(Project &project) {
+		ProjectChannel &channel = project.channels()[channel_idx];
+		channel.move_region_untracked(
+			SDL_Rect{target.x, target.y, source.w, source.h},
+			SDL_Point{source.x, source.y}
+		);
+
+		for (std::size_t col = 0; col < std::size_t(source.w); ++col) {
+			channel.overwrite_column_untracked(target.x + col, old_target_columns[col]);
+		}
+		old_target_columns = std::vector<ProjectChannel::Column>{};
+	}
+};
 } // namespace
 
 using AnyAction = std::variant<
@@ -105,7 +138,8 @@ using AnyAction = std::variant<
 	CreateNote,
 	DeleteNote,
 	UpdateNote,
-	UpdateVoice>;
+	UpdateVoice,
+	MoveRegion>;
 
 class Project::Action : public AnyAction {
 public:
@@ -227,7 +261,7 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 
 	auto write_result = write_sequence_header(
 		SequenceHeader{
-			.version_major = 0, // it doesn't matter (it's a shame we can't omit this in C++ (or maybe we can))
+			.version_major = 0, // it doesn't matter (shuttup warnings)
 			.bpm = std::uint16_t(bpm),
 			.channels = std::move(channels),
 		},
@@ -358,7 +392,7 @@ ProjectChannel &Project::active_channel() {
 }
 
 ProjectChannel &Project::insert_channel_untracked(std::size_t idx) {
-	ProjectChannel &result = *_channels.emplace(_channels.begin() + idx);
+	ProjectChannel &result = *_channels.emplace(_channels.begin() + std::ptrdiff_t(idx));
 
 	if (_active_channel_idx >= idx) {
 		++_active_channel_idx;
@@ -376,7 +410,7 @@ void Project::delete_channel(std::size_t idx) {
 }
 
 void Project::delete_channel_untracked(std::size_t idx) {
-	_channels.erase(_channels.begin() + idx);
+	_channels.erase(_channels.begin() + std::ptrdiff_t(idx));
 
 	if (_channels.size() == 0) {
 		create_channel_untracked();
@@ -400,7 +434,7 @@ bool Project::set_solo_channel(std::size_t idx) {
 		}
 		channel.muted = should_mute;
 	}
-	
+
 	return changed;
 }
 
@@ -414,9 +448,8 @@ void ProjectChannel::update_voice(Project &project, Voice voice) {
 	Voice old_voice = std::move(this->voice);
 	this->voice = voice;
 
-	auto idx = std::size_t(this - project.channels().data());
 	project.push_action(UpdateVoice{
-		.channel_idx = idx,
+		.channel_idx = index_within(project),
 		.old_voice = old_voice,
 		.new_voice = std::move(voice),
 	});
@@ -439,9 +472,8 @@ bool ProjectChannel::create_note(Project &project, std::size_t col, SequenceNote
 		return false;
 	}
 
-	auto idx = std::size_t(this - project.channels().data());
 	project.push_action(CreateNote{
-		.channel_idx = idx,
+		.channel_idx = index_within(project),
 		.start_col = col,
 		.note = note,
 	});
@@ -472,12 +504,10 @@ bool ProjectChannel::create_note_untracked(std::size_t col, SequenceNote note) {
 }
 
 std::pair<SequenceNote, bool> ProjectChannel::delete_note(Project &project, std::size_t start_col, KeyIndex idx) {
-	auto channel_idx = std::size_t(this - project.channels().data());
-
 	auto [note, removed] = delete_note_untracked(start_col, idx);
 	if (removed) {
 		project.push_action(DeleteNote{
-			.channel_idx = channel_idx,
+			.channel_idx = index_within(project),
 			.start_col = start_col,
 			.note = note,
 		});
@@ -514,13 +544,96 @@ void ProjectChannel::update_note(
 	auto [removed_note, ok] = delete_note_untracked(source_col, source_key);
 	create_note_untracked(target_col, target_props);
 
-	auto idx = std::size_t(this - project.channels().data());
 	project.push_action(UpdateNote{
-		.channel_idx = idx,
+		.channel_idx = index_within(project),
 		.source_col = source_col,
 		.source_note = removed_note,
 		.target_col = target_col,
 		.target_note = target_props,
 	});
 }
+
+void ProjectChannel::overwrite_column_untracked(std::size_t col, Column notes) {
+	if (col >= _grid.size()) {
+		bool empty = true;
+		for (const SequenceNote &note : notes) {
+			if (note.duration != 0) {
+				empty = false;
+			}
+		}
+		if (empty) {
+			return;
+		}
+
+		_grid.resize(col + 1);
+	}
+
+	_grid[col] = notes;
+}
+
+void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point target) {
+	assert(source.w >= 0);
+
+	std::vector<Column> old_target_columns;
+	old_target_columns.reserve(source.w);
+	for (std::size_t col = 0; col < std::size_t(source.w); ++col) {
+		old_target_columns.push_back(notes_starting_at(target.x + col));
+	}
+
+	move_region_untracked(source, target);
+
+	project.push_action(MoveRegion{
+		.channel_idx = index_within(project),
+		.source = source,
+		.target = target,
+		.old_target_columns = old_target_columns,
+	});
+}
+
+void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
+	if (source.w == 0 || source.h == 0) {
+		return;
+	}
+	assert(source.w >= 0 && source.h >= 0);
+	assert(valid_key_index(source.y) && valid_key_index(source.y + source.h - 1));
+	assert(valid_key_index(target.y) && valid_key_index(target.y + source.h - 1));
+
+	// NOTE: if we're moving to the right, we need to copy from right-to-left to avoid notes being processed multiple times
+	bool reverse = target.x > source.x;
+
+	for (std::size_t i = 0; i < std::size_t(source.w); ++i) {
+		std::size_t col = reverse
+			? source.w - 1 - i
+			: i;
+
+		std::size_t source_col = source.x + col;
+
+		if (source_col >= _grid.size()) {
+			continue;
+		}
+
+		Column notes = notes_starting_at(source_col);
+		_grid[source_col] = {};
+		for (const SequenceNote &note : notes) {
+			if (note.duration == 0) {
+				continue;
+			}
+
+			if (int(note.key) < source.y || int(note.key) >= source.y + source.h) {
+				continue;
+			}
+
+			std::size_t target_col = target.x + col;
+			SequenceNote target_note = note;
+			target_note.key = KeyIndex(int(note.key) + (target.y - source.y));
+
+			create_note_untracked(target_col, target_note);
+		}
+	}
+}
+
+std::size_t ProjectChannel::index_within(const Project &project) const {
+	return std::size_t(this - project.channels().data());
+}
+
 } // namespace seq::editor

@@ -73,6 +73,8 @@ void Context::draw_to(SDL_Renderer *renderer) {
 	std::vector<DrawCommand> commands = std::move(_commands);
 	_commands.clear();
 
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+
 	assert(_clips.empty());
 
 	for (std::size_t i = commands.size(); i-- > 0;) {

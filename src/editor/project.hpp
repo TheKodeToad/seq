@@ -10,6 +10,9 @@
 #include "src/core/sequence.hpp"
 #include "src/core/sound.hpp"
 
+struct SDL_Point;
+struct SDL_Rect;
+
 namespace seq::editor {
 class Project;
 class ProjectChannel;
@@ -115,6 +118,7 @@ private:
 	std::vector<ProjectChannel> _channels;
 	std::size_t _active_channel_idx = 0;
 };
+
 // ProjectChannel represents a channel in a project, as well as the in-editor state.
 class ProjectChannel {
 public:
@@ -149,6 +153,12 @@ public:
 		SequenceNote target_props
 	);
 
+	void overwrite_column_untracked(std::size_t col, Column notes);
+
+	void move_region(Project &project, SDL_Rect source, SDL_Point target);
+
+	void move_region_untracked(SDL_Rect source, SDL_Point target);
+
 	struct Snapshot {
 		Voice voice;
 		std::vector<Column> grid;
@@ -164,6 +174,8 @@ public:
 	}
 
 private:
+	std::size_t index_within(const Project &project) const;
+
 	std::vector<Column> _grid;
 };
 } // namespace seq::editor

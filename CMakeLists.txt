@@ -32,6 +32,9 @@ set(EDITOR_RESOURCES
 	icon_play.png
 	icon_playhead_stem.png
 	icon_rewind.png
+	icon_selection_clear.png
+	icon_selection_duration.png
+	icon_selection_move.png
 	icon_wave_pulse.png
 	icon_wave_saw.png
 	icon_wave_sine.png
