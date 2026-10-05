@@ -70,8 +70,8 @@ private:
 
 	TTF_Text *make_key_text(Context *ctx, KeyIndex idx, const Key &key);
 
-	int _x_scale = 15;
-	int _y_scale = 15;
+	int _x_scale = 20;
+	int _y_scale = 20;
 	// _x_scroll is the horizontal scroll from the left.
 	int _x_scroll = 0;
 	// _y_scroll is the vertical scroll from the bottom.

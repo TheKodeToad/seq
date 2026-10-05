@@ -139,7 +139,7 @@ void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds) {
 	_x_scale = int(std::round(_x_scale_anim));
 }
 
-constexpr int piano_roll_note_resize_zone = 6;
+constexpr int piano_roll_note_resize_zone = 8;
 
 static SDL_FRect piano_roll_note_resize_zone_left(SDL_FRect note_bounds) {
 	return SDL_FRect{
@@ -635,7 +635,7 @@ void PianoRoll::render_note(Context *ctx, SDL_FRect bounds, int row, bool active
 	constexpr SDL_Color active_color{255, 255, 255, 255};
 
 	constexpr float handle_padding = 2;
-	constexpr float handle_width = 2;
+	constexpr float handle_width = 3;
 
 	constexpr int min_width_for_label = 34;
 	if (valid_key_index(row) && bounds.w >= min_width_for_label) {
