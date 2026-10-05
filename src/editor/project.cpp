@@ -595,17 +595,12 @@ void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
 		return;
 	}
 	assert(source.w >= 0 && source.h >= 0);
-	assert(valid_key_index(source.y) && valid_key_index(source.y + source.h - 1));
-	assert(valid_key_index(target.y) && valid_key_index(target.y + source.h - 1));
 
 	// NOTE: if we're moving to the right, we need to copy from right-to-left to avoid notes being processed multiple times
 	bool reverse = target.x > source.x;
 
 	for (std::size_t i = 0; i < std::size_t(source.w); ++i) {
-		std::size_t col = reverse
-			? source.w - 1 - i
-			: i;
-
+		std::size_t col = reverse ? source.w - 1 - i : i;
 		std::size_t source_col = source.x + col;
 
 		if (source_col >= _grid.size()) {
@@ -620,12 +615,19 @@ void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
 			}
 
 			if (int(note.key) < source.y || int(note.key) >= source.y + source.h) {
+				create_note_untracked(source_col, note);
 				continue;
 			}
 
 			std::size_t target_col = target.x + col;
 			SequenceNote target_note = note;
-			target_note.key = KeyIndex(int(note.key) + (target.y - source.y));
+
+			int new_row = int(note.key) + (target.y - source.y);
+			if (!valid_key_index(new_row)) {
+				continue;
+			}
+
+			target_note.key = KeyIndex(new_row);
 
 			create_note_untracked(target_col, target_note);
 		}
