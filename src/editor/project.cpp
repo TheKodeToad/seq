@@ -623,6 +623,11 @@ void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
 				continue;
 			}
 
+			if (target.x < 0 && std::size_t(-target.x) > col) {
+				// it's going off the left...
+				continue;
+			}
+
 			std::size_t target_col = target.x + col;
 			SequenceNote target_note = note;
 
