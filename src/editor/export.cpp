@@ -39,7 +39,15 @@ std::vector<SampleInt> export_samples(const Project &project, int samples_per_se
 		}
 
 		if (done_columns) {
-			break;
+			bool none_playing = true;
+			for (const ChannelState &state : states) {
+				if (state.any_playing()) {
+					none_playing = false;
+				}
+			}
+			if (none_playing) {
+				break;
+			}
 		}
 
 		for (int sample_count = 0; sample_count < samples_per_beat; ++sample_count) {

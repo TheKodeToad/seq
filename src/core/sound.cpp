@@ -58,16 +58,11 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 
 	for (auto i = KeyIndex(0); i <= key_index_max; ++i) {
 		const auto &key_state = _key_states[std::size_t(i)];
-		if (key_state.duration == 0) {
+		if (!should_play(key_state)) {
 			continue;
 		}
 
 		const Key &key = key_by_index(i);
-
-		int pressed_time = _sample_counter - key_state.pressed_at;
-		if (key_state.duration != -1 && pressed_time >= key_state.duration) {
-			continue;
-		}
 
 		SampleInt sample = voice.sample(440 * key.freq_factor, samples_per_sec, _sample_counter);
 		result = misc::add_saturating(result, sample);
@@ -91,5 +86,27 @@ void ChannelState::release_all() {
 	for (auto &key : _key_states) {
 		key.duration = 0;
 	}
+}
+
+bool ChannelState::any_playing() const {
+	for (const KeyState &state : _key_states) {
+		if (should_play(state)) {
+			return true;
+		}
+	}
+	
+	return false;
+}
+
+bool ChannelState::should_play(const KeyState &state) const {
+	if (state.duration == 0) {
+		return false;
+	}
+	if (state.duration < 0) {
+		return true;
+	}
+	
+	int pressed_time = _sample_counter - state.pressed_at;
+	return pressed_time < state.duration;
 }
 } // namespace seq

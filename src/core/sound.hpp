@@ -34,19 +34,23 @@ struct Voice {
 
 class ChannelState {
 public:
+	SampleInt next_sample(int samples_per_sec, const Voice &voice);
+	
 	void press_key(KeyIndex idx, int duration);
 
 	void release_key(KeyIndex idx);
 
 	void release_all();
-
-	SampleInt next_sample(int samples_per_sec, const Voice &voice);
+	
+	bool any_playing() const;
 
 private:
 	struct KeyState {
 		int pressed_at;
 		int duration;
 	};
+
+	bool should_play(const KeyState &state) const;
 
 	int _sample_counter = 0;
 	std::array<KeyState, std::size_t(key_index_max) + 1> _key_states{};
