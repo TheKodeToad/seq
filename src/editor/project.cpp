@@ -525,11 +525,14 @@ std::pair<SequenceNote, bool> ProjectChannel::delete_note_untracked(std::size_t 
 		return {SequenceNote{}, false};
 	}
 
-	// TODO: shrink grid
 	for (auto &note : _grid[start_col]) {
 		if (note.key == idx) {
 			SequenceNote old_note = note;
 			note.duration = 0;
+	
+			if (start_col == _grid.size() - 1) {
+				trim();
+			}
 			return {old_note, true};
 		}
 	}
@@ -561,7 +564,8 @@ void ProjectChannel::update_note(
 }
 
 void ProjectChannel::overwrite_column_untracked(std::size_t col, Column notes) {
-	if (col >= _grid.size()) {
+	bool resize = col >= _grid.size();
+	if (resize) {
 		bool empty = true;
 		for (const SequenceNote &note : notes) {
 			if (note.duration != 0) {
@@ -576,6 +580,9 @@ void ProjectChannel::overwrite_column_untracked(std::size_t col, Column notes) {
 	}
 
 	_grid[col] = notes;
+	if (!resize && col == _grid.size() - 1) {
+		trim();
+	}
 }
 
 void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point target) {
@@ -648,10 +655,31 @@ void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
 			create_note_untracked(target_col, target_note);
 		}
 	}
+	
+	if (source.x + source.w - 1 >= _grid.size() && target.x < source.x) {
+		trim();
+	}
 }
 
 std::size_t ProjectChannel::index_within(const Project &project) const {
 	return std::size_t(this - project.channels().data());
+}
+
+void ProjectChannel::trim() {
+	while (!_grid.empty()) {
+		bool col_empty = true;
+		for (const SequenceNote &note : _grid.back()) {
+			if (note.duration != 0) {
+				col_empty = false;
+			}
+		}
+		
+		if (!col_empty) {
+			break;
+		}
+		_grid.pop_back();
+	}
+	
 }
 
 } // namespace seq::editor

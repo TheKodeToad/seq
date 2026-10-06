@@ -636,7 +636,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 
 	// grid lines
 
-	for_each_col(bounds, [&](float x, int) {
+	for_each_col(bounds, [&](float x, int col) {
 		if (x >= bounds.x) {
 			ctx->draw(DrawFilledRect{SDL_FRect{x, bounds.y, 1, bounds.h}, ctx->theme().piano_roll_grid});
 		}

@@ -175,6 +175,8 @@ public:
 
 private:
 	std::size_t index_within(const Project &project) const;
+	
+	void trim();
 
 	std::vector<Column> _grid;
 };
