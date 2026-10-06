@@ -12,6 +12,7 @@
 #include "piano_roll.hpp"
 #include "src/core/key.hpp"
 #include "src/misc/misc.hpp"
+#include "theme.hpp"
 #include "ui.hpp"
 
 namespace seq::editor::ui {
@@ -460,7 +461,7 @@ void PianoRoll::render_header(Context *ctx, SDL_FRect bounds, float playhead_off
 		ctx->theme().playhead,
 	});
 
-	ctx->draw(DrawFilledRect{bounds, ctx->theme().bg_deep});
+	ctx->draw(DrawFilledRect{bounds, ctx->theme().button_disabled});
 }
 
 void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {

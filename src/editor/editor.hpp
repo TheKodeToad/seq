@@ -19,6 +19,7 @@
 #include "src/misc/result.hpp"
 #include "ui/piano_roll.hpp"
 #include "ui/side_pane.hpp"
+#include "ui/theme.hpp"
 #include "ui/ui.hpp"
 
 union SDL_Event;

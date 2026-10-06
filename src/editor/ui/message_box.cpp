@@ -1,5 +1,6 @@
-#include "message_box.hpp"
 #include "../editor.hpp"
+#include "message_box.hpp"
+#include "theme.hpp"
 #include "ui.hpp"
 
 namespace seq::editor::ui {

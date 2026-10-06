@@ -7,6 +7,7 @@
 
 #include "../editor.hpp"
 #include "toolbar.hpp"
+#include "theme.hpp"
 #include "ui.hpp"
 
 namespace seq::editor::ui {
@@ -64,7 +65,7 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 		};
 		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx->bounds.x + spacing_base);
 
-		ctx->ui->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->ui->prg()->theme().bg_hover});
+		ctx->ui->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->ui->prg()->theme().button_hover});
 
 		ctx->ui->draw_on_top(DrawText{
 			ctx->ui->inst()->text_engine(),

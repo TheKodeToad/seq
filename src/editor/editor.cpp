@@ -57,26 +57,12 @@ int main(int argc, char **argv) {
 namespace seq::editor {
 misc::Result<misc::Unit, std::string> Program::init() {
 	_instances.reserve(128);
-
-	_theme = ui::Theme{
-		.bg = {30, 30, 30, 255},
-		.bg_hover = {60, 60, 60, 255},
-		.bg_pressed = {80, 80, 80, 255},
-		.bg_deep = {20, 20, 20, 255},
-		.fg = {255, 255, 255, 255},
-		.fg_faded = {150, 150, 150, 255},
-		.danger = {255, 0, 0, 255},
-		.danger_hover = {255, 80, 80, 255},
-		.danger_pressed = {255, 120, 120, 255},
-		.danger_disabled = {100, 0, 0, 255},
-		.playhead = {80, 255, 80, 255},
-		.piano_key = {255, 255, 255, 255},
-		.piano_key_hover = {230, 230, 230, 255},
-		.piano_key_sharp = {0, 0, 0, 255},
-		.piano_key_sharp_hover = {50, 50, 50, 255},
-		.piano_roll_bg = {50, 50, 50, 255},
-		.piano_roll_grid = {0, 0, 0, 255},
-	};
+	
+	auto dark_theme = EditorResData::get(EditorRes::theme_dark);
+	auto dark_theme_result = _theme.parse(dark_theme.content);
+	if (!dark_theme_result.is_ok()) {
+		return misc::err(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
+	}
 
 	for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i) {
 		SDL_Cursor *cursor = SDL_CreateSystemCursor(SDL_SystemCursor(i));

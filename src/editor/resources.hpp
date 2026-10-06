@@ -27,6 +27,7 @@ enum class EditorRes {
 	icon_wave_saw,
 	icon_wave_sine,
 	icon_wave_tri,
+	theme_dark,
 	end,
 };
 

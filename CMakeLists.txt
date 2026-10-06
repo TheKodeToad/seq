@@ -39,6 +39,7 @@ set(EDITOR_RESOURCES
 	icon_wave_saw.png
 	icon_wave_sine.png
 	icon_wave_tri.png
+	theme_dark.ini
 )
 set(EDITOR_RESOURCES_PREFIXED ${EDITOR_RESOURCES})
 list(TRANSFORM EDITOR_RESOURCES_PREFIXED PREPEND ${EDITOR_RES_DIR}/)
@@ -74,10 +75,14 @@ add_executable(seq
 	src/editor/ui/piano_roll.hpp
 	src/editor/ui/side_pane.cpp
 	src/editor/ui/side_pane.hpp
+	src/editor/ui/theme.cpp
+	src/editor/ui/theme.hpp
 	src/editor/ui/toolbar.cpp
 	src/editor/ui/toolbar.hpp
 	src/editor/ui/ui.cpp
 	src/editor/ui/ui.hpp
+	src/misc/ini.cpp
+	src/misc/ini.hpp
 	src/misc/io.cpp
 	src/misc/io.hpp
 	src/misc/misc.hpp
@@ -89,7 +94,7 @@ target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image f
 if(MSVC)
 	target_compile_options(seq PRIVATE /W4 /permissive-)
 else()
-	target_compile_options(seq PRIVATE -Wall -Wextra -pedantic-errors)
+	target_compile_options(seq PRIVATE -Wall -Wextra -pedantic-errors -Werror=switch)
 endif()
 
 option(ASAN "Use address sanitizer in Debug Builds" ON)

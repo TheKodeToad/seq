@@ -8,6 +8,7 @@
 #include "../editor.hpp"
 #include "../resources.hpp"
 #include "side_pane.hpp"
+#include "theme.hpp"
 #include "ui.hpp"
 
 namespace seq::editor::ui {
@@ -287,7 +288,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 	ctx->draw(DrawFilledRect{
 		.rect = bounds,
-		.color = ctx->theme().bg,
+		.color = ctx->theme().bg_alt,
 	});
 }
 } // namespace seq::editor::ui

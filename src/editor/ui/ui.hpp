@@ -28,6 +28,8 @@ class Instance;
 #define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x) #x
 
 namespace seq::editor::ui {
+struct Theme;
+	
 struct ID {
 	static const ID null;
 
@@ -102,17 +104,6 @@ struct FrameData {
 	SDL_FPoint mouse_motion;
 	SDL_FPoint mouse_wheel_motion;
 	SDL_FRect screen_bounds;
-};
-
-struct Theme {
-	SDL_Color bg{}, bg_hover{}, bg_pressed{}, bg_deep{};
-	SDL_Color fg{}, fg_faded{};
-	SDL_Color danger{}, danger_hover{}, danger_pressed{}, danger_disabled{};
-	SDL_Color playhead{};
-	SDL_Color piano_key{}, piano_key_hover{};
-	SDL_Color piano_key_sharp{}, piano_key_sharp_hover{};
-	SDL_Color piano_roll_bg{};
-	SDL_Color piano_roll_grid{};
 };
 
 constexpr int spacing_base = 4;

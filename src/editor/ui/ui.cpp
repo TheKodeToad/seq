@@ -5,6 +5,7 @@
 
 #include "../editor.hpp"
 #include "../sdl_util.hpp"
+#include "theme.hpp"
 #include "ui.hpp"
 
 namespace seq::editor::ui {
@@ -136,8 +137,8 @@ bool clickable(Context *ctx, ID id, SDL_FRect bounds) {
 ButtonPalette ButtonPalette::transparent(const Theme &theme) {
 	return ButtonPalette{
 		.normal = SDL_Color{},
-		.hover = theme.bg_hover,
-		.pressed = theme.bg_pressed,
+		.hover = theme.button_hover,
+		.pressed = theme.button_pressed,
 		.disabled = SDL_Color{},
 	};
 }
@@ -257,9 +258,9 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 	float fraction = float(current - min) / float(max - min);
 	SDL_FRect bar{inner.x, inner.y, inner.w * fraction, inner.h};
 
-	SDL_Color bar_color = ctx->theme().bg_hover;
+	SDL_Color bar_color = ctx->theme().button_hover;
 	if (ctx->state()->hovered == id || ctx->state()->active == id) {
-		bar_color = ctx->theme().bg_pressed;
+		bar_color = ctx->theme().button_pressed;
 	}
 	ctx->draw(DrawFilledRect{
 		.rect = bar,
@@ -268,7 +269,7 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 
 	ctx->draw(DrawFilledRect{
 		.rect = bounds,
-		.color = ctx->theme().bg_deep,
+		.color = ctx->theme().button_disabled,
 	});
 
 	return current;
