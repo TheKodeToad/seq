@@ -51,7 +51,7 @@ inline std::u8string_view char_to_u8_string_view(std::string_view view) {
 }
 
 template <typename TContainer, typename TItem>
-inline bool contains(const TContainer &haystack, const TItem &needle) {
+bool contains(const TContainer &haystack, const TItem &needle) {
 	for (const auto &item : haystack) {
 		if (item == needle) {
 			return true;
@@ -60,4 +60,16 @@ inline bool contains(const TContainer &haystack, const TItem &needle) {
 
 	return false;
 }
+
+template <typename TContainer, typename TItem>
+bool any(const TContainer &container, bool (TItem::*test)() const) {
+	for (const auto &item : container) {
+		if ((item.*test)()) {
+			return true;
+		}
+	}
+	
+	return false;
+}
 } // namespace seq::misc
+	

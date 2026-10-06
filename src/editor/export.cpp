@@ -56,18 +56,7 @@ std::vector<SampleInt> export_samples(const Project &project, int samples_per_se
 
 		play_beat();
 	}
-	while (true) {
-		bool any_playing = false;
-		for (const ChannelState &state : states) {
-			if (state.any_playing()) {
-				any_playing = true;
-			}
-		}
-		
-		if (!any_playing) {
-			break;
-		}
-		
+	while (misc::any(states, &ChannelState::any_playing)) {
 		play_beat();
 	}
 
