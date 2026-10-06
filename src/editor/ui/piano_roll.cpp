@@ -472,17 +472,31 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 
 	// playhead line
 
-	constexpr int playhead_thickness = 1;
-	float playhead_x = this->playhead_x(ctx->inst()->playhead_fractional());
+	auto draw_playhead = [&](float x, SDL_Color color) {
+		constexpr int playhead_thickness = 1;
+		float playhead_x = this->playhead_x(x);
 
-	if (playhead_x + playhead_thickness >= 0) {
-		SDL_FRect playhead_bounds{
-			bounds.x + float(playhead_x - playhead_thickness),
-			bounds.y,
-			playhead_thickness * 2,
-			bounds.h,
-		};
-		ctx->draw(DrawFilledRect{playhead_bounds, ctx->theme().playhead});
+		if (playhead_x + playhead_thickness >= 0) {
+			SDL_FRect playhead_bounds{
+				bounds.x + float(playhead_x - playhead_thickness),
+				bounds.y,
+				playhead_thickness * 2,
+				bounds.h,
+			};
+			ctx->draw(DrawFilledRect{playhead_bounds, color});
+		}
+	};
+	
+	draw_playhead(ctx->inst()->playhead_fractional(), ctx->theme().playhead);
+
+	if (_seeking && ctx->inst()->playing()) {
+		int hovered_col = screen_pos_cell(ctx->mouse_pos(), bounds).x;
+		hovered_col = std::max(hovered_col, 0);
+		
+		SDL_Color line_color = ctx->theme().playhead;
+		line_color.a /= 2;
+		draw_playhead(hovered_col, line_color);
+		
 	}
 
 	// selection rect
