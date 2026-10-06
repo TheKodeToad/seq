@@ -29,7 +29,7 @@ public:
 private:
 	void update_header(Context *ctx, SDL_FRect bounds, float playhead_offset);
 
-	void update_scroll(Context *ctx, SDL_FRect bounds);
+	void update_scroll(Context *ctx, SDL_FRect bounds, SDL_FRect grid_bounds);
 
 	void update_grid(Context *ctx, SDL_FRect bounds);
 

@@ -44,7 +44,7 @@ void PianoRoll::show(Context *ctx, SDL_FRect bounds) {
 		bounds.h - piano_roll_header_height
 	};
 
-	update_scroll(ctx, headerless_bounds);
+	update_scroll(ctx, headerless_bounds, piano_roll_grid_bounds(bounds));
 	update_header(ctx, piano_roll_header_bounds(bounds), piano_roll_keys_width);
 
 	update_grid(ctx, piano_roll_grid_bounds(bounds));
@@ -94,11 +94,35 @@ void PianoRoll::update_header(Context *ctx, SDL_FRect bounds, float playhead_off
 	}
 }
 
-void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds) {
+void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds, SDL_FRect grid_bounds) {
 	if (hovering_rect(ctx->mouse_pos(), bounds)) {
 		if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
-			_x_scale += int((ctx->mouse_wheel_motion().x + ctx->mouse_wheel_motion().y) * 5);
-			_x_scale = std::max(_x_scale, 5);
+			auto scale_change = int((ctx->mouse_wheel_motion().x + ctx->mouse_wheel_motion().y) * 5);
+			if (hovering_rect(ctx->mouse_pos(), grid_bounds)) {
+				int prev_x_scale = _x_scale;
+				_x_scale += scale_change;
+				_x_scale = std::max(_x_scale, 5);
+
+				auto change_factor = double(_x_scale) / double(prev_x_scale);
+				if (change_factor != 1) {
+					float mouse_offset = ctx->mouse_pos().x - grid_bounds.x;
+					float pivot = float(_x_scroll) + mouse_offset;
+					_target_x_scroll = (pivot * change_factor) - mouse_offset;
+					_x_scroll_anim = _target_x_scroll;
+				}
+			} else {
+				int prev_y_scale = _y_scale;
+				_y_scale += scale_change;
+				_y_scale = std::clamp(_y_scale, 10, 30);
+
+				auto change_factor = double(_y_scale) / double(prev_y_scale);
+				if (change_factor != 1) {
+					float mouse_offset = grid_bounds.y + grid_bounds.h - 1 - ctx->mouse_pos().y;
+					float pivot = float(_y_scroll) + mouse_offset;
+					_target_y_scroll = (pivot * change_factor) - mouse_offset;
+					_y_scroll_anim = _target_y_scroll;
+				}
+			}
 		} else {
 			auto scroll_x = int(ctx->mouse_wheel_motion().x * 50);
 			auto scroll_y = int(ctx->mouse_wheel_motion().y * -50);
