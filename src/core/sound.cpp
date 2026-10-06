@@ -47,6 +47,8 @@ SampleInt Voice::sample(double freq, int samples_per_sec, int pressed_time) cons
 	case VoiceType::triangle:
 		return triangle_wave(amp, interval, pressed_time);
 	}
+	
+	assert(false && "VoiceType not handled");
 }
 
 SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {

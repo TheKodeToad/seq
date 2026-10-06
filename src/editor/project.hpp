@@ -128,7 +128,7 @@ public:
 	bool muted = false;
 	ChannelState state;
 
-	void update_voice(Project &project, Voice voice);
+	void update_voice(Project &project, Voice new_voice);
 
 	static constexpr int max_column_notes = 16;
 	using Column = std::array<SequenceNote, max_column_notes>;

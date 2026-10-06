@@ -447,14 +447,14 @@ ProjectChannel::ProjectChannel() {
 #endif
 }
 
-void ProjectChannel::update_voice(Project &project, Voice voice) {
-	Voice old_voice = std::move(this->voice);
-	this->voice = voice;
+void ProjectChannel::update_voice(Project &project, Voice new_voice) {
+	Voice old_voice = std::move(voice);
+	voice = new_voice;
 
 	project.push_action(UpdateVoice{
 		.channel_idx = index_within(project),
 		.old_voice = old_voice,
-		.new_voice = std::move(voice),
+		.new_voice = std::move(new_voice),
 	});
 }
 

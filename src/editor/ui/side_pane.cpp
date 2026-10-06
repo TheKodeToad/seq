@@ -125,8 +125,8 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			&& ctx->button_pressed(SDL_BUTTON_MIDDLE)
 		) {
 			if (!project.set_solo_channel(i)) {
-				for (ProjectChannel &channel : project.channels()) {
-					channel.muted = false;
+				for (ProjectChannel &other_channel : project.channels()) {
+					other_channel.muted = false;
 				}
 			}
 		}

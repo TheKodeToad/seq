@@ -62,7 +62,7 @@ void SDL_ShowOpenFileDialog(
 		heap_cb,
 		window,
 		filters.data(),
-		filters.size(),
+		int(filters.size()),
 		default_loc,
 		allow_many
 	);
@@ -88,7 +88,7 @@ void SDL_ShowSaveFileDialog(
 		heap_cb,
 		window,
 		filters.data(),
-		filters.size(),
+		int(filters.size()),
 		default_loc
 	);
 }

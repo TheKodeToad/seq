@@ -97,7 +97,7 @@ bool export_wav(std::ofstream &out, const Project &project, int samples_per_sec)
 	}
 	// dwAvgBytesPerSec
 	std::size_t bytes_per_sec = samples_per_sec * sizeof(SampleInt);
-	if (!misc::write_little_endian<std::uint32_t>(out, bytes_per_sec)) {
+	if (!misc::write_little_endian(out, std::uint32_t(bytes_per_sec))) {
 		return false;
 	}
 
@@ -116,7 +116,8 @@ bool export_wav(std::ofstream &out, const Project &project, int samples_per_sec)
 	if (out.fail()) {
 		return false;
 	}
-	if (!misc::write_little_endian<std::uint32_t>(out, samples.size() * sizeof(SampleInt))) {
+	// FIXME: *maybe* check range
+	if (!misc::write_little_endian(out, std::uint32_t(samples.size() * sizeof(SampleInt)))) {
 		return false;
 	}
 
@@ -128,7 +129,7 @@ bool export_wav(std::ofstream &out, const Project &project, int samples_per_sec)
 
 	std::streampos final_size = out.tellp();
 	out.seekp(size_offset);
-	if (!misc::write_little_endian<std::uint32_t>(out, std::streamoff(final_size) - 8)) {
+	if (!misc::write_little_endian(out, std::uint32_t(final_size) - 8)) {
 		return false;
 	}
 

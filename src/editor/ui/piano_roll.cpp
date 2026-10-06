@@ -108,7 +108,7 @@ void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds, SDL_FRect grid_bou
 				if (change_factor != 1) {
 					float mouse_offset = ctx->mouse_pos().x - grid_bounds.x;
 					float pivot = float(_x_scroll) + mouse_offset;
-					_target_x_scroll = (pivot * change_factor) - mouse_offset;
+					_target_x_scroll = int((pivot * change_factor) - mouse_offset);
 					_x_scroll_anim = _target_x_scroll;
 				}
 			} else {
@@ -120,7 +120,7 @@ void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds, SDL_FRect grid_bou
 				if (change_factor != 1) {
 					float mouse_offset = grid_bounds.y + grid_bounds.h - 1 - ctx->mouse_pos().y;
 					float pivot = float(_y_scroll) + mouse_offset;
-					_target_y_scroll = (pivot * change_factor) - mouse_offset;
+					_target_y_scroll = int((pivot * change_factor) - mouse_offset);
 					_y_scroll_anim = _target_y_scroll;
 				}
 			}
