@@ -48,6 +48,8 @@ struct SequenceNote {
 
 	KeyIndex key;
 	Duration duration;
+	
+	bool operator ==(const SequenceNote &) const = default;
 };
 
 struct SequenceEvent {

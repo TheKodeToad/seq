@@ -544,6 +544,10 @@ void ProjectChannel::update_note(
 	auto [removed_note, ok] = delete_note_untracked(source_col, source_key);
 	create_note_untracked(target_col, target_props);
 
+	if (removed_note == target_props && source_col == target_col) {
+		return;
+	}
+
 	project.push_action(UpdateNote{
 		.channel_idx = index_within(project),
 		.source_col = source_col,
