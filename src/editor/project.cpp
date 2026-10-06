@@ -1,5 +1,6 @@
 #include <cassert>
 #include <fstream>
+#include <utility>
 #include <variant>
 
 #include <SDL3/SDL.h>
@@ -103,14 +104,18 @@ struct MoveRegion {
 	std::size_t channel_idx;
 	SDL_Rect source;
 	SDL_Point target;
+	std::vector<ProjectChannel::Column> old_source_columns;
 	std::vector<ProjectChannel::Column> old_target_columns;
 
 	void apply(Project &project) {
 		ProjectChannel &channel = project.channels()[channel_idx];
 
+		assert(old_source_columns.empty());
 		assert(old_target_columns.empty());
+		old_source_columns.reserve(source.w);
 		old_target_columns.reserve(source.w);
 		for (std::size_t col = 0; col < std::size_t(source.w); ++col) {
+			old_source_columns.push_back(channel.notes_starting_at(source.x + col));
 			old_target_columns.push_back(channel.notes_starting_at(target.x + col));
 		}
 
@@ -119,14 +124,12 @@ struct MoveRegion {
 
 	void rollback(Project &project) {
 		ProjectChannel &channel = project.channels()[channel_idx];
-		channel.move_region_untracked(
-			SDL_Rect{target.x, target.y, source.w, source.h},
-			SDL_Point{source.x, source.y}
-		);
 
 		for (std::size_t col = 0; col < std::size_t(source.w); ++col) {
+			channel.overwrite_column_untracked(source.x + col, old_source_columns[col]);
 			channel.overwrite_column_untracked(target.x + col, old_target_columns[col]);
 		}
+		old_source_columns = std::vector<ProjectChannel::Column>{};
 		old_target_columns = std::vector<ProjectChannel::Column>{};
 	}
 };
@@ -578,9 +581,12 @@ void ProjectChannel::overwrite_column_untracked(std::size_t col, Column notes) {
 void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point target) {
 	assert(source.w >= 0);
 
+	std::vector<Column> old_source_columns;
 	std::vector<Column> old_target_columns;
+	old_source_columns.reserve(source.w);
 	old_target_columns.reserve(source.w);
 	for (std::size_t col = 0; col < std::size_t(source.w); ++col) {
+		old_source_columns.push_back(notes_starting_at(source.x + col));
 		old_target_columns.push_back(notes_starting_at(target.x + col));
 	}
 
@@ -590,7 +596,8 @@ void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point ta
 		.channel_idx = index_within(project),
 		.source = source,
 		.target = target,
-		.old_target_columns = old_target_columns,
+		.old_source_columns = std::move(old_source_columns),
+		.old_target_columns = std::move(old_target_columns),
 	});
 }
 
