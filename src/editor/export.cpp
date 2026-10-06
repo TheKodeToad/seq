@@ -16,16 +16,32 @@ std::vector<SampleInt> export_samples(const Project &project, int samples_per_se
 	std::vector<ChannelState> states;
 	states.resize(project.channels().size());
 
-	for (std::size_t col = 0;; ++col) {
-		bool done_columns = true;
+	std::size_t max_col_count = 0;
+	for (const ProjectChannel &channel : project.channels()) {
+		if (channel.column_count() > max_col_count) {
+			max_col_count = channel.column_count();
+		}
+	}
 
+	auto play_beat = [&]() {
+		for (int sample_count = 0; sample_count < samples_per_beat; ++sample_count) {
+			SampleInt sample = 0;
+			for (std::size_t channel_idx = 0; channel_idx < project.channels().size(); ++channel_idx) {
+				const ProjectChannel &channel = project.channels()[channel_idx];
+				ChannelState &state = states[channel_idx];
+				SampleInt added = state.next_sample(samples_per_sec, channel.voice);
+				sample = misc::add_saturating(sample, added);
+			}
+			result.push_back(sample);
+		}
+	};
+
+	for (std::size_t col = 0; col < max_col_count; ++col) {
 		for (std::size_t channel_idx = 0; channel_idx < project.channels().size(); ++channel_idx) {
 			const ProjectChannel &channel = project.channels()[channel_idx];
 			if (col >= channel.column_count()) {
 				continue;
 			}
-
-			done_columns = false;
 
 			ChannelState &state = states[channel_idx];
 
@@ -38,28 +54,21 @@ std::vector<SampleInt> export_samples(const Project &project, int samples_per_se
 			}
 		}
 
-		if (done_columns) {
-			bool none_playing = true;
-			for (const ChannelState &state : states) {
-				if (state.any_playing()) {
-					none_playing = false;
-				}
-			}
-			if (none_playing) {
-				break;
+		play_beat();
+	}
+	while (true) {
+		bool any_playing = false;
+		for (const ChannelState &state : states) {
+			if (state.any_playing()) {
+				any_playing = true;
 			}
 		}
-
-		for (int sample_count = 0; sample_count < samples_per_beat; ++sample_count) {
-			SampleInt sample = 0;
-			for (std::size_t channel_idx = 0; channel_idx < project.channels().size(); ++channel_idx) {
-				const ProjectChannel &channel = project.channels()[channel_idx];
-				ChannelState &state = states[channel_idx];
-				SampleInt added = state.next_sample(samples_per_sec, channel.voice);
-				sample = misc::add_saturating(sample, added);
-			}
-			result.push_back(sample);
+		
+		if (!any_playing) {
+			break;
 		}
+		
+		play_beat();
 	}
 
 	return result;
