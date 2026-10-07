@@ -159,6 +159,10 @@ public:
 
 	void move_region_untracked(SDL_Rect source, SDL_Point target);
 
+	void clear_region(Project &project, SDL_Rect region);
+	
+	void clear_region_untracked(SDL_Rect region);
+
 	struct Snapshot {
 		Voice voice;
 		std::vector<Column> grid;

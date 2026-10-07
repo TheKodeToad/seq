@@ -54,6 +54,8 @@ private:
 	SDL_Point screen_pos_cell(SDL_FPoint pos, SDL_FRect bounds) const;
 
 	SDL_Point grid_pos_cell(SDL_FPoint pos) const;
+	
+	void clamp_selection();
 
 	template <typename T>
 	void for_each_col(SDL_FRect bounds, const T &func) const;

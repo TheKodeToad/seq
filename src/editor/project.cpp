@@ -133,6 +133,34 @@ struct MoveRegion {
 		old_target_columns = std::vector<ProjectChannel::Column>{};
 	}
 };
+
+struct ClearRegion {
+	std::size_t channel_idx;
+	SDL_Rect region;
+	std::vector<ProjectChannel::Column> old_columns;
+	
+	void apply(Project &project) {
+		ProjectChannel &channel = project.channels()[channel_idx];
+
+		assert(old_columns.empty());
+		old_columns.reserve(region.w);
+		for (std::size_t col = region.x; col < std::size_t(region.x + region.w); ++col) {
+			old_columns.push_back(channel.notes_starting_at(col));
+		}
+		
+		channel.clear_region_untracked(region);
+	}
+	
+	void rollback(Project &project) {
+		ProjectChannel &channel = project.channels()[channel_idx];
+		
+		for (std::size_t col = region.x; col < std::size_t(region.x + region.w); ++col) {
+			channel.overwrite_column_untracked(col, old_columns[col]);
+		}
+		
+		old_columns = std::vector<ProjectChannel::Column>{};
+	}
+};
 } // namespace
 
 using AnyAction = std::variant<
@@ -142,7 +170,8 @@ using AnyAction = std::variant<
 	DeleteNote,
 	UpdateNote,
 	UpdateVoice,
-	MoveRegion>;
+	MoveRegion,
+	ClearRegion>;
 
 class Project::Action : public AnyAction {
 public:
@@ -586,6 +615,7 @@ void ProjectChannel::overwrite_column_untracked(std::size_t col, Column notes) {
 }
 
 void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point target) {
+	assert(source.x >= 0 && source.y >= 0);
 	assert(source.w >= 0);
 
 	std::vector<Column> old_source_columns;
@@ -609,10 +639,12 @@ void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point ta
 }
 
 void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
+	assert(source.x >= 0 && source.y >= 0);
+	assert(source.w >= 0 && source.h >= 0);
 	if (source.w == 0 || source.h == 0) {
 		return;
 	}
-	assert(source.w >= 0 && source.h >= 0);
+	assert(source.y + source.h - 1 <= int(key_index_max));
 
 	// NOTE: if we're moving to the right, we need to copy from right-to-left to avoid notes being processed multiple times
 	bool reverse = target.x > source.x;
@@ -656,9 +688,51 @@ void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
 		}
 	}
 	
-	if (source.x + source.w - 1 >= _grid.size() && target.x < source.x) {
+	if (source.x + source.w - 1 >= _grid.size() - 1 && target.x < source.x) {
 		trim();
 	}
+}
+
+void ProjectChannel::clear_region(Project &project, SDL_Rect region) {
+	assert(region.x >= 0 && region.y >= 0);
+	assert(region.w >= 0);
+
+	std::vector<Column> old_columns;
+	old_columns.reserve(region.w);
+	for (std::size_t col = region.x; col < std::size_t(region.x + region.w); ++col) {
+		old_columns.push_back(notes_starting_at(col));
+	}
+	
+	clear_region_untracked(region);
+
+	project.push_action(ClearRegion{
+		.channel_idx = index_within(project),
+		.region = region,
+		.old_columns = std::move(old_columns),
+	});
+}
+
+void ProjectChannel::clear_region_untracked(SDL_Rect region) {
+	assert(region.x >= 0 && region.y >= 0);
+	assert(region.w >= 0 && region.h >= 0);
+	if (region.w == 0 || region.h == 0) {
+		return;
+	}
+	assert(valid_key_index(region.y + region.h - 1));
+
+	std::size_t end = std::min(std::size_t(region.x + region.w), _grid.size());
+	for (std::size_t col = region.x; col < end; ++col) {
+		Column &notes = _grid[col];
+		for (SequenceNote &note : notes) {
+			if (int(note.key) >= region.y && int(note.key) < region.y + region.h) {
+				note.duration = 0;
+			}
+		}
+	}
+		
+	if (region.x + region.w == _grid.size()) {
+		trim();
+	}		
 }
 
 std::size_t ProjectChannel::index_within(const Project &project) const {

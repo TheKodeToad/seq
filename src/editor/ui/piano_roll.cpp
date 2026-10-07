@@ -222,6 +222,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 			_selection.x = _cast_selection_origin.x;
 			_selection.w = hovered_cell.x - _cast_selection_origin.x + 1;
 		}
+		
 		if (hovered_cell.y < _cast_selection_origin.y) {
 			_selection.y = hovered_cell.y;
 			_selection.h = _cast_selection_origin.y - hovered_cell.y + 1;
@@ -229,7 +230,13 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 			_selection.y = _cast_selection_origin.y;
 			_selection.h = hovered_cell.y - _cast_selection_origin.y + 1;
 		}
+		clamp_selection();
 		return;
+	}
+	
+	if (ctx->key_pressed(SDL_SCANCODE_DELETE)) {
+		channel.clear_region(ctx->inst()->project, _selection);
+		_selection = SDL_Rect{};
 	}
 
 	for_each_note_col(bounds, [&](int col) {
@@ -393,6 +400,8 @@ void PianoRoll::commit_moved_selection(Context *ctx) {
 
 	_selection.x += _selection_offset.x;
 	_selection.y += _selection_offset.y;
+	
+	clamp_selection();
 }
 
 void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds, SDL_FRect outer_bounds) {
@@ -505,8 +514,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 		
 		SDL_Color line_color = ctx->theme().playhead;
 		line_color.a /= 2;
-		draw_playhead(hovered_col, line_color);
-		
+		draw_playhead(float(hovered_col), line_color);
 	}
 
 	// selection rect
@@ -762,6 +770,20 @@ SDL_Point PianoRoll::grid_pos_cell(SDL_FPoint pos) const {
 		int(pos.x) / _x_scale,
 		int(pos.y) / _y_scale,
 	};
+}
+
+void PianoRoll::clamp_selection() {
+	if (_selection.x < 0) {
+		_selection.w += _selection.x;
+		_selection.x = 0;
+	}
+	if (_selection.y < 0) {
+		_selection.h += _selection.y;
+		_selection.y = 0;
+	}
+	if (_selection.y + _selection.h - 1 > int(key_index_max)) {
+		_selection.h = int(key_index_max) - _selection.y + 1;
+	}
 }
 
 // for_each_col iterates over all the columns in the passed region applying the X scroll.
