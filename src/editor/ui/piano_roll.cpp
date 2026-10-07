@@ -170,22 +170,32 @@ void PianoRoll::update_scroll(Context *ctx, SDL_FRect bounds, SDL_FRect grid_bou
 	_y_scroll = int(std::round(_y_scroll_anim));
 }
 
-constexpr int piano_roll_note_resize_zone = 8;
+static float piano_roll_note_resize_zone(float width) {
+	if (width < 20) {
+		return 4;
+	} else  {		
+		return 8;
+	}
+}
 
 static SDL_FRect piano_roll_note_resize_zone_left(SDL_FRect note_bounds) {
+	float zone = piano_roll_note_resize_zone(note_bounds.w);
+	
 	return SDL_FRect{
 		note_bounds.x,
 		note_bounds.y,
-		piano_roll_note_resize_zone,
+		zone,
 		note_bounds.h
 	};
 }
 
 static SDL_FRect piano_roll_note_resize_zone_right(SDL_FRect note_bounds) {
+	float zone = piano_roll_note_resize_zone(note_bounds.w);
+	
 	return SDL_FRect{
-		note_bounds.x + note_bounds.w - piano_roll_note_resize_zone,
+		note_bounds.x + note_bounds.w - zone,
 		note_bounds.y,
-		piano_roll_note_resize_zone,
+		zone,
 		note_bounds.h
 	};
 }
@@ -680,7 +690,10 @@ void PianoRoll::render_note(Context *ctx, SDL_FRect bounds, int row, bool active
 	constexpr SDL_Color active_color{255, 255, 255, 255};
 
 	constexpr float handle_padding = 2;
-	constexpr float handle_width = 3;
+	float handle_width = 3;
+	if (bounds.h < 10) {
+		handle_width = 2;
+	}
 
 	constexpr int min_width_for_label = 34;
 	if (valid_key_index(row) && bounds.w >= min_width_for_label) {
@@ -697,18 +710,20 @@ void PianoRoll::render_note(Context *ctx, SDL_FRect bounds, int row, bool active
 		});
 	}
 
-	SDL_FRect left_handle{
-		bounds.x + handle_padding,
-		bounds.y + handle_padding,
-		handle_width,
-		bounds.h - (handle_padding * 2),
-	};
-	SDL_FRect right_handle = left_handle;
-	right_handle.x = bounds.x + bounds.w - handle_padding - handle_width;
+	if (bounds.w >= handle_padding * 3 + handle_width * 2) {
+		SDL_FRect left_handle{
+			bounds.x + handle_padding,
+			bounds.y + handle_padding,
+			handle_width,
+			bounds.h - (handle_padding * 2),
+		};
+		SDL_FRect right_handle = left_handle;
+		right_handle.x = bounds.x + bounds.w - handle_padding - handle_width;
 
-	ctx->draw(DrawFilledRect{left_handle, left_handle_active ? active_color : handle_color});
+		ctx->draw(DrawFilledRect{left_handle, left_handle_active ? active_color : handle_color});
 
-	ctx->draw(DrawFilledRect{right_handle, right_handle_active ? active_color : handle_color});
+		ctx->draw(DrawFilledRect{right_handle, right_handle_active ? active_color : handle_color});
+	}
 
 	if (active) {
 		ctx->draw(DrawStrokedRect{bounds, active_color});
