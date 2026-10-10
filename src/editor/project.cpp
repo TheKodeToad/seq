@@ -629,6 +629,10 @@ void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point ta
 
 	move_region_untracked(source, target);
 
+	if (source.x == target.x && source.y == target.y) {
+		return;
+	}
+
 	project.push_action(MoveRegion{
 		.channel_idx = index_within(project),
 		.source = source,
@@ -645,6 +649,9 @@ void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
 		return;
 	}
 	assert(source.y + source.h - 1 <= int(key_index_max));
+	if (source.x == target.x && source.y == target.y) {
+		return;
+	}
 
 	// NOTE: if we're moving to the right, we need to copy from right-to-left to avoid notes being processed multiple times
 	bool reverse = target.x > source.x;

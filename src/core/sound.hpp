@@ -36,9 +36,9 @@ class ChannelState {
 public:
 	SampleInt next_sample(int samples_per_sec, const Voice &voice);
 	
-	void press_key(KeyIndex idx, int duration);
+	void press_key(KeyIndex key, int duration);
 
-	void release_key(KeyIndex idx);
+	void release_key(KeyIndex key);
 
 	void release_all();
 	
@@ -46,6 +46,7 @@ public:
 
 private:
 	struct KeyState {
+		KeyIndex key;
 		int pressed_at;
 		int duration;
 	};
@@ -54,5 +55,6 @@ private:
 
 	int _sample_counter = 0;
 	std::array<KeyState, std::size_t(key_index_max) + 1> _key_states{};
+	std::size_t _key_state_count = 0;
 };
 } // namespace seq

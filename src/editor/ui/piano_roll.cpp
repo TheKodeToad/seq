@@ -212,6 +212,9 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 		_cast_selection_origin = hovered_cell;
 	} else if (!ctx->button_held(SDL_BUTTON_LEFT)) {
 		_casting_selection = false;
+		if (_selection.w == 1 && _selection.h == 1) {
+			_selection = SDL_Rect{};
+		}
 	}
 
 	if (_casting_selection) {
@@ -230,6 +233,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 			_selection.y = _cast_selection_origin.y;
 			_selection.h = hovered_cell.y - _cast_selection_origin.y + 1;
 		}
+		
 		clamp_selection();
 		return;
 	}

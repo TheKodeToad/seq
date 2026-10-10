@@ -46,7 +46,7 @@ SampleInt Voice::sample(double freq, int samples_per_sec, int pressed_time) cons
 		return sawtooth_wave(amp, interval, pressed_time);
 	case VoiceType::triangle:
 		return triangle_wave(amp, interval, pressed_time);
-	}
+	} 
 	
 	assert(false && "VoiceType not handled");
 }
@@ -56,13 +56,15 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 
 	SampleInt result = 0;
 
-	for (auto i = KeyIndex(0); i <= key_index_max; ++i) {
-		const auto &key_state = _key_states[std::size_t(i)];
+	for (std::size_t i = _key_state_count; i-- > 0; ) {
+		auto &key_state = _key_states[i];
 		if (!should_play(key_state)) {
+			_key_states[i] = _key_states[_key_state_count - 1];
+			--_key_state_count;
 			continue;
 		}
 
-		const Key &key = key_by_index(i);
+		const Key &key = key_by_index(key_state.key);
 
 		SampleInt sample = voice.sample(440 * key.freq_factor, samples_per_sec, _sample_counter);
 		result = misc::add_saturating(result, sample);
@@ -71,15 +73,38 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 	return result;
 }
 
-void ChannelState::press_key(KeyIndex idx, int duration) {
-	_key_states[std::size_t(idx)] = KeyState{
+void ChannelState::press_key(KeyIndex key, int duration) {
+	KeyState *target = nullptr;
+	for (std::size_t i = 0; i < _key_state_count; ++i) {
+		if (_key_states[i].key == key) {
+			target = &_key_states[i];
+			break;
+		}
+	}
+	if (target == nullptr) {
+		if (_key_state_count >= _key_states.size()) {
+			return;
+		}
+
+		target = &_key_states[_key_state_count];
+		++_key_state_count;
+	}
+	
+	*target = KeyState{
+		.key = key,
 		.pressed_at = _sample_counter,
 		.duration = duration,
 	};
 }
 
-void ChannelState::release_key(KeyIndex idx) {
-	_key_states[std::size_t(idx)].duration = 0;
+void ChannelState::release_key(KeyIndex key) {
+	for (std::size_t i = 0; i < _key_state_count; ++i) {
+		if (_key_states[i].key == key) {
+			_key_states[i] = _key_states[_key_state_count - 1];
+			--_key_state_count;
+			break;
+		}
+	}
 }
 
 void ChannelState::release_all() {
