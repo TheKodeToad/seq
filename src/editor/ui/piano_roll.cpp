@@ -338,6 +338,9 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 		break;
 	case FloatingNoteType::resize:
 		_floating_note_extent = hovered_cell.x - _floating_note_col;
+
+		// prevent clipping off the start
+		_floating_note_extent = std::max(_floating_note_extent, -_floating_note_col);
 		break;
 	}
 
