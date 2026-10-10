@@ -529,7 +529,7 @@ void Instance::trigger_save_as() {
 	auto cancel = std::make_unique<bool>(false);
 	_cancel_dialog = cancel.get();
 
-	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int) {
+	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int filter) {
 		if (*cancel) {
 			return;
 		}
@@ -541,6 +541,9 @@ void Instance::trigger_save_as() {
 
 		auto file_path_u8 = misc::char_to_u8_string_view(file_path_z);
 		std::filesystem::path file_path{file_path_u8};
+		if (file_path.extension() != u8"seq") {
+			file_path += u8".seq";
+		}
 		if (file_path.empty()) {
 			return;
 		}
