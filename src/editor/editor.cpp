@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <string_view>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -122,7 +123,8 @@ int Program::exec(int, char **) {
 			case SDL_EVENT_MOUSE_BUTTON_UP:
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			case SDL_EVENT_KEY_DOWN:
-			case SDL_EVENT_KEY_UP: {
+			case SDL_EVENT_KEY_UP:
+			case SDL_EVENT_DROP_FILE: {
 				auto [inst, found_inst] = find_instance(event.window.windowID);
 				if (found_inst) {
 					inst->handle_event(this, event);
@@ -398,6 +400,13 @@ void Instance::handle_event(Program *, SDL_Event event) {
 		_mouse_wheel_motion.x += event.wheel.x;
 		_mouse_wheel_motion.y += event.wheel.y;
 		break;
+	case SDL_EVENT_DROP_FILE: {
+		// FIXME: we load all files even though only the last will have any effect
+		std::string_view data_view = event.drop.data;
+		std::filesystem::path path{misc::char_to_u8_string_view(data_view)};
+		handle_load(data_view);
+		break;
+	}
 	default:
 		break;
 	}
