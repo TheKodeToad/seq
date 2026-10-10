@@ -122,7 +122,15 @@ public:
 
 	void seek(int pos);
 
-	Project project;
+	Project &project() {
+		return _project;
+	}
+	
+	const Project &project() const {
+		return _project;
+	}
+	
+	void replace_project(Project project);
 
 	ChannelState preview_channel;
 
@@ -181,6 +189,8 @@ private:
 	int _playhead = 0;
 	int _playhead_start = 0;
 	int _playhead_sub = 0;
+	
+	Project _project;
 
 	std::function<void(ui::Context *)> _overlay;
 	ui::State _ui_state;

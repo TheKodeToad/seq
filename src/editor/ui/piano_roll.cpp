@@ -201,7 +201,7 @@ static SDL_FRect piano_roll_note_resize_zone_right(SDL_FRect note_bounds) {
 }
 
 void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
-	ProjectChannel &channel = ctx->inst()->project.active_channel();
+	ProjectChannel &channel = ctx->inst()->project().active_channel();
 
 	SDL_Point hovered_cell = screen_pos_cell(ctx->mouse_pos(), bounds);
 
@@ -239,7 +239,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 	}
 	
 	if (ctx->key_pressed(SDL_SCANCODE_DELETE)) {
-		channel.clear_region(ctx->inst()->project, _selection);
+		channel.clear_region(ctx->inst()->project(), _selection);
 		_selection = SDL_Rect{};
 	}
 
@@ -259,7 +259,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 			note_hit = true;
 
 			if (ctx->button_held(SDL_BUTTON_RIGHT)) {
-				channel.delete_note(ctx->inst()->project, col, note.key);
+				channel.delete_note(ctx->inst()->project(), col, note.key);
 				continue;
 			}
 
@@ -368,16 +368,16 @@ void PianoRoll::commit_floating_note(Context *ctx) {
 			.duration = SequenceNote::Duration(abs_floating_note_extent + 1)
 		};
 
-		ProjectChannel &channel = ctx->inst()->project.active_channel();
+		ProjectChannel &channel = ctx->inst()->project().active_channel();
 		if (_floating_note_type == FloatingNoteType::create) {
 			channel.create_note(
-				ctx->inst()->project,
+				ctx->inst()->project(),
 				note_start_col,
 				note
 			);
 		} else {
 			channel.update_note(
-				ctx->inst()->project,
+				ctx->inst()->project(),
 				_floating_note_source_col,
 				_floating_note_source_key,
 				note_start_col,
@@ -395,12 +395,12 @@ void PianoRoll::commit_moved_selection(Context *ctx) {
 	}
 
 	_moving_selection = false;
-	ProjectChannel &channel = ctx->inst()->project.active_channel();
+	ProjectChannel &channel = ctx->inst()->project().active_channel();
 	SDL_Point target{
 		_selection.x + _selection_offset.x,
 		_selection.y + _selection_offset.y,
 	};
-	channel.move_region(ctx->inst()->project, _selection, target);
+	channel.move_region(ctx->inst()->project(), _selection, target);
 
 	_selection.x += _selection_offset.x;
 	_selection.y += _selection_offset.y;
@@ -491,7 +491,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 	ctx->push_clip(SDL_Rect{int(bounds.x), int(bounds.y), int(bounds.w), int(bounds.h)});
 	misc::ScopeGuard auto_pop_clip{[&] { ctx->pop_clip(); }};
 
-	ProjectChannel &channel = ctx->inst()->project.active_channel();
+	ProjectChannel &channel = ctx->inst()->project().active_channel();
 
 	// playhead line
 

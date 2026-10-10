@@ -43,7 +43,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 	y += float(TTF_GetFontHeight(ctx->prg()->ui_font_l())) + spacing_base;
 
-	Project &project = ctx->inst()->project;
+	Project &project = ctx->inst()->project();
 	int ui_font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
 
 	for (std::size_t i = 0; i < project.channels().size(); ++i) {
@@ -176,7 +176,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 	y += float(TTF_GetFontHeight(ctx->prg()->ui_font_l())) + spacing_base;
 
-	ProjectChannel &channel = ctx->inst()->project.active_channel();
+	ProjectChannel &channel = ctx->inst()->project().active_channel();
 
 	ctx->draw(DrawText{
 		.engine = ctx->inst()->text_engine(),
@@ -214,7 +214,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		if (pressed && channel.voice.type != type) {
 			Voice new_voice = channel.voice;
 			new_voice.type = type;
-			channel.update_voice(ctx->inst()->project, new_voice);
+			channel.update_voice(ctx->inst()->project(), new_voice);
 		}
 
 		voice_button_x += voice_button_size + spacing_base * 2;
@@ -239,7 +239,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	if (ctx->state()->active != volume_slider_id && volume != channel.voice.volume) {
 		Voice new_voice = channel.voice;
 		new_voice.volume = std::uint8_t(volume);
-		channel.update_voice(ctx->inst()->project, new_voice);
+		channel.update_voice(ctx->inst()->project(), new_voice);
 	}
 
 	y += button_size_normal + spacing_base * 2;
@@ -263,7 +263,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		if (ctx->state()->active != duty_cycle_slider_id && duty_cycle != channel.voice.duty_cycle) {
 			Voice new_voice = channel.voice;
 			new_voice.duty_cycle = std::uint8_t(duty_cycle);
-			channel.update_voice(ctx->inst()->project, new_voice);
+			channel.update_voice(ctx->inst()->project(), new_voice);
 		}
 
 		y += button_size_normal + spacing_base * 2;
@@ -283,7 +283,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		ButtonPalette::danger(ctx->theme())
 	);
 	if (delete_pressed) {
-		ctx->inst()->project.delete_channel(project.active_channel_index());
+		ctx->inst()->project().delete_channel(project.active_channel_index());
 	}
 
 	ctx->draw(DrawFilledRect{

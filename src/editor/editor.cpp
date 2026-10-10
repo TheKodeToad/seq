@@ -238,7 +238,7 @@ misc::Result<misc::Unit, std::string> Instance::init() {
 }
 
 static void unsaved_overlay(ui::Context *ctx) {
-	if (!ctx->inst()->project.has_unsaved_changes()) {
+	if (!ctx->inst()->project().has_unsaved_changes()) {
 		ctx->inst()->request_close();
 		return;
 	}
@@ -264,7 +264,7 @@ static void unsaved_overlay(ui::Context *ctx) {
 		ctx->inst()->set_overlay(nullptr);
 		break;
 	case 2:
-		ctx->inst()->project = Project{};
+		ctx->inst()->replace_project(Project{});
 		ctx->inst()->request_close();
 		break;
 	case 3:
@@ -277,7 +277,7 @@ static void unsaved_overlay(ui::Context *ctx) {
 
 bool Instance::render(Program *prg) {
 	if (_close_requested) {
-		if (project.has_unsaved_changes()) {
+		if (_project.has_unsaved_changes()) {
 			_close_requested = false;
 			_overlay = unsaved_overlay;
 		} else {
@@ -333,15 +333,15 @@ bool Instance::render(Program *prg) {
 	SDL_SetRenderDrawColor(renderer(), 255, 255, 255, 255);
 	SDL_RenderPresent(renderer());
 
-	if (_project_was_unsaved != project.has_unsaved_changes()) {
-		_project_was_unsaved = project.has_unsaved_changes();
+	if (_project_was_unsaved != _project.has_unsaved_changes()) {
+		_project_was_unsaved = _project.has_unsaved_changes();
 		update_title();
 	}
 
 	for (std::size_t i = 0; i < 9; ++i) {
 		auto key = SDL_Scancode(SDL_SCANCODE_1 + i);
-		if (ctx.key_pressed(key) && i < project.channels().size()) {
-			project.set_active_channel(i);
+		if (ctx.key_pressed(key) && i < _project.channels().size()) {
+			_project.set_active_channel(i);
 		}
 	}
 
@@ -410,9 +410,9 @@ SDL_Texture *Instance::texture(EditorRes res) const {
 }
 
 static void play_notes_at_playhead(Instance &inst) {
-	int beat_rate = inst.project.samples_per_beat(editor_samples_per_second);
+	int beat_rate = inst.project().samples_per_beat(editor_samples_per_second);
 
-	for (ProjectChannel &channel : inst.project.channels()) {
+	for (ProjectChannel &channel : inst.project().channels()) {
 		for (auto note : channel.notes_starting_at(inst.playhead())) {
 			if (note.duration == 0) {
 				continue;
@@ -433,18 +433,18 @@ void Instance::pause() {
 	_playhead = _playhead_start;
 	_playhead_sub = 0;
 
-	for (ProjectChannel &channel : project.channels()) {
+	for (ProjectChannel &channel : _project.channels()) {
 		channel.state.release_all();
 	}
 }
 
 float Instance::playhead_fractional() const {
-	float sub = float(_playhead_sub) / float(project.samples_per_beat(editor_samples_per_second));
+	float sub = float(_playhead_sub) / float(_project.samples_per_beat(editor_samples_per_second));
 	return float(_playhead) + sub;
 }
 
 std::string Instance::playhead_time() const {
-	int time_millis = _playhead * project.millis_per_beat();
+	int time_millis = _playhead * _project.millis_per_beat();
 	time_millis += _playhead_sub * 1000 / editor_samples_per_second;
 
 	int millis = time_millis % 1000;
@@ -463,11 +463,22 @@ void Instance::seek(int pos) {
 	_playhead_sub = 0;
 
 	if (_playing) {
-		for (ProjectChannel &channel : project.channels()) {
+		for (ProjectChannel &channel : _project.channels()) {
 			channel.state.release_all();
 		}
 		play_notes_at_playhead(*this);
 	}
+}
+
+void Instance::replace_project(Project project) {
+	_project = std::move(project);
+	_project_was_unsaved = false;
+	update_title();
+	
+	_playing = false;
+	_playhead = 0;
+	_playhead_start = 0;
+	_playhead_sub = 0;
 }
 
 void Instance::request_close() {
@@ -514,7 +525,7 @@ void Instance::trigger_open() {
 }
 
 void Instance::trigger_save() {
-	if (project.path().empty()) {
+	if (_project.path().empty()) {
 		trigger_save_as();
 	} else {
 		handle_save();
@@ -529,7 +540,7 @@ void Instance::trigger_save_as() {
 	auto cancel = std::make_unique<bool>(false);
 	_cancel_dialog = cancel.get();
 
-	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int filter) {
+	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int) {
 		if (*cancel) {
 			return;
 		}
@@ -549,7 +560,7 @@ void Instance::trigger_save_as() {
 		}
 
 		// FIXME: this instance may no longer be valid
-		inst->project.set_path(std::move(file_path));
+		inst->project().set_path(std::move(file_path));
 		inst->handle_save();
 	};
 
@@ -577,7 +588,7 @@ void Instance::trigger_export() {
 
 		std::ofstream out{file_path_z, std::ios::binary};
 
-		if (!export_wav(out, inst->project, editor_samples_per_second)) {
+		if (!export_wav(out, inst->project(), editor_samples_per_second)) {
 			fmt::println("failed to export wav file");
 			return;
 		}
@@ -649,12 +660,12 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 	if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
 		if (ctx->key_pressed(SDL_SCANCODE_Z)) {
 			if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
-				if (project.can_redo()) {
-					project.redo();
+				if (_project.can_redo()) {
+					_project.redo();
 				}
 			} else {
-				if (project.can_undo()) {
-					project.undo();
+				if (_project.can_undo()) {
+					_project.undo();
 				}
 			}
 		} else if (ctx->key_pressed(SDL_SCANCODE_S)) {
@@ -677,7 +688,7 @@ void Instance::update_sound() {
 		samples.fill(0);
 
 		for (int i = 0; i < needed; ++i) {
-			for (ProjectChannel &channel : project.channels()) {
+			for (ProjectChannel &channel : _project.channels()) {
 				SampleInt next = channel.state.next_sample(editor_samples_per_second, channel.voice);
 				if (channel.muted) {
 					continue;
@@ -685,7 +696,7 @@ void Instance::update_sound() {
 
 				samples[i] = misc::add_saturating(samples[i], next);
 			}
-			const ProjectChannel &active_channel = project.active_channel();
+			const ProjectChannel &active_channel = _project.active_channel();
 			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(editor_samples_per_second, active_channel.voice));
 			tick_playhead();
 		}
@@ -700,7 +711,7 @@ void Instance::tick_playhead() {
 	}
 	++_playhead_sub;
 
-	int beat_rate = project.samples_per_beat(editor_samples_per_second);
+	int beat_rate = _project.samples_per_beat(editor_samples_per_second);
 	if (_playhead_sub > beat_rate) {
 		++_playhead;
 		_playhead_sub = 0;
@@ -710,7 +721,7 @@ void Instance::tick_playhead() {
 }
 
 void Instance::handle_save() {
-	auto result = project.save();
+	auto result = _project.save();
 	_project_was_unsaved = false;
 	update_title();
 
@@ -727,18 +738,16 @@ void Instance::handle_load(std::filesystem::path path) {
 		return;
 	}
 
-	project = std::move(result.value());
-	_project_was_unsaved = false;
-	update_title();
+	replace_project(std::move(result.value()));
 }
 
 void Instance::update_title() const {
 	fmt::memory_buffer title;
-	std::string_view filename = project.path().empty()
+	std::string_view filename = _project.path().empty()
 		? "Untitled"
-		: misc::u8_to_char_string_view(project.filename());
+		: misc::u8_to_char_string_view(_project.filename());
 
-	if (project.has_unsaved_changes()) {
+	if (_project.has_unsaved_changes()) {
 		fmt::format_to(std::back_inserter(title), "seq - {} *", filename);
 	} else {
 		fmt::format_to(std::back_inserter(title), "seq - {}", filename);

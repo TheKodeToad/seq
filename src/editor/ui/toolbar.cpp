@@ -152,7 +152,7 @@ static void toolbar(ToolbarContext ctx) {
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
 	EditorRes save_icon = save_as ? EditorRes::icon_file_save_as : EditorRes::icon_file_save;
 	std::string_view save_text = save_as ? "Save As..." : "Save";
-	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, ctx.ui->inst()->project.has_unsaved_changes() || save_as);
+	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, ctx.ui->inst()->project().has_unsaved_changes() || save_as);
 	if (save_pressed) {
 		if (save_as) {
 			ctx.ui->inst()->trigger_save_as();
@@ -166,14 +166,14 @@ static void toolbar(ToolbarContext ctx) {
 		ctx.ui->inst()->trigger_export();
 	}
 
-	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_undo, "Undo", ctx.ui->inst()->project.can_undo());
+	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_undo, "Undo", ctx.ui->inst()->project().can_undo());
 	if (undo_pressed) {
-		ctx.ui->inst()->project.undo();
+		ctx.ui->inst()->project().undo();
 	}
 
-	bool redo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_redo, "Redo", ctx.ui->inst()->project.can_redo());
+	bool redo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_redo, "Redo", ctx.ui->inst()->project().can_redo());
 	if (redo_pressed) {
-		ctx.ui->inst()->project.redo();
+		ctx.ui->inst()->project().redo();
 	}
 
 	toolbar_separator(&ctx);
