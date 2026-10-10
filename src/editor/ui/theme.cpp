@@ -14,12 +14,11 @@ static std::optional<SDL_Color> parse_color(std::string_view val) {
 	}
 
 	std::string_view digits = val.substr(1);
-	if (digits.size() != 3 && digits.size() != 6) {
+	if (digits.size() != 3 && digits.size() != 4 && digits.size() != 6 && digits.size() != 8) {
 		return std::nullopt;
 	}
-			
-	bool short_format = digits.size() == 3;
-	int hex_value;
+
+	int hex_value = 0;
 	auto parse_result = std::from_chars(digits.data(), digits.data() + digits.size(), hex_value, 16);
 	if (parse_result.ec != std::errc{}) {
 		return std::nullopt;
@@ -28,7 +27,8 @@ static std::optional<SDL_Color> parse_color(std::string_view val) {
 		return std::nullopt;
 	}
 	
-	if (short_format) {
+	switch (digits.size()) {
+	case 3: {
 		int r = (hex_value & 0xF00) >> 8;
 		int g = (hex_value & 0x0F0) >> 4;
 		int b = (hex_value & 0x00F) >> 0;
@@ -37,17 +37,39 @@ static std::optional<SDL_Color> parse_color(std::string_view val) {
 			std::uint8_t((r * 16) + r),
 			std::uint8_t((g * 16) + g),
 			std::uint8_t((b * 16) + b),
-			255
+			255,
 		};
-	} else {
+	}
+	case 4: {
+		int r = (hex_value & 0xF000) >> 12;
+		int g = (hex_value & 0x0F00) >> 8;
+		int b = (hex_value & 0x00F0) >> 4;
+		int a = (hex_value & 0x000F) >> 0;
+
+		return SDL_Color{
+			std::uint8_t((r * 16) + r),
+			std::uint8_t((g * 16) + g),
+			std::uint8_t((b * 16) + b),
+			std::uint8_t((a * 16) + a),
+		};
+	}
+	case 6: {
 		return SDL_Color{
 			std::uint8_t((hex_value & 0xFF0000) >> 16),
 			std::uint8_t((hex_value & 0x00FF00) >> 8),
 			std::uint8_t((hex_value & 0x0000FF) >> 0),
-			255
+			255,
 		};
 	}
-	
+	case 8: {
+		return SDL_Color{
+			std::uint8_t((hex_value & 0xFF000000) >> 24),
+			std::uint8_t((hex_value & 0x00FF0000) >> 16),
+			std::uint8_t((hex_value & 0x0000FF00) >> 8),
+			std::uint8_t((hex_value & 0x000000FF) >> 0),
+		};
+	}
+	}
 }
 	
 misc::Result<misc::Unit, std::string> Theme::parse(std::string_view content) {
@@ -95,6 +117,7 @@ misc::Result<misc::Unit, std::string> Theme::parse(std::string_view content) {
 			MAP_COLOR(piano_key_sharp_hover);
 			MAP_COLOR(piano_roll_bg);
 			MAP_COLOR(piano_roll_grid);
+			MAP_COLOR(selection);
 #undef MAP_COLOR
 		}
 	}

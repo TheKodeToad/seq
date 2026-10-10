@@ -30,6 +30,7 @@ struct Theme {
 	SDL_Color piano_key_sharp_hover{};
 	SDL_Color piano_roll_bg{};
 	SDL_Color piano_roll_grid{};
+	SDL_Color selection{};
 	
 	misc::Result<misc::Unit, std::string> parse(std::string_view content);
 };

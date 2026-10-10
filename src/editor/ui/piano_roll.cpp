@@ -550,7 +550,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_FRect bounds) {
 		selection_rect.w -= 1;
 		selection_rect.h += 1;
 
-		ctx->draw(DrawFilledRect{selection_rect, SDL_Color{40, 100, 255, 100}});
+		ctx->draw(DrawFilledRect{selection_rect, ctx->theme().selection});
 	}
 
 	// floating note
