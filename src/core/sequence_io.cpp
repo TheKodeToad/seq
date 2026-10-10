@@ -11,8 +11,12 @@ using namespace std::literals;
 namespace seq {
 static constexpr auto sequence_header_magic = "seq\0"sv;
 
-static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(std::ifstream &file) {
+static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(std::ifstream &file, std::uint16_t minor_version) {
 	using enum SequenceReadError;
+	
+	if (minor_version > 1) {
+		return misc::err(unsupported_version);
+	}
 
 	auto bpm = misc::read_little_endian<std::uint16_t>(file);
 	if (!bpm.is_ok()) {
@@ -53,6 +57,19 @@ static misc::Result<SequenceHeader, SequenceReadError> load_sequence_header_v0(s
 			}
 		}
 		voice.type = type.value();
+		
+		if (minor_version >= 1) {
+			auto volume = misc::read_little_endian<std::uint8_t>(file);
+			if (!volume.is_ok()) {
+				if (file.eof()) {
+					return misc::err(invalid_channel_data);
+				} else {
+					return misc::err(io);
+				}
+			}
+				
+			voice.volume = volume.value();
+		}
 
 		if (!misc::contains(all_voice_types, type.value())) {
 			return misc::err(invalid_voice_type);
@@ -97,7 +114,6 @@ misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstre
 		return misc::err(missing_magic);
 	}
 
-	// the major version should be bumped when existing files are no longer valid by the new format
 	auto version_major = misc::read_little_endian<std::uint16_t>(file);
 	if (!version_major.is_ok()) {
 		if (file.eof()) {
@@ -107,7 +123,7 @@ misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstre
 		}
 	}
 
-	// the minor version should be bumped when new files are no longer valid by the existing format
+	// the minor version should be bumped when the format still resembles the old one but out-of-date readers cannot make heads nor tail of it
 	auto version_minor = misc::read_little_endian<std::uint16_t>(file);
 	if (!version_minor.is_ok()) {
 		if (file.eof()) {
@@ -119,11 +135,7 @@ misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstre
 
 	switch (version_major.value()) {
 	case 0:
-		if (version_minor.value() > 0) {
-			return misc::err(unsupported_version);
-		}
-
-		return load_sequence_header_v0(file);
+		return read_sequence_header_v0(file, version_minor.value());
 	default:
 		return misc::err(unsupported_version);
 	}
@@ -143,7 +155,7 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 		return misc::err(io);
 	}
 
-	constexpr std::uint16_t current_version_minor = 0;
+	constexpr std::uint16_t current_version_minor = 1;
 	ok = misc::write_little_endian(file, current_version_minor);
 	if (!ok) {
 		return misc::err(io);
@@ -172,6 +184,11 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 
 	for (const auto &channel : header.channels) {
 		bool ok = misc::write_little_endian(file, channel.voice.type);
+		if (!ok) {
+			return misc::err(io);
+		}
+		
+		ok = misc::write_little_endian(file, channel.voice.volume);
 		if (!ok) {
 			return misc::err(io);
 		}
