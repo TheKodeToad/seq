@@ -159,6 +159,10 @@ public:
 
 	void move_region_untracked(SDL_Rect source, SDL_Point target);
 
+	void clone_region(Project &project, SDL_Rect source, SDL_Point target);
+
+	void clone_region_untracked(SDL_Rect source, SDL_Point target);
+
 	void clear_region(Project &project, SDL_Rect region);
 	
 	void clear_region_untracked(SDL_Rect region);
@@ -178,6 +182,8 @@ public:
 	}
 
 private:
+	void translate_region(SDL_Rect region, SDL_Point target, bool clone);
+
 	std::size_t index_within(const Project &project) const;
 	
 	void trim();

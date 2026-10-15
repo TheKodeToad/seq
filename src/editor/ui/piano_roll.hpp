@@ -108,6 +108,7 @@ private:
 	SDL_Point _cast_selection_origin{};
 	SDL_Rect _selection{};
 	bool _moving_selection = false;
+	bool _cloning_selection = false;
 	SDL_Point _selection_drag_origin{};
 	SDL_Point _selection_offset{};
 

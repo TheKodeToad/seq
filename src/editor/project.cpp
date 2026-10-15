@@ -134,6 +134,36 @@ struct MoveRegion {
 	}
 };
 
+struct CloneRegion {
+	std::size_t channel_idx;
+	SDL_Rect source;
+	SDL_Point target;
+	std::vector<ProjectChannel::Column> old_target_columns;
+	
+	void apply(Project &project) {
+		ProjectChannel &channel = project.channels()[channel_idx];
+		
+		assert(old_target_columns.empty());
+		old_target_columns.reserve(source.w);
+		for (std::size_t col = target.x; col < std::size_t(target.x + source.w); ++col) {
+			old_target_columns.push_back(channel.notes_starting_at(col));
+		}
+		
+		channel.clone_region_untracked(source, target);
+	}
+	
+	void rollback(Project &project) {
+		ProjectChannel &channel = project.channels()[channel_idx];
+		
+		for (std::size_t col = 0; col < std::size_t(source.w); ++col) {
+			// FIXME: somehow indexing old_target_columns here sometimes goes out of bounds (??)
+			channel.overwrite_column_untracked(target.x + col, old_target_columns[col]);
+		}
+		
+		old_target_columns = std::vector<ProjectChannel::Column>{};
+	}
+};
+
 struct ClearRegion {
 	std::size_t channel_idx;
 	SDL_Rect region;
@@ -171,6 +201,7 @@ using AnyAction = std::variant<
 	UpdateNote,
 	UpdateVoice,
 	MoveRegion,
+	CloneRegion,
 	ClearRegion>;
 
 class Project::Action : public AnyAction {
@@ -643,61 +674,32 @@ void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point ta
 }
 
 void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
-	assert(source.x >= 0 && source.y >= 0);
-	assert(source.w >= 0 && source.h >= 0);
-	if (source.w == 0 || source.h == 0) {
-		return;
+	translate_region(source, target, false);
+}
+
+void ProjectChannel::clone_region(Project &project, SDL_Rect source, SDL_Point target) {
+	std::vector<ProjectChannel::Column> old_target_columns;
+	old_target_columns.reserve(source.w);
+	for (std::size_t col = target.x; col < std::size_t(target.x + source.w); ++col) {
+		old_target_columns.push_back(notes_starting_at(col));
 	}
-	assert(source.y + source.h - 1 <= int(key_index_max));
+	
+	clone_region_untracked(source, target);
+
 	if (source.x == target.x && source.y == target.y) {
 		return;
 	}
-
-	// NOTE: if we're moving to the right, we need to copy from right-to-left to avoid notes being processed multiple times
-	bool reverse = target.x > source.x;
-
-	for (std::size_t i = 0; i < std::size_t(source.w); ++i) {
-		std::size_t col = reverse ? source.w - 1 - i : i;
-		std::size_t source_col = source.x + col;
-
-		if (source_col >= _grid.size()) {
-			continue;
-		}
-
-		Column notes = notes_starting_at(source_col);
-		_grid[source_col] = {};
-		for (const SequenceNote &note : notes) {
-			if (note.duration == 0) {
-				continue;
-			}
-
-			if (int(note.key) < source.y || int(note.key) >= source.y + source.h) {
-				create_note_untracked(source_col, note);
-				continue;
-			}
-
-			if (target.x < 0 && std::size_t(-target.x) > col) {
-				// it's going off the left...
-				continue;
-			}
-
-			std::size_t target_col = target.x + col;
-			SequenceNote target_note = note;
-
-			int new_row = int(note.key) + (target.y - source.y);
-			if (!valid_key_index(new_row)) {
-				continue;
-			}
-
-			target_note.key = KeyIndex(new_row);
-
-			create_note_untracked(target_col, target_note);
-		}
-	}
 	
-	if (source.x + source.w - 1 >= _grid.size() - 1 && target.x < source.x) {
-		trim();
-	}
+	project.push_action(CloneRegion{
+		.channel_idx = index_within(project),
+		.source = source,
+		.target = target,
+		.old_target_columns = old_target_columns,
+	});
+}
+
+void ProjectChannel::clone_region_untracked(SDL_Rect source, SDL_Point target) {
+	translate_region(source, target, true);
 }
 
 void ProjectChannel::clear_region(Project &project, SDL_Rect region) {
@@ -760,7 +762,71 @@ void ProjectChannel::trim() {
 		}
 		_grid.pop_back();
 	}
-	
 }
 
+void ProjectChannel::translate_region(SDL_Rect source, SDL_Point target, bool keep_original) {
+	assert(source.x >= 0 && source.y >= 0);
+	assert(source.w >= 0 && source.h >= 0);
+	if (source.w == 0 || source.h == 0) {
+		return;
+	}
+	assert(source.y + source.h - 1 <= int(key_index_max));
+	if (source.x == target.x && source.y == target.y) {
+		return;
+	}
+
+	// NOTE: if we're moving to the right, we need to copy from right-to-left to avoid notes being processed multiple times
+	bool reverse = target.x > source.x;
+
+	for (std::size_t i = 0; i < std::size_t(source.w); ++i) {
+		std::size_t col = reverse ? source.w - 1 - i : i;
+		std::size_t source_col = source.x + col;
+
+		if (source_col >= _grid.size()) {
+			continue;
+		}
+
+		Column notes = notes_starting_at(source_col);
+		if (!keep_original) {
+			_grid[source_col] = {};
+		}
+		for (const SequenceNote &note : notes) {
+			if (note.duration == 0) {
+				continue;
+			}
+
+			if (int(note.key) < source.y || int(note.key) >= source.y + source.h) {
+				if (!keep_original) {
+					create_note_untracked(source_col, note);
+				}
+				continue;
+			}
+
+			if (target.x < 0 && std::size_t(-target.x) > col) {
+				// it's going off the left...
+				continue;
+			}
+
+			std::size_t target_col = target.x + col;
+			SequenceNote target_note = note;
+
+			int new_row = int(note.key) + (target.y - source.y);
+			if (!valid_key_index(new_row)) {
+				continue;
+			}
+
+			target_note.key = KeyIndex(new_row);
+
+			create_note_untracked(target_col, target_note);
+		}
+	}
+	
+	if (
+		!keep_original 
+		&& source.x + source.w - 1 >= _grid.size() - 1
+		&& target.x < source.x
+	) {
+		trim();
+	}
+}
 } // namespace seq::editor
