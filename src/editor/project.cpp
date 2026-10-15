@@ -154,8 +154,8 @@ struct ClearRegion {
 	void rollback(Project &project) {
 		ProjectChannel &channel = project.channels()[channel_idx];
 		
-		for (std::size_t col = region.x; col < std::size_t(region.x + region.w); ++col) {
-			channel.overwrite_column_untracked(col, old_columns[col]);
+		for (std::size_t col = 0; col < std::size_t(region.w); ++col) {
+			channel.overwrite_column_untracked(region.x + col, old_columns[col]);
 		}
 		
 		old_columns = std::vector<ProjectChannel::Column>{};
