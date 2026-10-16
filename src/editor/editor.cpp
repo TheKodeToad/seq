@@ -467,8 +467,8 @@ std::string Instance::playhead_time() const {
 
 void Instance::seek(int pos) {
 	_playhead = pos;
-	_playhead_start = pos;
 	_playhead = std::max(_playhead, 0);
+	_playhead_start = _playhead;
 	_playhead_sub = 0;
 
 	if (_playing) {
