@@ -35,7 +35,7 @@ private:
 
 	void commit_floating_note(Context *ctx);
 
-	void commit_moved_selection(Context *ctx);
+	void commit_dragged_selection(Context *ctx);
 
 	void render_keys(Context *ctx, SDL_FRect bounds, SDL_FRect outer_bounds);
 
@@ -104,13 +104,19 @@ private:
 	int _floating_note_drag_origin = 0;
 	bool _floating_note_extent_changed = false;
 	
+	enum class SelectionDragMode {
+		none,
+		move,
+		clone,
+		resize,
+	};
+	
+	SDL_Rect _selection{};
 	bool _casting_selection = false;
 	SDL_Point _cast_selection_origin{};
-	SDL_Rect _selection{};
-	bool _moving_selection = false;
-	bool _cloning_selection = false;
+	SelectionDragMode _selection_drag_mode = SelectionDragMode::none;
 	SDL_Point _selection_drag_origin{};
-	SDL_Point _selection_offset{};
+	SDL_Point _selection_drag_offset{};
 
 	std::array<UniqueSDLPtr<TTF_Text>, std::size_t(key_index_max) + 1> _key_text_cache{};
 };

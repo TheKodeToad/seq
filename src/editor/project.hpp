@@ -137,6 +137,8 @@ public:
 
 	Column notes_starting_at(std::size_t col) const;
 
+	std::vector<Column> notes_starting_in_range	(std::size_t start, std::size_t count) const;
+
 	bool create_note(Project &project, std::size_t start_col, SequenceNote note);
 
 	bool create_note_untracked(std::size_t start_col, SequenceNote note);
@@ -155,6 +157,8 @@ public:
 
 	void overwrite_column_untracked(std::size_t col, Column notes);
 
+	void overwrite_columns_untracked(std::size_t start, std::span<Column> notes);
+
 	void move_region(Project &project, SDL_Rect source, SDL_Point target);
 
 	void move_region_untracked(SDL_Rect source, SDL_Point target);
@@ -162,6 +166,10 @@ public:
 	void clone_region(Project &project, SDL_Rect source, SDL_Point target);
 
 	void clone_region_untracked(SDL_Rect source, SDL_Point target);
+
+	void adjust_region_duration(Project &project, SDL_Rect region, int difference);
+
+	void adjust_region_duration_untracked(SDL_Rect region, int difference);
 
 	void clear_region(Project &project, SDL_Rect region);
 	
