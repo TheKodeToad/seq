@@ -49,6 +49,9 @@ public:
 	// It is not legal to call this function if a path has not been set - please call set_path first.
 	misc::Result<misc::Unit, SequenceWriteError> save();
 
+	// pristine returns true if the project is newly created and has no history.
+	bool pristine() const { return _pristine; }
+
 	bool has_unsaved_changes() const;
 
 	// can_undo returns true if an undo is currently possible.
@@ -111,6 +114,7 @@ private:
 	// NOTE: using this to avoid constant copies of the filename
 	std::u8string _filename;
 
+	bool _pristine = true;
 	std::vector<Action> _history;
 	std::size_t _next_action = 0;
 	std::size_t _last_save = 0;

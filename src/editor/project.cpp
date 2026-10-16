@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 #include <fstream>
 #include <utility>
@@ -113,7 +114,11 @@ struct MoveRegion {
 		assert(old_source_columns.empty());
 		assert(old_target_columns.empty());
 		old_source_columns = channel.notes_starting_in_range(source.x, source.w);
-		old_target_columns = channel.notes_starting_in_range(target.x, source.w);
+		if (target.x < 0) {
+			old_target_columns = channel.notes_starting_in_range(0, source.w);
+		} else {
+			old_target_columns = channel.notes_starting_in_range(target.x, source.w);
+		}
 
 		channel.move_region_untracked(source, target);
 	}
@@ -122,7 +127,11 @@ struct MoveRegion {
 		ProjectChannel &channel = project.channels()[channel_idx];
 
 		channel.overwrite_columns_untracked(source.x, old_source_columns);
-		channel.overwrite_columns_untracked(target.x, old_target_columns);
+		if (target.x < 0) {
+			channel.overwrite_columns_untracked(0, old_target_columns);
+		} else {
+			channel.overwrite_columns_untracked(target.x, old_target_columns);
+		}
 		old_source_columns = std::vector<ProjectChannel::Column>{};
 		old_target_columns = std::vector<ProjectChannel::Column>{};
 	}
@@ -138,7 +147,11 @@ struct CloneRegion {
 		ProjectChannel &channel = project.channels()[channel_idx];
 		
 		assert(old_target_columns.empty());
-		old_target_columns = channel.notes_starting_in_range(target.x, source.w);
+		if (target.x < 0) {
+			old_target_columns = channel.notes_starting_in_range(0, source.w);
+		} else {
+			old_target_columns = channel.notes_starting_in_range(target.x, source.w);
+		}
 		
 		channel.clone_region_untracked(source, target);
 	}
@@ -146,7 +159,11 @@ struct CloneRegion {
 	void rollback(Project &project) {
 		ProjectChannel &channel = project.channels()[channel_idx];
 		
-		channel.overwrite_columns_untracked(target.x, old_target_columns);
+		if (target.x < 0) {
+			channel.overwrite_columns_untracked(0, old_target_columns);
+		} else {
+			channel.overwrite_columns_untracked(target.x, old_target_columns);
+		}
 		old_target_columns = std::vector<ProjectChannel::Column>{};
 	}
 };
@@ -247,6 +264,7 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 	using enum SequenceReadError;
 
 	Project result;
+	result._pristine = false;
 	// HACK: we always create an initial channel, but we don't want this as it'll be there in addition to the file's channels
 	result._channels.clear();
 	result.set_path(std::move(path));
@@ -394,6 +412,7 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 		return misc::err(io);
 	}
 
+	_pristine = false;
 	return misc::Unit{};
 }
 
@@ -424,6 +443,7 @@ void Project::redo() {
 }
 
 void Project::push_action(Action action) {
+	_pristine = false;
 	if (can_redo()) {
 		if (_last_save > _next_action) {
 			// the point in history where the file was saved is lost forever, this will make it take as good as forever to make the unsaved indicator go away
@@ -537,8 +557,9 @@ ProjectChannel::Column ProjectChannel::notes_starting_at(std::size_t col) const 
 }
 
 std::vector<ProjectChannel::Column> ProjectChannel::notes_starting_in_range(std::size_t start, std::size_t count) const {
-	std::size_t end = std::min(start + count, _grid.size());
-	std::vector<ProjectChannel::Column> result{_grid.begin() + start, _grid.begin() + end};
+	std::size_t start_idx = std::min(start, _grid.size());
+	std::size_t end_idx = std::min(start + count, _grid.size());
+	std::vector<ProjectChannel::Column> result{_grid.begin() + start_idx, _grid.begin() + end_idx};
 	result.resize(count);
 	return result;
 }
@@ -669,7 +690,13 @@ void ProjectChannel::move_region(Project &project, SDL_Rect source, SDL_Point ta
 	assert(source.w >= 0);
 
 	std::vector<Column> old_source_columns = notes_starting_in_range(source.x, source.w);
-	std::vector<Column> old_target_columns = notes_starting_in_range(target.x, source.w);
+	
+	std::vector<Column> old_target_columns;
+	if (target.x < 0) {
+		old_target_columns = notes_starting_in_range(0, source.w + target.x);
+	} else {
+		old_target_columns = notes_starting_in_range(target.x, source.w);
+	}
 
 	move_region_untracked(source, target);
 
@@ -691,7 +718,12 @@ void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
 }
 
 void ProjectChannel::clone_region(Project &project, SDL_Rect source, SDL_Point target) {
-	std::vector<ProjectChannel::Column> old_target_columns = notes_starting_in_range(target.x, source.w);
+	std::vector<ProjectChannel::Column> old_target_columns;
+	if (target.x < 0) {
+		old_target_columns = notes_starting_in_range(0, source.w + target.x);
+	} else {
+		old_target_columns = notes_starting_in_range(target.x, source.w);
+	}
 	
 	clone_region_untracked(source, target);
 
@@ -716,11 +748,16 @@ void ProjectChannel::adjust_region_duration(Project &project, SDL_Rect region, i
 	std::vector<Column> old_columns = notes_starting_in_range(region.x, region.w);
 
 	adjust_region_duration_untracked(region, difference);
+	
+	if (difference == 0) {
+		return;
+	}
 
 	project.push_action(AdjustRegionDuration{
 		.channel_idx = index_within(project),
 		.region = region,
 		.old_columns = std::move(old_columns),
+		.difference = difference,
 	});
 }
 

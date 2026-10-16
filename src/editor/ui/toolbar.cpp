@@ -141,12 +141,12 @@ static void toolbar_separator(ToolbarContext *ctx) {
 static void toolbar(ToolbarContext ctx) {
 	bool new_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_file_new, "New");
 	if (new_pressed) {
-		ctx.ui->prg()->spawn_instance();
+		ctx.ui->prg()->try_spawn_instance();
 	}
 
 	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_file_open, "Open...");
 	if (open_pressed) {
-		ctx.ui->inst()->trigger_open();
+		ctx.ui->inst()->trigger_open(ctx.ui->prg());
 	}
 
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);

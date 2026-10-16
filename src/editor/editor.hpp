@@ -36,7 +36,11 @@ public:
 
 	int exec(int argc, char **argv);
 
-	misc::Result<misc::Unit, std::string> spawn_instance();
+	misc::Result<Instance *, std::string> spawn_instance();
+
+	// try_spawn_instance attemps to spawn an instance of the program, and returns it if successful.
+	// Otherwise, nullptr is returned and a message box is shown.
+	Instance *try_spawn_instance();
 
 	const ui::Theme &theme() const {
 		return _theme;
@@ -136,7 +140,8 @@ public:
 
 	void request_close();
 
-	void trigger_open();
+	// trigger_open shows the open file dialog. The Program is used to spawn a new Instance if needed.
+	void trigger_open(Program *prg);
 
 	void trigger_save();
 

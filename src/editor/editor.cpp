@@ -20,9 +20,36 @@
 #include "ui/toolbar.hpp"
 #include "ui/ui.hpp"
 
-int main(int argc, char **argv) {
-	using namespace seq;
+namespace seq::editor {
+static void report_internal_error(std::string_view message) {
+	std::string formatted_msg = fmt::format("An internal error occured:\n{}", message);
+	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Oh Dear", formatted_msg.c_str(), nullptr);
+}
 
+static misc::Result<int, std::string> exec(int argc, char **argv) {
+	bool ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO);
+	if (!ok) {
+		return misc::err(fmt::format("SDL_Init failed: {}", SDL_GetError()));
+	}
+	misc::ScopeGuard auto_sdl_quit{SDL_Quit};
+
+	ok = TTF_Init();
+	if (!ok) {
+		return misc::err(fmt::format("TTF_Init failed: {}", SDL_GetError()));
+	}
+	misc::ScopeGuard auto_ttf_quit{TTF_Quit};
+
+	Program prg;
+
+	auto init_result = prg.init();
+	if (!init_result.is_ok()) {
+		return misc::err(fmt::format("Program::init failed: {}", init_result.error()));
+	}
+
+	return prg.exec(argc, argv);
+}
+
+static int main_impl(int argc, char **argv) {
 	SDL_SetAppMetadata("seq", "N/A", "io.toadlabs.seq");
 
 #ifndef NDEBUG
@@ -30,32 +57,16 @@ int main(int argc, char **argv) {
 #endif
 	SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
 
-	bool ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO);
-	if (!ok) {
-		fmt::println(stderr, "SDL_Init failed: {}", SDL_GetError());
+	auto result = exec(argc, argv);
+	if (!result.is_ok()) {
+		report_internal_error(result.error());
+		fmt::println("{}", result.error());
 		return EXIT_FAILURE;
 	}
-	misc::ScopeGuard auto_sdl_quit{SDL_Quit};
-
-	ok = TTF_Init();
-	if (!ok) {
-		fmt::println(stderr, "TTF_Init failed: {}", SDL_GetError());
-		return EXIT_FAILURE;
-	}
-	misc::ScopeGuard auto_ttf_quit{TTF_Quit};
-
-	editor::Program prg;
-
-	auto init_result = prg.init();
-	if (!init_result.is_ok()) {
-		fmt::println(stderr, "Program::init failed: {}", init_result.error());
-		return EXIT_FAILURE;
-	}
-
-	return prg.exec(argc, argv);
+	
+	return result.value();
 }
-
-namespace seq::editor {
+	
 misc::Result<misc::Unit, std::string> Program::init() {
 	_instances.reserve(128);
 	
@@ -150,8 +161,8 @@ int Program::exec(int, char **) {
 	return EXIT_SUCCESS;
 }
 
-misc::Result<misc::Unit, std::string> Program::spawn_instance() {
-	auto &instance = _instances.emplace_back(std::make_unique<Instance>());
+misc::Result<Instance *, std::string> Program::spawn_instance() {
+	auto instance = _instances.emplace_back(std::make_unique<Instance>()).get();
 
 	auto init_result = instance->init();
 	if (!init_result.is_ok()) {
@@ -159,7 +170,19 @@ misc::Result<misc::Unit, std::string> Program::spawn_instance() {
 		return misc::err(init_result.error());
 	}
 
-	return misc::Unit{};
+	return instance;
+}
+
+Instance *Program::try_spawn_instance() {
+	auto result = spawn_instance();
+	if (!result.is_ok()) {
+		auto message = fmt::format("An internal error occured whilst creating a new window: {}", result.error());
+		
+		return nullptr;
+	}
+	
+	return result.value();
+	
 }
 
 std::pair<Instance *, bool> Program::find_instance(std::uint64_t id) {
@@ -254,7 +277,7 @@ static void unsaved_overlay(ui::Context *ctx) {
 		ctx,
 		UNIQUE_SEQ_EDITOR_UI_ID,
 		bounds,
-		"Confirm Save",
+		"Unsaved Changes",
 		"The current sequence has unsaved changes.\nWould you like to save them before closing?",
 		{"Cancel", "Don't Save", "Save"}
 	);
@@ -494,7 +517,7 @@ void Instance::request_close() {
 	_close_requested = true;
 }
 
-void Instance::trigger_open() {
+void Instance::trigger_open(Program *prg) {
 	if (_cancel_dialog != nullptr) {
 		return;
 	}
@@ -502,7 +525,7 @@ void Instance::trigger_open() {
 	auto cancel = std::make_unique<bool>(false);
 	_cancel_dialog = cancel.get();
 
-	auto callback = [cancel = std::move(cancel), inst = this](auto files, int) {
+	auto callback = [cancel = std::move(cancel), inst = this, prg](auto files, int) {
 		if (*cancel) {
 			return;
 		}
@@ -523,7 +546,17 @@ void Instance::trigger_open() {
 			return;
 		}
 
-		inst->handle_load(std::move(file_path));
+		Instance *used_instance = inst;
+
+		if (!inst->project().pristine()) {
+			used_instance = prg->try_spawn_instance();
+			if (used_instance == nullptr) {
+				// NOTE: we've already shown an error, there's nothing good we can do
+				return;
+			}
+		}
+
+		used_instance->handle_load(std::move(file_path));
 	};
 
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({
@@ -561,7 +594,8 @@ void Instance::trigger_save_as() {
 
 		auto file_path_u8 = misc::char_to_u8_string_view(file_path_z);
 		std::filesystem::path file_path{file_path_u8};
-		if (file_path.extension() != u8"seq") {
+		
+		if (file_path.extension() != u8".seq") {
 			file_path += u8".seq";
 		}
 		if (file_path.empty()) {
@@ -684,7 +718,7 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 				trigger_save();
 			}
 		} else if (ctx->key_pressed(SDL_SCANCODE_O)) {
-			trigger_open();
+			trigger_open(ctx->prg());
 		}
 	}
 }
@@ -766,3 +800,7 @@ void Instance::update_title() const {
 	SDL_SetWindowTitle(window(), title.data());
 }
 } // namespace seq::editor
+
+int main(int argc, char **argv) {
+	return seq::editor::main_impl(argc, argv);
+}

@@ -202,6 +202,10 @@ static SDL_FRect piano_roll_note_resize_zone_right(SDL_FRect note_bounds) {
 
 void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 	ProjectChannel &channel = ctx->inst()->project().active_channel();
+	
+	if (ctx->key_held(SDL_SCANCODE_LCTRL) && ctx->key_pressed(SDL_SCANCODE_A)) {
+		_selection = SDL_Rect{0, 0, int(channel.column_count()), int(key_index_max) + 1};
+	}
 
 	SDL_Point hovered_cell = screen_pos_cell(ctx->mouse_pos(), bounds);
 
