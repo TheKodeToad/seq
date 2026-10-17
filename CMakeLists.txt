@@ -17,21 +17,22 @@ add_subdirectory(tools)
 set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
 set(EDITOR_RESOURCES 
 	font_ui.ttf
-	icon_add.png
-	icon_channel_muted.png
-	icon_channel_unmuted.png
-	icon_clock_digits.png
-	icon_file_export.png
+	icon_message_box_warning.png
+	icon_message_box_error.png
 	icon_file_new.png
 	icon_file_open.png
 	icon_file_save.png
 	icon_file_save_as.png
+	icon_file_export.png
 	icon_undo.png
 	icon_redo.png
 	icon_pause.png
 	icon_play.png
-	icon_playhead_stem.png
+	icon_clock_digits.png
 	icon_rewind.png
+	icon_channel_muted.png
+	icon_channel_unmuted.png
+	icon_playhead_stem.png
 	icon_selection_clear.png
 	icon_selection_duration.png
 	icon_selection_move.png

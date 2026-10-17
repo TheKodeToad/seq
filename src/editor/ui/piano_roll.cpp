@@ -506,10 +506,9 @@ void PianoRoll::render_header(Context *ctx, SDL_FRect bounds, float playhead_off
 
 	SDL_Texture *stem = ctx->inst()->texture(EditorRes::icon_playhead_stem);
 	ctx->draw(DrawTexture{
-		stem,
-		SDL_FRect{0, 0, float(stem->w), float(stem->h)},
-		SDL_FRect{bounds.x + playhead_x - bounds.h / 2, bounds.y, bounds.h, bounds.h},
-		ctx->theme().playhead,
+		.texture = stem,
+		.dst_rect = SDL_FRect{bounds.x + playhead_x - bounds.h / 2, bounds.y, bounds.h, bounds.h},
+		.tint = ctx->theme().playhead,
 	});
 
 	ctx->draw(DrawFilledRect{bounds, ctx->theme().button_disabled});

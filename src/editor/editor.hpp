@@ -149,7 +149,7 @@ public:
 
 	void trigger_export();
 
-	void set_overlay(std::function<void(ui::Context *)> overlay);
+	void set_modal(std::function<void(ui::Context *)> modal);
 
 private:
 	void show_ui(ui::Context *ctx);
@@ -197,7 +197,7 @@ private:
 	
 	Project _project;
 
-	std::function<void(ui::Context *)> _overlay;
+	std::function<void(ui::Context *)> _modal;
 	ui::State _ui_state;
 	ui::PianoRoll _piano_roll;
 	ui::SidePane _side_pane;

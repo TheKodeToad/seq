@@ -40,10 +40,9 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::stri
 	}
 
 	ctx->ui->draw(DrawTexture{
-		icon_tex,
-		SDL_FRect{0, 0, float(icon_tex->w), float(icon_tex->h)},
-		SDL_FRect{button_bounds.x, button_bounds.y, float(icon_tex->w) * 2, float(icon_tex->h) * 2},
-		tint,
+		.texture = icon_tex,
+		.dst_rect = SDL_FRect{button_bounds.x, button_bounds.y, float(icon_tex->w) * 2, float(icon_tex->h) * 2},
+		.tint = tint,
 	});
 
 	bool triggered = button(ctx->ui, id, button_bounds, enabled);

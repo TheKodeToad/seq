@@ -262,7 +262,7 @@ misc::Result<misc::Unit, std::string> Instance::init() {
 	return misc::Unit{};
 }
 
-static void unsaved_overlay(ui::Context *ctx) {
+static void unsaved_modal(ui::Context *ctx) {
 	if (!ctx->inst()->project().has_unsaved_changes()) {
 		ctx->inst()->request_close();
 		return;
@@ -279,14 +279,15 @@ static void unsaved_overlay(ui::Context *ctx) {
 		bounds,
 		"Unsaved Changes",
 		"The current sequence has unsaved changes.\nWould you like to save them before closing?",
-		{"Cancel", "Don't Save", "Save"}
+		{"Cancel", "Don't Save", "Save"},
+		EditorRes::icon_message_box_warning
 	);
 	switch (selected) {
 	default:
 		assert(selected == 0);
 		break;
 	case 1:
-		ctx->inst()->set_overlay(nullptr);
+		ctx->inst()->set_modal(nullptr);
 		break;
 	case 2:
 		ctx->inst()->replace_project(Project{});
@@ -296,15 +297,14 @@ static void unsaved_overlay(ui::Context *ctx) {
 		ctx->inst()->trigger_save();
 		break;
 	}
-
-	ctx->block_input();
 }
 
 bool Instance::render(Program *prg) {
 	if (_close_requested) {
 		if (_project.has_unsaved_changes()) {
 			_close_requested = false;
-			_overlay = unsaved_overlay;
+			SDL_RaiseWindow(window());
+			_modal = unsaved_modal;
 		} else {
 			return false;
 		}
@@ -649,16 +649,21 @@ void Instance::trigger_export() {
 	SDL_ShowSaveFileDialog(std::move(callback), window(), filters);
 }
 
-void Instance::set_overlay(std::function<void(ui::Context *)> overlay) {
-	_overlay = std::move(overlay);
+void Instance::set_modal(std::function<void(ui::Context *)> modal) {
+	_modal = std::move(modal);
 }
 
 void Instance::show_ui(ui::Context *ctx) {
 	SDL_FRect bounds = ctx->screen_bounds();
 	_ui_state.hovered = ui::ID::null;
 
-	if (_overlay != nullptr) {
-		_overlay(ctx);
+	if (_modal != nullptr) {
+		_modal(ctx);
+		ctx->block_input();
+		ctx->draw(ui::DrawFilledRect{
+			.rect = bounds,
+			.color = {0, 0, 0, 150},
+		});
 	}
 
 	constexpr int toolbar_height = 32;
@@ -777,7 +782,27 @@ void Instance::handle_save() {
 void Instance::handle_load(std::filesystem::path path) {
 	auto result = Project::load(std::move(path));
 	if (!result.is_ok()) {
-		fmt::println(stderr, "failed to load - err code: {}", int(result.error()));
+		_modal = [error = result.error()](ui::Context *ctx){
+			SDL_FRect outer_bounds = ctx->screen_bounds();
+			constexpr int message_width = 400;
+			constexpr int message_height = 100;
+			SDL_FRect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
+
+			bool dismissed = ui::message_box(
+				ctx,
+				UNIQUE_SEQ_EDITOR_UI_ID,
+				bounds,
+				"Loading Failed",
+				fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
+				{"OK"},
+				EditorRes::icon_message_box_error
+			) != 0;
+			if (dismissed) {
+				ctx->inst()->set_modal(nullptr);
+			}
+
+			
+		};
 		return;
 	}
 

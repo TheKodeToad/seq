@@ -11,6 +11,48 @@ using namespace std::literals;
 namespace seq {
 static constexpr auto sequence_header_magic = "seq\0"sv;
 
+std::string_view sequence_read_error_string(SequenceReadError err) {
+	using enum SequenceReadError;
+
+	switch (err) {
+	case io:
+		return "I/O error"sv;
+	case missing_magic:
+		return "wrong file type"sv;
+	case unsupported_version:
+		return "unsupported file version"sv;
+	case missing_version:
+		return "missing_version"sv;
+	case invalid_header:
+		return "invalid_header"sv;
+	case missing_channels:
+		return "missing_channels"sv;
+	case invalid_voice_type:
+		return "invalid_voice_type"sv;
+	case invalid_channel_data:
+		return "invalid_channel_data"sv;
+	case invalid_event_type:
+		return "invalid_event_type"sv;
+	case invalid_event_data:
+		return "invalid_event_data"sv;
+	case end_of_events:
+		return "end_of_events"sv;
+	}
+}
+
+std::string_view sequence_write_error_string(SequenceWriteError err) {
+	using enum SequenceWriteError;
+
+	switch (err) {
+	case io:
+		return "I/O error"sv;
+	case too_few_channels:
+		return "too_few_channels"sv;
+	case too_many_channels:
+		return "too_many_channels"sv;
+	}
+}
+
 static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(std::ifstream &file, std::uint16_t minor_version) {
 	using enum SequenceReadError;
 	

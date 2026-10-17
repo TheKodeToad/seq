@@ -44,7 +44,13 @@ static void draw_cmd(SDL_Renderer *renderer, DrawStrokedRect rect) {
 static void draw_cmd(SDL_Renderer *renderer, DrawTexture tex) {
 	SDL_SetTextureColorMod(tex.texture, tex.tint.r, tex.tint.g, tex.tint.b);
 	SDL_SetTextureAlphaMod(tex.texture, tex.tint.a);
-	SDL_RenderTexture(renderer, tex.texture, &tex.src_rect, &tex.dst_rect);
+
+	SDL_FRect src_rect = tex.src_rect;
+	if (src_rect.w == 0 && src_rect.h == 0) {
+		src_rect = {0, 0, float(tex.texture->w), float(tex.texture->h)};
+	}
+	SDL_RenderTexture(renderer, tex.texture, &src_rect, &tex.dst_rect);
+
 	SDL_SetTextureColorMod(tex.texture, 255, 255, 255);
 	SDL_SetTextureAlphaMod(tex.texture, 255);
 }

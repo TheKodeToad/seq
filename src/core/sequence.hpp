@@ -25,11 +25,15 @@ enum class SequenceReadError {
 	end_of_events,
 };
 
+std::string_view sequence_read_error_string(SequenceReadError err);
+
 enum class SequenceWriteError {
 	io,
 	too_few_channels,
 	too_many_channels,
 };
+
+std::string_view sequence_write_error_string(SequenceWriteError err);
 
 struct SequenceHeader {
 	std::uint16_t version_major;

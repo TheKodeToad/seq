@@ -66,13 +66,13 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		SDL_Texture *channel_icon = ctx->inst()->texture(voice_type_icon(channel.voice.type));
 		ctx->draw(DrawTexture{
 			.texture = channel_icon,
-			.src_rect = SDL_FRect{0, 0, float(channel_icon->w), float(channel_icon->h)},
 			.dst_rect = SDL_FRect{
 				channel_bounds.x,
 				channel_bounds.y,
 				channel_bounds.h,
 				channel_bounds.h,
 			},
+			.tint = ctx->theme().fg,
 		});
 
 		constexpr int mute_size = 24;
@@ -91,7 +91,6 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		);
 		ctx->draw(DrawTexture{
 			.texture = mute_icon,
-			.src_rect = SDL_FRect{0, 0, float(channel_icon->w), float(channel_icon->h)},
 			.dst_rect = mute_bounds,
 		});
 
@@ -206,7 +205,6 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		SDL_Texture *texture = ctx->inst()->texture(voice_type_icon(type));
 		ctx->draw(DrawTexture{
 			.texture = texture,
-			.src_rect = SDL_FRect{0, 0, float(texture->w), float(texture->h)},
 			.dst_rect = button_bounds,
 		});
 
