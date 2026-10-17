@@ -227,5 +227,5 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette p
 
 bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, bool enabled, ButtonPalette palette);
 
-int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, std::string_view suffix = {});
+int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, int step, std::string_view suffix = {});
 } // namespace seq::editor::ui

@@ -221,7 +221,7 @@ bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, bool e
 	return button(ctx, id, bounds, enabled, palette);
 }
 
-int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, std::string_view suffix) {
+int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, int step, std::string_view suffix) {
 	SDL_FRect inner{
 		bounds.x + spacing_base,
 		bounds.y + spacing_base,
@@ -242,6 +242,13 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
 	} else if (ctx->state()->hovered == id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+
+		if (ctx->mouse_wheel_motion().y > 0) {
+			current += step;
+		} else if (ctx->mouse_wheel_motion().y < 0) {
+			current -= step;
+		}
+		current = std::clamp(current, min, max);
 	}
 
 	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());

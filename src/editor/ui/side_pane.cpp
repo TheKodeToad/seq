@@ -232,7 +232,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 	static const auto volume_slider_id = UNIQUE_ID;
 	SDL_FRect volume_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
-	int volume = slider(ctx, volume_slider_id, volume_bounds, channel.voice.volume, 1, 100, "%");
+	int volume = slider(ctx, volume_slider_id, volume_bounds, channel.voice.volume, 1, 100, 5, "%");
 
 	if (ctx->state()->active != volume_slider_id && volume != channel.voice.volume) {
 		Voice new_voice = channel.voice;
@@ -255,7 +255,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 		static const auto duty_cycle_slider_id = UNIQUE_ID;
 		SDL_FRect duty_cycle_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
-		int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, "%");
+		int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, 5, "%");
 
 		// HACK: apply on release
 		if (ctx->state()->active != duty_cycle_slider_id && duty_cycle != channel.voice.duty_cycle) {
