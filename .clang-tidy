@@ -24,6 +24,8 @@ Checks:
   - '-readability-else-after-return'
   - '-readability-math-missing-parentheses'
   - '-readability-simplify-boolean-expr'
+  - '-readability-use-std-min-max'
+  - '-readability-use-anyofallof'
   - '-misc-use-anonymous-namespace'
   - '-misc-non-private-member-variables-in-classes'
 CheckOptions:

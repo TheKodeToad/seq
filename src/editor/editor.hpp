@@ -126,14 +126,18 @@ public:
 
 	void seek(int pos);
 
+	std::span<const SampleInt> waveform() const {
+		return _waveform;
+	}
+
 	Project &project() {
 		return _project;
 	}
-	
+
 	const Project &project() const {
 		return _project;
 	}
-	
+
 	void replace_project(Project project);
 
 	ChannelState preview_channel;
@@ -194,7 +198,8 @@ private:
 	int _playhead = 0;
 	int _playhead_start = 0;
 	int _playhead_sub = 0;
-	
+	std::array<SampleInt, 150> _waveform;
+
 	Project _project;
 
 	std::function<void(ui::Context *)> _modal;

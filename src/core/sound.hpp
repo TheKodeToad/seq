@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "key.hpp"
 
@@ -41,7 +42,7 @@ public:
 	void release_key(KeyIndex key);
 
 	void release_all();
-	
+
 	bool any_playing() const;
 
 private:

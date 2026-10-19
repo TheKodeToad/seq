@@ -63,13 +63,13 @@ static int main_impl(int argc, char **argv) {
 		fmt::println("{}", result.error());
 		return EXIT_FAILURE;
 	}
-	
+
 	return result.value();
 }
-	
+
 misc::Result<misc::Unit, std::string> Program::init() {
 	_instances.reserve(128);
-	
+
 	auto dark_theme = EditorResData::get(EditorRes::theme_dark);
 	auto dark_theme_result = _theme.parse(dark_theme.content);
 	if (!dark_theme_result.is_ok()) {
@@ -162,7 +162,7 @@ int Program::exec(int, char **) {
 }
 
 misc::Result<Instance *, std::string> Program::spawn_instance() {
-	auto instance = _instances.emplace_back(std::make_unique<Instance>()).get();
+	auto *instance = _instances.emplace_back(std::make_unique<Instance>()).get();
 
 	auto init_result = instance->init();
 	if (!init_result.is_ok()) {
@@ -177,12 +177,11 @@ Instance *Program::try_spawn_instance() {
 	auto result = spawn_instance();
 	if (!result.is_ok()) {
 		auto message = fmt::format("An internal error occured whilst creating a new window: {}", result.error());
-		
+		report_internal_error(message);
 		return nullptr;
 	}
-	
+
 	return result.value();
-	
 }
 
 std::pair<Instance *, bool> Program::find_instance(std::uint64_t id) {
@@ -394,7 +393,7 @@ bool Instance::render(Program *prg) {
 	return true;
 }
 
-void Instance::handle_event(Program *, SDL_Event event) {
+void Instance::handle_event(Program *prg, SDL_Event event) {
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
 	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -427,7 +426,18 @@ void Instance::handle_event(Program *, SDL_Event event) {
 		// FIXME: we load all files even though only the last will have any effect
 		std::string_view data_view = event.drop.data;
 		std::filesystem::path path{misc::char_to_u8_string_view(data_view)};
-		handle_load(data_view);
+
+		if (!project().pristine()) {
+			Instance *new_instance = prg->try_spawn_instance();
+			if (new_instance == nullptr) {
+				// NOTE: we've already shown an error, there's nothing good we can do
+				return;
+			}
+
+			new_instance->handle_load(std::move(path));
+		} else {
+			handle_load(std::move(path));
+		}
 		break;
 	}
 	default:
@@ -506,7 +516,7 @@ void Instance::replace_project(Project project) {
 	_project = std::move(project);
 	_project_was_unsaved = false;
 	update_title();
-	
+
 	_playing = false;
 	_playhead = 0;
 	_playhead_start = 0;
@@ -546,17 +556,17 @@ void Instance::trigger_open(Program *prg) {
 			return;
 		}
 
-		Instance *used_instance = inst;
-
 		if (!inst->project().pristine()) {
-			used_instance = prg->try_spawn_instance();
-			if (used_instance == nullptr) {
+			Instance *new_instance = prg->try_spawn_instance();
+			if (new_instance == nullptr) {
 				// NOTE: we've already shown an error, there's nothing good we can do
 				return;
 			}
-		}
 
-		used_instance->handle_load(std::move(file_path));
+			new_instance->handle_load(std::move(file_path));
+		} else {
+			inst->handle_load(std::move(file_path));
+		}
 	};
 
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({
@@ -594,7 +604,7 @@ void Instance::trigger_save_as() {
 
 		auto file_path_u8 = misc::char_to_u8_string_view(file_path_z);
 		std::filesystem::path file_path{file_path_u8};
-		
+
 		if (file_path.extension() != u8".seq") {
 			file_path += u8".seq";
 		}
@@ -731,11 +741,11 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 void Instance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < editor_buffer_size) {
-		int needed = editor_buffer_size - queued;
+		int sample_count = editor_buffer_size - queued;
 		static std::array<SampleInt, editor_buffer_size> samples;
 		samples.fill(0);
 
-		for (int i = 0; i < needed; ++i) {
+		for (int i = 0; i < sample_count; ++i) {
 			for (ProjectChannel &channel : _project.channels()) {
 				SampleInt next = channel.state.next_sample(editor_samples_per_second, channel.voice);
 				if (channel.muted) {
@@ -746,10 +756,30 @@ void Instance::update_sound() {
 			}
 			const ProjectChannel &active_channel = _project.active_channel();
 			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(editor_samples_per_second, active_channel.voice));
+
 			tick_playhead();
 		}
 
-		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(needed * sizeof(std::int16_t)));
+		if (std::size_t(sample_count) < _waveform.size()) {
+			std::shift_left(
+				_waveform.begin(),
+				_waveform.end(),
+				sample_count
+			);
+			std::copy(
+				samples.begin(),
+				samples.begin() + sample_count,
+				_waveform.begin() + _waveform.size() - sample_count
+			);
+		} else {
+			std::copy(
+				samples.begin() + sample_count - _waveform.size(),
+				samples.begin() + sample_count,
+				_waveform.begin()
+			);
+		}
+
+		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(sample_count * sizeof(std::int16_t)));
 	}
 }
 
@@ -782,26 +812,25 @@ void Instance::handle_save() {
 void Instance::handle_load(std::filesystem::path path) {
 	auto result = Project::load(std::move(path));
 	if (!result.is_ok()) {
-		_modal = [error = result.error()](ui::Context *ctx){
+		_modal = [error = result.error()](ui::Context *ctx) {
 			SDL_FRect outer_bounds = ctx->screen_bounds();
 			constexpr int message_width = 400;
 			constexpr int message_height = 100;
 			SDL_FRect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
 
 			bool dismissed = ui::message_box(
-				ctx,
-				UNIQUE_SEQ_EDITOR_UI_ID,
-				bounds,
-				"Loading Failed",
-				fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
-				{"OK"},
-				EditorRes::icon_message_box_error
-			) != 0;
+						 ctx,
+						 UNIQUE_SEQ_EDITOR_UI_ID,
+						 bounds,
+						 "Loading Failed",
+						 fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
+						 {"OK"},
+						 EditorRes::icon_message_box_error
+					 )
+				!= 0;
 			if (dismissed) {
 				ctx->inst()->set_modal(nullptr);
 			}
-
-			
 		};
 		return;
 	}

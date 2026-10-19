@@ -1,13 +1,14 @@
 #include <algorithm>
 #include <cstddef>
+#include <numeric>
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 #include <fmt/base.h>
 
 #include "../editor.hpp"
-#include "toolbar.hpp"
 #include "theme.hpp"
+#include "toolbar.hpp"
 #include "ui.hpp"
 
 namespace seq::editor::ui {
@@ -119,6 +120,35 @@ static void toolbar_clock(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 }
 
+static void toolbar_waveform(ToolbarContext *ctx) {
+	ctx->x += spacing_base;
+
+	float last_y = -1;
+	for (SampleInt sample : ctx->ui->inst()->waveform()) {
+		auto relative_y = float(sample) / float(std::numeric_limits<SampleInt>::max()) / 2.0F + 0.5F;
+		float next_y = ctx->bounds.y + (relative_y * ctx->bounds.h);
+		SDL_FRect rect{};
+		rect.x = ctx->bounds.x + ctx->x;
+		rect.w = 1;
+		if (last_y == -1) {
+			rect.y = next_y;
+			rect.h = 1;
+		} else if (last_y < next_y) {
+			rect.y = last_y;
+			rect.h = next_y - last_y + 1;
+		} else {
+			rect.y = next_y;
+			rect.h = last_y - next_y + 1;
+		}
+		ctx->ui->draw(DrawFilledRect{rect, SDL_Color{255, 255, 255, 255}});
+		last_y = next_y;
+
+		++ctx->x;
+	}
+
+	ctx->x += spacing_base;
+}
+
 static void toolbar_separator(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 
@@ -195,6 +225,8 @@ static void toolbar(ToolbarContext ctx) {
 	}
 
 	toolbar_clock(&ctx);
+
+	toolbar_waveform(&ctx);
 
 	ctx.ui->draw(DrawFilledRect{
 		ctx.bounds,

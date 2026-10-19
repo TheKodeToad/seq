@@ -114,8 +114,8 @@ void ChannelState::release_all() {
 }
 
 bool ChannelState::any_playing() const {
-	for (const KeyState &state : _key_states) {
-		if (should_play(state)) {
+	for (std::size_t i = 0; i < _key_state_count; ++i) {
+		if (should_play(_key_states[i])) {
 			return true;
 		}
 	}
