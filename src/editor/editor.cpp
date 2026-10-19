@@ -70,7 +70,7 @@ static int main_impl(int argc, char **argv) {
 misc::Result<misc::Unit, std::string> Program::init() {
 	_instances.reserve(128);
 
-	auto dark_theme = EditorResData::get(EditorRes::theme_dark);
+	auto dark_theme = ResData::get(ResID::theme_dark);
 	auto dark_theme_result = _theme.parse(dark_theme.content);
 	if (!dark_theme_result.is_ok()) {
 		return misc::err(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
@@ -86,7 +86,7 @@ misc::Result<misc::Unit, std::string> Program::init() {
 	}
 
 	auto load_ui_font = [](float size) -> misc::Result<TTF_Font *, std::string> {
-		auto font_content = EditorResData::get(EditorRes::font_ui).content;
+		auto font_content = ResData::get(ResID::font_ui).content;
 		TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, size);
 		if (font == nullptr) {
 			return misc::err(fmt::format("failed to load UI font at {}pt: {}", size, SDL_GetError()));
@@ -151,6 +151,7 @@ int Program::exec(int, char **) {
 			auto &inst = _instances[i];
 			bool keep = inst->render(this);
 			if (!keep) {
+				fmt::println("bai");
 				// swap and pop removal
 				inst = std::move(_instances.back());
 				_instances.pop_back();
@@ -194,8 +195,8 @@ std::pair<Instance *, bool> Program::find_instance(std::uint64_t id) {
 	return {nullptr, false};
 }
 
-constexpr int editor_samples_per_second = 44'100;
-constexpr int editor_buffer_size = editor_samples_per_second / 10;
+constexpr int samples_per_second = 44'100;
+constexpr int buffer_size = samples_per_second / 10;
 
 Instance::~Instance() {
 	if (_cancel_dialog != nullptr) {
@@ -225,7 +226,7 @@ misc::Result<misc::Unit, std::string> Instance::init() {
 	SDL_AudioSpec spec{
 		.format = SDL_AUDIO_S16,
 		.channels = 1,
-		.freq = editor_samples_per_second,
+		.freq = samples_per_second,
 	};
 	SDL_AudioDeviceID audio_device_id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
 	if (audio_device_id == 0) {
@@ -240,8 +241,8 @@ misc::Result<misc::Unit, std::string> Instance::init() {
 
 	SDL_ResumeAudioStreamDevice(audio_stream);
 
-	for (int i = 0; i < int(EditorRes::end); ++i) {
-		auto res = EditorResData::get(EditorRes(i));
+	for (int i = 0; i < int(ResID::end); ++i) {
+		auto res = ResData::get(ResID(i));
 		if (!res.filename.ends_with(".png")) {
 			continue;
 		}
@@ -279,7 +280,7 @@ static void unsaved_modal(ui::Context *ctx) {
 		"Unsaved Changes",
 		"The current sequence has unsaved changes.\nWould you like to save them before closing?",
 		{"Cancel", "Don't Save", "Save"},
-		EditorRes::icon_message_box_warning
+		ResID::icon_message_box_warning
 	);
 	switch (selected) {
 	default:
@@ -445,14 +446,14 @@ void Instance::handle_event(Program *prg, SDL_Event event) {
 	}
 }
 
-SDL_Texture *Instance::texture(EditorRes res) const {
+SDL_Texture *Instance::texture(ResID res) const {
 	SDL_Texture *result = _textures[std::size_t(res)].get();
 	assert(result != nullptr);
 	return result;
 }
 
 static void play_notes_at_playhead(Instance &inst) {
-	int beat_rate = inst.project().samples_per_beat(editor_samples_per_second);
+	int beat_rate = inst.project().samples_per_beat(samples_per_second);
 
 	for (ProjectChannel &channel : inst.project().channels()) {
 		for (auto note : channel.notes_starting_at(inst.playhead())) {
@@ -481,13 +482,13 @@ void Instance::pause() {
 }
 
 float Instance::playhead_fractional() const {
-	float sub = float(_playhead_sub) / float(_project.samples_per_beat(editor_samples_per_second));
+	float sub = float(_playhead_sub) / float(_project.samples_per_beat(samples_per_second));
 	return float(_playhead) + sub;
 }
 
 std::string Instance::playhead_time() const {
 	int time_millis = _playhead * _project.millis_per_beat();
-	time_millis += _playhead_sub * 1000 / editor_samples_per_second;
+	time_millis += _playhead_sub * 1000 / samples_per_second;
 
 	int millis = time_millis % 1000;
 	time_millis /= 1000;
@@ -641,7 +642,7 @@ void Instance::trigger_export() {
 
 		std::ofstream out{file_path_z, std::ios::binary};
 
-		if (!export_wav(out, inst->project(), editor_samples_per_second)) {
+		if (!export_wav(out, inst->project(), samples_per_second)) {
 			fmt::println("failed to export wav file");
 			return;
 		}
@@ -740,14 +741,14 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 
 void Instance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
-	if (queued < editor_buffer_size) {
-		int sample_count = editor_buffer_size - queued;
-		static std::array<SampleInt, editor_buffer_size> samples;
+	if (queued < buffer_size) {
+		int sample_count = buffer_size - queued;
+		static std::array<SampleInt, buffer_size> samples;
 		samples.fill(0);
 
 		for (int i = 0; i < sample_count; ++i) {
 			for (ProjectChannel &channel : _project.channels()) {
-				SampleInt next = channel.state.next_sample(editor_samples_per_second, channel.voice);
+				SampleInt next = channel.state.next_sample(samples_per_second, channel.voice);
 				if (channel.muted) {
 					continue;
 				}
@@ -755,7 +756,7 @@ void Instance::update_sound() {
 				samples[i] = misc::add_saturating(samples[i], next);
 			}
 			const ProjectChannel &active_channel = _project.active_channel();
-			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(editor_samples_per_second, active_channel.voice));
+			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(samples_per_second, active_channel.voice));
 
 			tick_playhead();
 		}
@@ -789,7 +790,7 @@ void Instance::tick_playhead() {
 	}
 	++_playhead_sub;
 
-	int beat_rate = _project.samples_per_beat(editor_samples_per_second);
+	int beat_rate = _project.samples_per_beat(samples_per_second);
 	if (_playhead_sub > beat_rate) {
 		++_playhead;
 		_playhead_sub = 0;
@@ -825,7 +826,7 @@ void Instance::handle_load(std::filesystem::path path) {
 						 "Loading Failed",
 						 fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
 						 {"OK"},
-						 EditorRes::icon_message_box_error
+						 ResID::icon_message_box_error
 					 )
 				!= 0;
 			if (dismissed) {

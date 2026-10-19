@@ -14,16 +14,16 @@
 namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
-static EditorRes voice_type_icon(VoiceType type) {
+static ResID voice_type_icon(VoiceType type) {
 	switch (type) {
 	case VoiceType::sine:
-		return EditorRes::icon_wave_sine;
+		return ResID::icon_wave_sine;
 	case VoiceType::pulse:
-		return EditorRes::icon_wave_pulse;
+		return ResID::icon_wave_pulse;
 	case VoiceType::sawtooth:
-		return EditorRes::icon_wave_saw;
+		return ResID::icon_wave_saw;
 	case VoiceType::triangle:
-		return EditorRes::icon_wave_tri;
+		return ResID::icon_wave_tri;
 	}
 
 	assert(false && "Unhandled VoiceType");
@@ -86,8 +86,8 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 		SDL_Texture *mute_icon = ctx->inst()->texture(
 			channel.muted
-				? EditorRes::icon_channel_muted
-				: EditorRes::icon_channel_unmuted
+				? ResID::icon_channel_muted
+				: ResID::icon_channel_unmuted
 		);
 		ctx->draw(DrawTexture{
 			.texture = mute_icon,

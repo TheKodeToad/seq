@@ -31,7 +31,7 @@ static SDL_FRect toolbar_button_bounds(ToolbarContext *ctx) {
 	return button_bounds;
 }
 
-static bool toolbar_button(ToolbarContext *ctx, ID id, EditorRes icon, std::string_view tooltip = "", bool enabled = true) {
+static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_view tooltip = "", bool enabled = true) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 	SDL_Texture *icon_tex = ctx->ui->inst()->texture(icon);
 
@@ -83,7 +83,7 @@ static void toolbar_clock(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 
 	std::string time = ctx->ui->inst()->playhead_time();
-	SDL_Texture *texture = ctx->ui->inst()->texture(EditorRes::icon_clock_digits);
+	SDL_Texture *texture = ctx->ui->inst()->texture(ResID::icon_clock_digits);
 
 	for (char ch : time) {
 		int ch_idx;
@@ -168,18 +168,18 @@ static void toolbar_separator(ToolbarContext *ctx) {
 }
 
 static void toolbar(ToolbarContext ctx) {
-	bool new_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_file_new, "New");
+	bool new_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_new, "New");
 	if (new_pressed) {
 		ctx.ui->prg()->try_spawn_instance();
 	}
 
-	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_file_open, "Open...");
+	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_open, "Open...");
 	if (open_pressed) {
 		ctx.ui->inst()->trigger_open(ctx.ui->prg());
 	}
 
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
-	EditorRes save_icon = save_as ? EditorRes::icon_file_save_as : EditorRes::icon_file_save;
+	ResID save_icon = save_as ? ResID::icon_file_save_as : ResID::icon_file_save;
 	std::string_view save_text = save_as ? "Save As..." : "Save";
 	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, ctx.ui->inst()->project().has_unsaved_changes() || save_as);
 	if (save_pressed) {
@@ -190,24 +190,24 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
-	bool export_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_file_export, "Export");
+	bool export_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_export, "Export");
 	if (export_pressed) {
 		ctx.ui->inst()->trigger_export();
 	}
 
-	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_undo, "Undo", ctx.ui->inst()->project().can_undo());
+	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_undo, "Undo", ctx.ui->inst()->project().can_undo());
 	if (undo_pressed) {
 		ctx.ui->inst()->project().undo();
 	}
 
-	bool redo_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_redo, "Redo", ctx.ui->inst()->project().can_redo());
+	bool redo_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_redo, "Redo", ctx.ui->inst()->project().can_redo());
 	if (redo_pressed) {
 		ctx.ui->inst()->project().redo();
 	}
 
 	toolbar_separator(&ctx);
 
-	EditorRes play_pause_icon = ctx.ui->inst()->playing() ? EditorRes::icon_pause : EditorRes::icon_play;
+	ResID play_pause_icon = ctx.ui->inst()->playing() ? ResID::icon_pause : ResID::icon_play;
 	std::string_view play_pause_text = ctx.ui->inst()->playing() ? "Pause" : "Play";
 	bool play_pause_pressed = toolbar_button(&ctx, UNIQUE_ID, play_pause_icon, play_pause_text);
 	if (play_pause_pressed) {
@@ -218,7 +218,7 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
-	bool rewind_pressed = toolbar_button(&ctx, UNIQUE_ID, EditorRes::icon_rewind, "Rewind", ctx.ui->inst()->playing() || ctx.ui->inst()->playhead_fractional() != 0);
+	bool rewind_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_rewind, "Rewind", ctx.ui->inst()->playing() || ctx.ui->inst()->playhead_fractional() != 0);
 	if (rewind_pressed) {
 		ctx.ui->inst()->pause();
 		ctx.ui->inst()->seek(0);

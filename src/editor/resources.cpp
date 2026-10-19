@@ -5,13 +5,13 @@
 #include "resources.hpp"
 
 namespace seq::editor {
-using Resource = EditorRes;
-using ResourceData = EditorResData;
+using Resource = ResID;
+using ResourceData = ResData;
 #include "editor_resources.gen.hpp"
 
-static_assert(editor_resources_array.size() == std::size_t(EditorRes::end), "There are more members in the EditorRes enum than available resources - make sure that every resource is in CMakeLists.txt");
+static_assert(editor_resources_array.size() == std::size_t(ResID::end), "There are more members in the EditorRes enum than available resources - make sure that every resource is in CMakeLists.txt");
 
-EditorResData EditorResData::get(EditorRes id) {
+ResData ResData::get(ResID id) {
 	return editor_resources_array[std::size_t(id)];
 }
 } // namespace seq::editor

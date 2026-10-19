@@ -102,7 +102,7 @@ public:
 		return _text_engine.get();
 	}
 
-	SDL_Texture *texture(EditorRes res) const;
+	SDL_Texture *texture(ResID res) const;
 
 	int fps() const {
 		return _fps;
@@ -177,7 +177,7 @@ private:
 	UniqueSDLPtr<TTF_TextEngine> _text_engine;
 	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
 
-	std::array<UniqueSDLPtr<SDL_Texture>, EditorResData::count> _textures;
+	std::array<UniqueSDLPtr<SDL_Texture>, ResData::count> _textures;
 
 	std::uint64_t _last_timestamp = 0;
 	int _fps = 0;

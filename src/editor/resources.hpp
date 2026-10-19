@@ -3,7 +3,7 @@
 #include <string_view>
 
 namespace seq::editor {
-enum class EditorRes {
+enum class ResID {
 	font_ui,
 	icon_message_box_warning,
 	icon_message_box_error,
@@ -32,14 +32,14 @@ enum class EditorRes {
 	end,
 };
 
-struct EditorResData {
+struct ResData {
 	std::string_view filename;
 	std::string_view content;
 
-	static constexpr int count = int(EditorRes::end);
+	static constexpr int count = int(ResID::end);
 
 	// get returns the EditorRes by the specified ID.
 	// The ID must be in the range [0, EditorRes::end).
-	static EditorResData get(EditorRes id);
+	static ResData get(ResID id);
 };
 } // namespace seq::editor
