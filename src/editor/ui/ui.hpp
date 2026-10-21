@@ -128,16 +128,16 @@ struct Context {
 	Instance *inst = nullptr;
 	DrawCommandBuffer *draw_buf = nullptr;
 
-	const Theme *theme;
-	double delta_time;
-	SDL_MouseButtonFlags held_buttons;
-	SDL_MouseButtonFlags pressed_buttons;
+	const Theme *theme = nullptr;
+	double delta_time = 0;
+	SDL_MouseButtonFlags held_buttons = 0;
+	SDL_MouseButtonFlags pressed_buttons = 0;
 	std::bitset<SDL_SCANCODE_COUNT> held_keys;
 	std::bitset<SDL_SCANCODE_COUNT> pressed_keys;
-	SDL_FPoint mouse_pos;
-	SDL_FPoint mouse_motion;
-	SDL_FPoint mouse_wheel_motion;
-	SDL_FRect screen_bounds;
+	SDL_FPoint mouse_pos{};
+	SDL_FPoint mouse_motion{};
+	SDL_FPoint mouse_wheel_motion{};
+	SDL_FRect screen_bounds{};
 
 	SDL_SystemCursor *cursor_out = nullptr;
 
