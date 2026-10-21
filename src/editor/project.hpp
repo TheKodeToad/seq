@@ -132,7 +132,7 @@ public:
 	bool muted = false;
 	ChannelState state;
 
-	void update_voice(Project &project, Voice new_voice);
+	void update_voice(Project *project, Voice new_voice);
 
 	static constexpr int max_column_notes = 16;
 	using Column = std::array<SequenceNote, max_column_notes>;
@@ -141,18 +141,18 @@ public:
 
 	Column notes_starting_at(std::size_t col) const;
 
-	std::vector<Column> notes_starting_in_range	(std::size_t start, std::size_t count) const;
+	std::vector<Column> notes_starting_in_range(std::size_t start, std::size_t count) const;
 
-	bool create_note(Project &project, std::size_t start_col, SequenceNote note);
+	bool create_note(Project *project, std::size_t start_col, SequenceNote note);
 
 	bool create_note_untracked(std::size_t start_col, SequenceNote note);
 
-	std::pair<SequenceNote, bool> delete_note(Project &project, std::size_t start_col, KeyIndex idx);
+	std::pair<SequenceNote, bool> delete_note(Project *project, std::size_t start_col, KeyIndex idx);
 
 	std::pair<SequenceNote, bool> delete_note_untracked(std::size_t start_col, KeyIndex idx);
 
 	void update_note(
-		Project &project,
+		Project *project,
 		std::size_t source_col,
 		KeyIndex source_key,
 		std::size_t target_col,
@@ -163,20 +163,20 @@ public:
 
 	void overwrite_columns_untracked(std::size_t start, std::span<Column> notes);
 
-	void move_region(Project &project, SDL_Rect source, SDL_Point target);
+	void move_region(Project *project, SDL_Rect source, SDL_Point target);
 
 	void move_region_untracked(SDL_Rect source, SDL_Point target);
 
-	void clone_region(Project &project, SDL_Rect source, SDL_Point target);
+	void clone_region(Project *project, SDL_Rect source, SDL_Point target);
 
 	void clone_region_untracked(SDL_Rect source, SDL_Point target);
 
-	void adjust_region_duration(Project &project, SDL_Rect region, int difference);
+	void adjust_region_duration(Project *project, SDL_Rect region, int difference);
 
 	void adjust_region_duration_untracked(SDL_Rect region, int difference);
 
-	void clear_region(Project &project, SDL_Rect region);
-	
+	void clear_region(Project *project, SDL_Rect region);
+
 	void clear_region_untracked(SDL_Rect region);
 
 	struct Snapshot {
@@ -194,10 +194,10 @@ public:
 	}
 
 private:
-	void translate_region(SDL_Rect region, SDL_Point target, bool clone);
+	void translate_region(SDL_Rect source, SDL_Point target, bool clone);
 
 	std::size_t index_within(const Project &project) const;
-	
+
 	void trim();
 
 	std::vector<Column> _grid;

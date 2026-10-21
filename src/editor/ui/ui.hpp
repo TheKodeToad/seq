@@ -29,7 +29,7 @@ class Instance;
 
 namespace seq::editor::ui {
 struct Theme;
-	
+
 struct ID {
 	static const ID null;
 
@@ -94,7 +94,41 @@ using DrawCommand = std::variant<
 	SetClipRect,
 	ClearClipRect>;
 
-struct FrameData {
+struct FrameState {
+};
+
+class DrawCommandBuffer {
+public:
+	void draw(DrawCommand cmd) {
+		_commands.push_back(cmd);
+	}
+
+	void draw_on_top(DrawCommand cmd) {
+		_commands.insert(_commands.begin(), cmd);
+	}
+
+	void push_clip(SDL_Rect rect);
+
+	void pop_clip();
+
+	void present(SDL_Renderer *renderer);
+
+private:
+	std::vector<DrawCommand> _commands;
+	std::vector<SDL_Rect> _clips;
+};
+
+constexpr int spacing_base = 4;
+constexpr int button_size_normal = 26;
+
+// Context provides a context for displaying UI elements.
+struct Context {
+	State *state = nullptr;
+	Program *prg = nullptr;
+	Instance *inst = nullptr;
+	DrawCommandBuffer *draw_buf = nullptr;
+
+	const Theme *theme;
 	double delta_time;
 	SDL_MouseButtonFlags held_buttons;
 	SDL_MouseButtonFlags pressed_buttons;
@@ -104,106 +138,48 @@ struct FrameData {
 	SDL_FPoint mouse_motion;
 	SDL_FPoint mouse_wheel_motion;
 	SDL_FRect screen_bounds;
-};
 
-constexpr int spacing_base = 4;
-constexpr int button_size_normal = 26;
-
-class Context {
-public:
-	Context(
-		State *state,
-		Program *prg,
-		Instance *inst,
-		FrameData frame_data,
-		const Theme &theme
-	);
-
-	State *state() {
-		return _state;
-	}
-
-	Program *prg() const {
-		return _prg;
-	}
-
-	Instance *inst() const {
-		return _inst;
-	}
-
-	double delta_time() const {
-		return _frame_data.delta_time;
-	}
-
-	SDL_FPoint mouse_pos() const {
-		return _frame_data.mouse_pos;
-	}
-
-	SDL_FPoint mouse_motion() const {
-		return _frame_data.mouse_motion;
-	}
-
-	SDL_FPoint mouse_wheel_motion() const {
-		return _frame_data.mouse_wheel_motion;
-	}
-
-	SDL_FRect screen_bounds() const {
-		return _frame_data.screen_bounds;
-	}
+	SDL_SystemCursor *cursor_out = nullptr;
 
 	bool button_held(int button) const {
-		return (_frame_data.held_buttons & SDL_BUTTON_MASK(button)) != 0;
+		return (held_buttons & SDL_BUTTON_MASK(button)) != 0;
 	}
 
 	bool button_pressed(int button) const {
-		return (_frame_data.pressed_buttons & SDL_BUTTON_MASK(button)) != 0;
+		return (pressed_buttons & SDL_BUTTON_MASK(button)) != 0;
 	}
 
 	bool key_held(SDL_Scancode scancode) const {
-		return _frame_data.held_keys[scancode];
+		return held_keys[scancode];
 	}
 
 	bool key_pressed(SDL_Scancode scancode) const {
-		return _frame_data.pressed_keys[scancode];
+		return pressed_keys[scancode];
+	}
+
+	void draw(DrawCommand cmd) const {
+		draw_buf->draw(std::move(cmd));
+	}
+
+	void draw_on_top(DrawCommand cmd) const {
+		draw_buf->draw_on_top(std::move(cmd));
+	}
+
+	void push_clip(SDL_Rect rect) const {
+		draw_buf->push_clip(rect);
+	}
+
+	void pop_clip() const {
+		draw_buf->pop_clip();
+	}
+
+	void set_cursor(SDL_SystemCursor cursor) const {
+		if (*cursor_out == SDL_SYSTEM_CURSOR_DEFAULT) {
+			*cursor_out = cursor;
+		}
 	}
 
 	void block_input();
-
-	const Theme &theme() const {
-		return *_theme;
-	}
-
-	void draw(DrawCommand cmd) {
-		_commands.push_back(cmd);
-	}
-
-	void draw_on_top(DrawCommand cmd) {
-		_commands.insert(_commands.begin(), cmd);
-	}
-
-	std::span<const DrawCommand> commands() const {
-		return _commands;
-	}
-
-	void draw_to(SDL_Renderer *renderer);
-
-	void push_clip(SDL_Rect rect);
-
-	void pop_clip();
-
-	void set_cursor(SDL_SystemCursor cursor);
-
-	SDL_SystemCursor cursor() const;
-
-private:
-	State *_state;
-	Program *_prg;
-	Instance *_inst;
-	FrameData _frame_data;
-	const Theme *_theme;
-	std::vector<DrawCommand> _commands;
-	std::vector<SDL_Rect> _clips;
-	SDL_SystemCursor _cursor = SDL_SYSTEM_CURSOR_DEFAULT;
 };
 
 bool clickable(Context *ctx, ID id, SDL_FRect bounds);

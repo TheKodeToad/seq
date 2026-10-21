@@ -297,12 +297,12 @@ void Instance::save_state(Config *conf) const {
 }
 
 static void unsaved_modal(ui::Context *ctx) {
-	if (!ctx->inst()->project().has_unsaved_changes()) {
-		ctx->inst()->request_close();
+	if (!ctx->inst->project().has_unsaved_changes()) {
+		ctx->inst->request_close();
 		return;
 	}
 
-	SDL_FRect outer_bounds = ctx->screen_bounds();
+	SDL_FRect outer_bounds = ctx->screen_bounds;
 	constexpr int message_width = 400;
 	constexpr int message_height = 100;
 	SDL_FRect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
@@ -321,14 +321,14 @@ static void unsaved_modal(ui::Context *ctx) {
 		assert(selected == 0);
 		break;
 	case 1:
-		ctx->inst()->set_modal(nullptr);
+		ctx->inst->set_modal(nullptr);
 		break;
 	case 2:
-		ctx->inst()->replace_project(Project{});
-		ctx->inst()->request_close();
+		ctx->inst->replace_project(Project{});
+		ctx->inst->request_close();
 		break;
 	case 3:
-		ctx->inst()->trigger_save();
+		ctx->inst->trigger_save();
 		break;
 	}
 }
@@ -360,22 +360,23 @@ bool Instance::render(Program *prg) {
 
 	int screen_w = 0, screen_h = 0;
 	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
+	SDL_SystemCursor chosen_cursor = SDL_SYSTEM_CURSOR_DEFAULT;
 	ui::Context ctx{
-		&_ui_state,
-		prg,
-		this,
-		ui::FrameData{
-			.delta_time = delta_time,
-			.held_buttons = _held_buttons,
-			.pressed_buttons = _held_buttons & ~_last_held_buttons,
-			.held_keys = _held_keys,
-			.pressed_keys = _held_keys & ~_last_held_keys,
-			.mouse_pos = mouse_pos,
-			.mouse_motion = SDL_FPoint{mouse_pos.x - _last_mouse_pos.x, mouse_pos.y - _last_mouse_pos.y},
-			.mouse_wheel_motion = _mouse_wheel_motion,
-			.screen_bounds = SDL_FRect{0, 0, float(screen_w), float(screen_h)},
-		},
-		prg->theme(),
+		.state = &_ui_state,
+		.prg = prg,
+		.inst = this,
+		.draw_buf = &_ui_draw_buf,
+		.theme = &prg->theme(),
+		.delta_time = delta_time,
+		.held_buttons = _held_buttons,
+		.pressed_buttons = _held_buttons & ~_last_held_buttons,
+		.held_keys = _held_keys,
+		.pressed_keys = _held_keys & ~_last_held_keys,
+		.mouse_pos = mouse_pos,
+		.mouse_motion = SDL_FPoint{mouse_pos.x - _last_mouse_pos.x, mouse_pos.y - _last_mouse_pos.y},
+		.mouse_wheel_motion = _mouse_wheel_motion,
+		.screen_bounds = SDL_FRect{0, 0, float(screen_w), float(screen_h)},
+		.cursor_out = &chosen_cursor,
 	};
 
 	update_sound();
@@ -383,10 +384,10 @@ bool Instance::render(Program *prg) {
 
 	show_ui(&ctx);
 
-	ctx.draw_to(renderer());
+	_ui_draw_buf.present(renderer());
 
 	if ((SDL_GetWindowFlags(window()) & SDL_WINDOW_MOUSE_FOCUS) != 0) {
-		SDL_SetCursor(prg->system_cursor(ctx.cursor()));
+		SDL_SetCursor(prg->system_cursor(chosen_cursor));
 	}
 
 	SDL_SetRenderDrawColor(renderer(), 255, 255, 255, 255);
@@ -699,7 +700,7 @@ void Instance::set_modal(std::function<void(ui::Context *)> modal) {
 }
 
 void Instance::show_ui(ui::Context *ctx) {
-	SDL_FRect bounds = ctx->screen_bounds();
+	SDL_FRect bounds = ctx->screen_bounds;
 	_ui_state.hovered = ui::ID::null;
 
 	if (_modal != nullptr) {
@@ -768,7 +769,7 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 				trigger_save();
 			}
 		} else if (ctx->key_pressed(SDL_SCANCODE_O)) {
-			trigger_open(ctx->prg());
+			trigger_open(ctx->prg);
 		}
 	}
 }
@@ -848,7 +849,7 @@ void Instance::handle_load(std::filesystem::path path) {
 	auto result = Project::load(std::move(path));
 	if (!result.is_ok()) {
 		_modal = [error = result.error()](ui::Context *ctx) {
-			SDL_FRect outer_bounds = ctx->screen_bounds();
+			SDL_FRect outer_bounds = ctx->screen_bounds;
 			constexpr int message_width = 400;
 			constexpr int message_height = 100;
 			SDL_FRect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
@@ -864,7 +865,7 @@ void Instance::handle_load(std::filesystem::path path) {
 					 )
 				!= 0;
 			if (dismissed) {
-				ctx->inst()->set_modal(nullptr);
+				ctx->inst->set_modal(nullptr);
 			}
 		};
 		return;

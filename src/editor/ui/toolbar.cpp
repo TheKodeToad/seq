@@ -33,7 +33,7 @@ static SDL_FRect toolbar_button_bounds(ToolbarContext *ctx) {
 
 static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_view tooltip = "", bool enabled = true) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
-	SDL_Texture *icon_tex = ctx->ui->inst()->texture(icon);
+	SDL_Texture *icon_tex = ctx->ui->inst->texture(icon);
 
 	SDL_Color tint{255, 255, 255, 255};
 	if (!enabled) {
@@ -49,12 +49,12 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_v
 	bool triggered = button(ctx->ui, id, button_bounds, enabled);
 
 	if (
-		ctx->ui->state()->active == id
-		|| (ctx->ui->state()->active == ID::null && ctx->ui->state()->hovered == id)
+		ctx->ui->state->active == id
+		|| (ctx->ui->state->active == ID::null && ctx->ui->state->hovered == id)
 	) {
-		int font_height = TTF_GetFontHeight(ctx->ui->prg()->ui_font());
+		int font_height = TTF_GetFontHeight(ctx->ui->prg->ui_font());
 		int text_width = 0;
-		TTF_GetStringSize(ctx->ui->prg()->ui_font(), tooltip.data(), tooltip.size(), &text_width, nullptr);
+		TTF_GetStringSize(ctx->ui->prg->ui_font(), tooltip.data(), tooltip.size(), &text_width, nullptr);
 
 		int tooltip_width = text_width + spacing_base * 2;
 		SDL_FRect tooltip_bounds{
@@ -65,14 +65,14 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_v
 		};
 		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx->bounds.x + spacing_base);
 
-		ctx->ui->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->ui->prg()->theme().button_hover});
+		ctx->ui->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->ui->theme->button_hover});
 
 		ctx->ui->draw_on_top(DrawText{
-			ctx->ui->inst()->text_engine(),
-			ctx->ui->prg()->ui_font(),
+			ctx->ui->inst->text_engine(),
+			ctx->ui->prg->ui_font(),
 			std::string{tooltip},
 			SDL_Point{int(tooltip_bounds.x + spacing_base), int(tooltip_bounds.y + spacing_base)},
-			ctx->ui->prg()->theme().fg,
+			ctx->ui->theme->fg,
 		});
 	}
 
@@ -82,8 +82,8 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_v
 static void toolbar_clock(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 
-	std::string time = ctx->ui->inst()->playhead_time();
-	SDL_Texture *texture = ctx->ui->inst()->texture(ResID::icon_clock_digits);
+	std::string time = ctx->ui->inst->playhead_time();
+	SDL_Texture *texture = ctx->ui->inst->texture(ResID::icon_clock_digits);
 
 	for (char ch : time) {
 		int ch_idx;
@@ -124,7 +124,7 @@ static void toolbar_waveform(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 
 	float last_y = -1;
-	for (SampleInt sample : ctx->ui->inst()->waveform()) {
+	for (SampleInt sample : ctx->ui->inst->waveform()) {
 		auto relative_y = float(sample) / float(std::numeric_limits<SampleInt>::max()) / 2.0F + 0.5F;
 		float next_y = ctx->bounds.y + (relative_y * ctx->bounds.h);
 		SDL_FRect rect{};
@@ -160,7 +160,7 @@ static void toolbar_separator(ToolbarContext *ctx) {
 				1,
 				ctx->bounds.h - spacing_base * 2,
 			},
-			ctx->ui->prg()->theme().fg_faded,
+			ctx->ui->theme->fg_faded,
 		}
 	);
 
@@ -170,58 +170,58 @@ static void toolbar_separator(ToolbarContext *ctx) {
 static void toolbar(ToolbarContext ctx) {
 	bool new_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_new, "New");
 	if (new_pressed) {
-		ctx.ui->prg()->try_spawn_instance();
+		ctx.ui->prg->try_spawn_instance();
 	}
 
 	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_open, "Open...");
 	if (open_pressed) {
-		ctx.ui->inst()->trigger_open(ctx.ui->prg());
+		ctx.ui->inst->trigger_open(ctx.ui->prg);
 	}
 
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
 	ResID save_icon = save_as ? ResID::icon_file_save_as : ResID::icon_file_save;
 	std::string_view save_text = save_as ? "Save As..." : "Save";
-	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, ctx.ui->inst()->project().has_unsaved_changes() || save_as);
+	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, ctx.ui->inst->project().has_unsaved_changes() || save_as);
 	if (save_pressed) {
 		if (save_as) {
-			ctx.ui->inst()->trigger_save_as();
+			ctx.ui->inst->trigger_save_as();
 		} else {
-			ctx.ui->inst()->trigger_save();
+			ctx.ui->inst->trigger_save();
 		}
 	}
 
 	bool export_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_export, "Export");
 	if (export_pressed) {
-		ctx.ui->inst()->trigger_export();
+		ctx.ui->inst->trigger_export();
 	}
 
-	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_undo, "Undo", ctx.ui->inst()->project().can_undo());
+	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_undo, "Undo", ctx.ui->inst->project().can_undo());
 	if (undo_pressed) {
-		ctx.ui->inst()->project().undo();
+		ctx.ui->inst->project().undo();
 	}
 
-	bool redo_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_redo, "Redo", ctx.ui->inst()->project().can_redo());
+	bool redo_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_redo, "Redo", ctx.ui->inst->project().can_redo());
 	if (redo_pressed) {
-		ctx.ui->inst()->project().redo();
+		ctx.ui->inst->project().redo();
 	}
 
 	toolbar_separator(&ctx);
 
-	ResID play_pause_icon = ctx.ui->inst()->playing() ? ResID::icon_pause : ResID::icon_play;
-	std::string_view play_pause_text = ctx.ui->inst()->playing() ? "Pause" : "Play";
+	ResID play_pause_icon = ctx.ui->inst->playing() ? ResID::icon_pause : ResID::icon_play;
+	std::string_view play_pause_text = ctx.ui->inst->playing() ? "Pause" : "Play";
 	bool play_pause_pressed = toolbar_button(&ctx, UNIQUE_ID, play_pause_icon, play_pause_text);
 	if (play_pause_pressed) {
-		if (ctx.ui->inst()->playing()) {
-			ctx.ui->inst()->pause();
+		if (ctx.ui->inst->playing()) {
+			ctx.ui->inst->pause();
 		} else {
-			ctx.ui->inst()->play();
+			ctx.ui->inst->play();
 		}
 	}
 
-	bool rewind_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_rewind, "Rewind", ctx.ui->inst()->playing() || ctx.ui->inst()->playhead_fractional() != 0);
+	bool rewind_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_rewind, "Rewind", ctx.ui->inst->playing() || ctx.ui->inst->playhead_fractional() != 0);
 	if (rewind_pressed) {
-		ctx.ui->inst()->pause();
-		ctx.ui->inst()->seek(0);
+		ctx.ui->inst->pause();
+		ctx.ui->inst->seek(0);
 	}
 
 	toolbar_clock(&ctx);
@@ -230,7 +230,7 @@ static void toolbar(ToolbarContext ctx) {
 
 	ctx.ui->draw(DrawFilledRect{
 		ctx.bounds,
-		ctx.ui->prg()->theme().bg,
+		ctx.ui->theme->bg,
 	});
 }
 

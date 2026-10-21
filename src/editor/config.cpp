@@ -15,7 +15,7 @@ misc::Result<Config, std::string> Config::load(const std::filesystem::path &path
 	std::ifstream stream{path};
 	stream >> str.rdbuf();
 
-	Config result{path};
+	Config result;
 
 	misc::INIReader reader{str.view()};
 	while (true) {

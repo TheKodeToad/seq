@@ -9,28 +9,6 @@
 #include "ui.hpp"
 
 namespace seq::editor::ui {
-Context::Context(
-	State *state,
-	Program *prg,
-	Instance *inst,
-	FrameData frame_data,
-	const Theme &theme
-) : _state{state},
-    _prg{prg},
-    _inst{inst},
-    _frame_data{frame_data},
-    _theme{&theme} {}
-
-void Context::block_input() {
-	_frame_data.held_buttons = 0;
-	_frame_data.pressed_buttons = 0;
-	_frame_data.held_keys = 0;
-	_frame_data.pressed_keys = 0;
-	_frame_data.mouse_pos = SDL_FPoint{-1, -1};
-	_frame_data.mouse_motion = SDL_FPoint{0, 0};
-	_frame_data.mouse_wheel_motion = SDL_FPoint{0, 0};
-}
-
 static void draw_cmd(SDL_Renderer *renderer, DrawFilledRect rect) {
 	SDL_SetRenderDrawColor(renderer, rect.color);
 	SDL_RenderFillRect(renderer, &rect.rect);
@@ -76,21 +54,7 @@ static void draw_cmd(SDL_Renderer *renderer, ClearClipRect) {
 	SDL_SetRenderClipRect(renderer, nullptr);
 }
 
-void Context::draw_to(SDL_Renderer *renderer) {
-	std::vector<DrawCommand> commands = std::move(_commands);
-	_commands.clear();
-
-	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-
-	assert(_clips.empty());
-
-	for (std::size_t i = commands.size(); i-- > 0;) {
-		const auto &cmd = commands[i];
-		std::visit([&](auto cmd) { draw_cmd(renderer, cmd); }, cmd);
-	}
-}
-
-void Context::push_clip(SDL_Rect rect) {
+void DrawCommandBuffer::push_clip(SDL_Rect rect) {
 	// NOTE: push/pop need to be reversed
 	SDL_Rect clipped_rect = rect;
 	if (_clips.empty()) {
@@ -103,38 +67,50 @@ void Context::push_clip(SDL_Rect rect) {
 	_clips.push_back(clipped_rect);
 }
 
-void Context::pop_clip() {
+void DrawCommandBuffer::pop_clip() {
 	assert(!_clips.empty());
 	draw(SetClipRect{_clips.back()});
 	_clips.pop_back();
 }
 
-void Context::set_cursor(SDL_SystemCursor cursor) {
-	if (_cursor == SDL_SYSTEM_CURSOR_DEFAULT) {
-		_cursor = cursor;
+void DrawCommandBuffer::present(SDL_Renderer *renderer) {
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+
+	assert(_clips.empty());
+
+	for (std::size_t i = _commands.size(); i-- > 0;) {
+		const auto &cmd = _commands[i];
+		std::visit([&](auto cmd) { draw_cmd(renderer, cmd); }, cmd);
 	}
+	_commands.clear();
 }
 
-SDL_SystemCursor Context::cursor() const {
-	return _cursor;
+void Context::block_input() {
+	held_buttons = 0;
+	pressed_buttons = 0;
+	held_keys = 0;
+	pressed_keys = 0;
+	mouse_pos = SDL_FPoint{-1, -1};
+	mouse_motion = SDL_FPoint{0, 0};
+	mouse_wheel_motion = SDL_FPoint{0, 0};
 }
 
 bool clickable(Context *ctx, ID id, SDL_FRect bounds) {
-	if (hovering_rect(ctx->mouse_pos(), bounds)) {
-		if (ctx->state()->hovered == ID::null) {
-			ctx->state()->hovered = id;
+	if (hovering_rect(ctx->mouse_pos, bounds)) {
+		if (ctx->state->hovered == ID::null) {
+			ctx->state->hovered = id;
 		}
-	} else if (ctx->state()->hovered == id) {
-		ctx->state()->hovered = ID::null;
+	} else if (ctx->state->hovered == id) {
+		ctx->state->hovered = ID::null;
 	}
 
 	if (ctx->button_pressed(SDL_BUTTON_LEFT)) {
-		if (ctx->state()->hovered == id && ctx->state()->active == ID::null) {
-			ctx->state()->active = id;
+		if (ctx->state->hovered == id && ctx->state->active == ID::null) {
+			ctx->state->active = id;
 		}
-	} else if (!ctx->button_held(SDL_BUTTON_LEFT) && ctx->state()->active == id) {
-		ctx->state()->active = ID::null;
-		return ctx->state()->hovered == id;
+	} else if (!ctx->button_held(SDL_BUTTON_LEFT) && ctx->state->active == id) {
+		ctx->state->active = ID::null;
+		return ctx->state->hovered == id;
 	}
 
 	return false;
@@ -159,15 +135,15 @@ ButtonPalette ButtonPalette::danger(const Theme &theme) {
 }
 
 bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled) {
-	return button(ctx, id, bounds, enabled, ButtonPalette::transparent(ctx->theme()));
+	return button(ctx, id, bounds, enabled, ButtonPalette::transparent(*ctx->theme));
 }
 
 bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette palette) {
 	bool triggered = clickable(ctx, id, bounds);
 
 	if (
-		(ctx->state()->hovered == id && ctx->state()->active == ID::null) 
-		|| ctx->state()->active == id
+		(ctx->state->hovered == id && ctx->state->active == ID::null)
+		|| ctx->state->active == id
 	) {
 		if (enabled) {
 			ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
@@ -178,9 +154,9 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette p
 	SDL_Color color{};
 	if (!enabled) {
 		color = palette.disabled;
-	} else if (ctx->state()->active == id) {
+	} else if (ctx->state->active == id) {
 		color = palette.pressed;
-	} else if (ctx->state()->hovered == id) {
+	} else if (ctx->state->hovered == id) {
 		color = palette.hover;
 	} else {
 		color = palette.normal;
@@ -197,25 +173,25 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette p
 }
 
 bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, bool enabled, ButtonPalette palette) {
-	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
+	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 	int text_width = 0;
-	TTF_GetStringSize(ctx->prg()->ui_font(), text.data(), text.size(), &text_width, nullptr);
+	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
 
 	SDL_Color text_color;
 	if (enabled) {
-		text_color = ctx->theme().fg;
+		text_color = ctx->theme->fg;
 	} else {
-		text_color = ctx->theme().fg_faded;
+		text_color = ctx->theme->fg_faded;
 	}
 	ctx->draw(DrawText{
-		.engine = ctx->inst()->text_engine(),
-		.font = ctx->prg()->ui_font(),
+		.engine = ctx->inst->text_engine(),
+		.font = ctx->prg->ui_font(),
 		.text = std::move(text),
 		.pos = SDL_Point{
 			int(bounds.x + (bounds.w - float(text_width)) / 2),
 			int(bounds.y + (bounds.h - float(font_height)) / 2),
 		},
-		.color = enabled ? ctx->theme().fg : ctx->theme().fg_faded,
+		.color = enabled ? ctx->theme->fg : ctx->theme->fg_faded,
 	});
 
 	return button(ctx, id, bounds, enabled, palette);
@@ -229,8 +205,8 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 		bounds.h - spacing_base * 2,
 	};
 
-	if (ctx->state()->active == id) {
-		float relative_mouse = ctx->mouse_pos().x - inner.x;
+	if (ctx->state->active == id) {
+		float relative_mouse = ctx->mouse_pos.x - inner.x;
 		relative_mouse = std::clamp(relative_mouse, 0.0F, inner.w - 1);
 		current = min + int((relative_mouse / inner.w) * float(max));
 	}
@@ -238,42 +214,42 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 	// HACK: update when we stop being active so that apply on release can be implemented by caller
 	clickable(ctx, id, bounds);
 
-	if (ctx->state()->active == id) {
+	if (ctx->state->active == id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
-	} else if (ctx->state()->hovered == id) {
+	} else if (ctx->state->hovered == id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
 
-		if (ctx->mouse_wheel_motion().y > 0) {
+		if (ctx->mouse_wheel_motion.y > 0) {
 			current += step;
-		} else if (ctx->mouse_wheel_motion().y < 0) {
+		} else if (ctx->mouse_wheel_motion.y < 0) {
 			current -= step;
 		}
 		current = std::clamp(current, min, max);
 	}
 
-	int font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
+	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 	auto text = std::to_string(current);
 	text += suffix;
 	int text_width = 0;
-	TTF_GetStringSize(ctx->prg()->ui_font(), text.data(), text.size(), &text_width, nullptr);
+	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
 
 	ctx->draw(DrawText{
-		.engine = ctx->inst()->text_engine(),
-		.font = ctx->prg()->ui_font(),
+		.engine = ctx->inst->text_engine(),
+		.font = ctx->prg->ui_font(),
 		.text = text,
 		.pos = SDL_Point{
 			int(bounds.x + (bounds.w - float(text_width)) / 2),
 			int(bounds.y + (bounds.h - float(font_height)) / 2),
 		},
-		.color = ctx->theme().fg,
+		.color = ctx->theme->fg,
 	});
 
 	float fraction = float(current - min) / float(max - min);
 	SDL_FRect bar{inner.x, inner.y, inner.w * fraction, inner.h};
 
-	SDL_Color bar_color = ctx->theme().button_hover;
-	if (ctx->state()->hovered == id || ctx->state()->active == id) {
-		bar_color = ctx->theme().button_pressed;
+	SDL_Color bar_color = ctx->theme->button_hover;
+	if (ctx->state->hovered == id || ctx->state->active == id) {
+		bar_color = ctx->theme->button_pressed;
 	}
 	ctx->draw(DrawFilledRect{
 		.rect = bar,
@@ -282,7 +258,7 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 
 	ctx->draw(DrawFilledRect{
 		.rect = bounds,
-		.color = ctx->theme().button_disabled,
+		.color = ctx->theme->button_disabled,
 	});
 
 	return current;

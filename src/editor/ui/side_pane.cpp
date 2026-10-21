@@ -34,17 +34,17 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	float y = bounds.y + spacing_base * 2;
 
 	ctx->draw(DrawText{
-		.engine = ctx->inst()->text_engine(),
-		.font = ctx->prg()->ui_font_l(),
+		.engine = ctx->inst->text_engine(),
+		.font = ctx->prg->ui_font_l(),
 		.text = "Channels",
 		.pos = SDL_Point{int(bounds.x + padding), int(y)},
-		.color = ctx->theme().fg,
+		.color = ctx->theme->fg,
 	});
 
-	y += float(TTF_GetFontHeight(ctx->prg()->ui_font_l())) + spacing_base;
+	y += float(TTF_GetFontHeight(ctx->prg->ui_font_l())) + spacing_base;
 
-	Project &project = ctx->inst()->project();
-	int ui_font_height = TTF_GetFontHeight(ctx->prg()->ui_font());
+	Project &project = ctx->inst->project();
+	int ui_font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 
 	for (std::size_t i = 0; i < project.channels().size(); ++i) {
 		SDL_FRect channel_bounds{
@@ -59,11 +59,11 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		if (project.active_channel_index() == i) {
 			ctx->draw(DrawStrokedRect{
 				.rect = channel_bounds,
-				.color = ctx->theme().fg_faded,
+				.color = ctx->theme->fg_faded,
 			});
 		}
 
-		SDL_Texture *channel_icon = ctx->inst()->texture(voice_type_icon(channel.voice.type));
+		SDL_Texture *channel_icon = ctx->inst->texture(voice_type_icon(channel.voice.type));
 		ctx->draw(DrawTexture{
 			.texture = channel_icon,
 			.dst_rect = SDL_FRect{
@@ -72,7 +72,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 				channel_bounds.h,
 				channel_bounds.h,
 			},
-			.tint = ctx->theme().fg,
+			.tint = ctx->theme->fg,
 		});
 
 		constexpr int mute_size = 24;
@@ -84,7 +84,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			mute_size,
 		};
 
-		SDL_Texture *mute_icon = ctx->inst()->texture(
+		SDL_Texture *mute_icon = ctx->inst->texture(
 			channel.muted
 				? ResID::icon_channel_muted
 				: ResID::icon_channel_unmuted
@@ -104,14 +104,14 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		std::string text = fmt::format("Channel #{}", i + 1);
 
 		ctx->draw(DrawText{
-			.engine = ctx->inst()->text_engine(),
-			.font = ctx->prg()->ui_font(),
+			.engine = ctx->inst->text_engine(),
+			.font = ctx->prg->ui_font(),
 			.text = std::move(text),
 			.pos = SDL_Point{
 				int(channel_bounds.x + channel_bounds.h + spacing_base),
 				int(y + (channel_bounds.h - float(ui_font_height)) / 2),
 			},
-			.color = ctx->theme().fg,
+			.color = ctx->theme->fg,
 		});
 
 		ID button_id = UNIQUE_ID;
@@ -120,7 +120,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		if (channel_pressed) {
 			project.set_active_channel(i);
 		} else if (
-			hovering_rect(ctx->mouse_pos(), channel_bounds)
+			hovering_rect(ctx->mouse_pos, channel_bounds)
 			&& ctx->button_pressed(SDL_BUTTON_MIDDLE)
 		) {
 			if (!project.set_solo_channel(i)) {
@@ -144,7 +144,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		},
 		"New Channel",
 		true,
-		ButtonPalette::transparent(ctx->theme())
+		ButtonPalette::transparent(*ctx->theme)
 	);
 	if (add_channel_pressed) {
 		project.create_channel();
@@ -160,32 +160,32 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			bounds.w - padding * 2,
 			1,
 		},
-		.color = ctx->theme().fg_faded,
+		.color = ctx->theme->fg_faded,
 	});
 
 	y += spacing_base * 2;
 
 	ctx->draw(DrawText{
-		.engine = ctx->inst()->text_engine(),
-		.font = ctx->prg()->ui_font_l(),
+		.engine = ctx->inst->text_engine(),
+		.font = ctx->prg->ui_font_l(),
 		.text = "Selected Channel",
 		.pos = SDL_Point{int(bounds.x + padding), int(y)},
-		.color = ctx->theme().fg,
+		.color = ctx->theme->fg,
 	});
 
-	y += float(TTF_GetFontHeight(ctx->prg()->ui_font_l())) + spacing_base;
+	y += float(TTF_GetFontHeight(ctx->prg->ui_font_l())) + spacing_base;
 
-	ProjectChannel &channel = ctx->inst()->project().active_channel();
+	ProjectChannel &channel = ctx->inst->project().active_channel();
 
 	ctx->draw(DrawText{
-		.engine = ctx->inst()->text_engine(),
-		.font = ctx->prg()->ui_font(),
+		.engine = ctx->inst->text_engine(),
+		.font = ctx->prg->ui_font(),
 		.text = "Voice:",
 		.pos = SDL_Point{int(bounds.x + padding), int(y)},
-		.color = ctx->theme().fg,
+		.color = ctx->theme->fg,
 	});
 
-	y += float(TTF_GetFontHeight(ctx->prg()->ui_font())) + spacing_base;
+	y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
 
 	constexpr int voice_button_size = 32;
 	float voice_button_x = bounds.x + padding;
@@ -198,11 +198,11 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		if (channel.voice.type == type) {
 			ctx->draw(DrawStrokedRect{
 				.rect = button_bounds,
-				.color = ctx->theme().fg_faded,
+				.color = ctx->theme->fg_faded,
 			});
 		}
 
-		SDL_Texture *texture = ctx->inst()->texture(voice_type_icon(type));
+		SDL_Texture *texture = ctx->inst->texture(voice_type_icon(type));
 		ctx->draw(DrawTexture{
 			.texture = texture,
 			.dst_rect = button_bounds,
@@ -212,7 +212,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		if (pressed && channel.voice.type != type) {
 			Voice new_voice = channel.voice;
 			new_voice.type = type;
-			channel.update_voice(ctx->inst()->project(), new_voice);
+			channel.update_voice(&ctx->inst->project(), new_voice);
 		}
 
 		voice_button_x += voice_button_size + spacing_base * 2;
@@ -221,47 +221,47 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	y += voice_button_size + spacing_base * 2;
 
 	ctx->draw(DrawText{
-		.engine = ctx->inst()->text_engine(),
-		.font = ctx->prg()->ui_font(),
+		.engine = ctx->inst->text_engine(),
+		.font = ctx->prg->ui_font(),
 		.text = "Volume:",
 		.pos = SDL_Point{int(bounds.x + padding), int(y)},
-		.color = ctx->theme().fg,
+		.color = ctx->theme->fg,
 	});
 
-	y += float(TTF_GetFontHeight(ctx->prg()->ui_font())) + spacing_base;
+	y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
 
 	static const auto volume_slider_id = UNIQUE_ID;
 	SDL_FRect volume_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
 	int volume = slider(ctx, volume_slider_id, volume_bounds, channel.voice.volume, 1, 100, 5, "%");
 
-	if (ctx->state()->active != volume_slider_id && volume != channel.voice.volume) {
+	if (ctx->state->active != volume_slider_id && volume != channel.voice.volume) {
 		Voice new_voice = channel.voice;
 		new_voice.volume = std::uint8_t(volume);
-		channel.update_voice(ctx->inst()->project(), new_voice);
+		channel.update_voice(&ctx->inst->project(), new_voice);
 	}
 
 	y += button_size_normal + spacing_base * 2;
 
 	if (channel.voice.type == VoiceType::pulse) {
 		ctx->draw(DrawText{
-			.engine = ctx->inst()->text_engine(),
-			.font = ctx->prg()->ui_font(),
+			.engine = ctx->inst->text_engine(),
+			.font = ctx->prg->ui_font(),
 			.text = "Duty Cycle:",
 			.pos = SDL_Point{int(bounds.x + padding), int(y)},
-			.color = ctx->theme().fg,
+			.color = ctx->theme->fg,
 		});
 
-		y += float(TTF_GetFontHeight(ctx->prg()->ui_font())) + spacing_base;
+		y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
 
 		static const auto duty_cycle_slider_id = UNIQUE_ID;
 		SDL_FRect duty_cycle_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
 		int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, 5, "%");
 
 		// HACK: apply on release
-		if (ctx->state()->active != duty_cycle_slider_id && duty_cycle != channel.voice.duty_cycle) {
+		if (ctx->state->active != duty_cycle_slider_id && duty_cycle != channel.voice.duty_cycle) {
 			Voice new_voice = channel.voice;
 			new_voice.duty_cycle = std::uint8_t(duty_cycle);
-			channel.update_voice(ctx->inst()->project(), new_voice);
+			channel.update_voice(&ctx->inst->project(), new_voice);
 		}
 
 		y += button_size_normal + spacing_base * 2;
@@ -278,15 +278,15 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		},
 		"Delete Channel",
 		project.channels().size() > 1,
-		ButtonPalette::danger(ctx->theme())
+		ButtonPalette::danger(*ctx->theme)
 	);
 	if (delete_pressed) {
-		ctx->inst()->project().delete_channel(project.active_channel_index());
+		ctx->inst->project().delete_channel(project.active_channel_index());
 	}
 
 	ctx->draw(DrawFilledRect{
 		.rect = bounds,
-		.color = ctx->theme().bg_alt,
+		.color = ctx->theme->bg_alt,
 	});
 }
 } // namespace seq::editor::ui

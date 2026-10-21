@@ -217,6 +217,7 @@ private:
 
 	std::function<void(ui::Context *)> _modal;
 	ui::State _ui_state;
+	ui::DrawCommandBuffer _ui_draw_buf;
 	ui::PianoRoll _piano_roll;
 	ui::SidePane _side_pane;
 
