@@ -98,7 +98,7 @@ misc::Result<misc::Unit, std::string> Theme::parse(std::string_view content) {
 			
 			auto color = color_result.value();
 
-#define MAP_COLOR(x) if (entry.key == #x) x = color
+#define MAP_COLOR(x) if (entry.key == #x) (x) = color
 			MAP_COLOR(bg);
 			MAP_COLOR(bg_alt);
 			MAP_COLOR(fg);

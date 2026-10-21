@@ -13,6 +13,7 @@
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_scancode.h>
 
+#include "config.hpp"
 #include "project.hpp"
 #include "resources.hpp"
 #include "sdl_util.hpp"
@@ -46,6 +47,14 @@ public:
 		return _theme;
 	}
 
+	Config &config() {
+		return _config;
+	}
+
+	const Config &config() const {
+		return _config;
+	}
+
 	TTF_Font *ui_font() const {
 		return _ui_font.get();
 	}
@@ -63,6 +72,8 @@ private:
 
 	std::vector<std::unique_ptr<Instance>> _instances;
 	ui::Theme _theme;
+	Config _config;
+	std::filesystem::path _config_path{"config.ini"};
 	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> _system_cursors;
 	UniqueSDLPtr<TTF_Font> _ui_font;
 	UniqueSDLPtr<TTF_Font> _ui_font_l;
@@ -83,7 +94,9 @@ public:
 
 	Instance &operator=(Instance &&) noexcept;
 
-	misc::Result<misc::Unit, std::string> init();
+	misc::Result<misc::Unit, std::string> init(const Program &prg);
+
+	void save_state(Config *conf) const;
 
 	// render processes the frame, and returns false if the instance should be closed.
 	bool render(Program *prg);

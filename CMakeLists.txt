@@ -60,6 +60,8 @@ add_executable(seq
 	src/core/sound.cpp
 	src/core/sequence.hpp
 	src/core/sequence_io.cpp
+	src/editor/config.cpp
+	src/editor/config.hpp
 	src/editor/editor.cpp
 	src/editor/editor.hpp
 	src/editor/export.cpp

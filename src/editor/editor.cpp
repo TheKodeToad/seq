@@ -70,6 +70,12 @@ static int main_impl(int argc, char **argv) {
 misc::Result<misc::Unit, std::string> Program::init() {
 	_instances.reserve(128);
 
+	auto config = Config::load("config.ini");
+	if (!config.is_ok()) {
+		return misc::err(fmt::format("failed to load config: {}", config.error()));
+	}
+	_config = std::move(config.value());
+
 	auto dark_theme = ResData::get(ResID::theme_dark);
 	auto dark_theme_result = _theme.parse(dark_theme.content);
 	if (!dark_theme_result.is_ok()) {
@@ -151,7 +157,10 @@ int Program::exec(int, char **) {
 			auto &inst = _instances[i];
 			bool keep = inst->render(this);
 			if (!keep) {
-				fmt::println("bai");
+				inst->save_state(&_config);
+				if (!_config.save(_config_path)) {
+					report_internal_error("Failed to save window state");
+				}
 				// swap and pop removal
 				inst = std::move(_instances.back());
 				_instances.pop_back();
@@ -165,7 +174,7 @@ int Program::exec(int, char **) {
 misc::Result<Instance *, std::string> Program::spawn_instance() {
 	auto *instance = _instances.emplace_back(std::make_unique<Instance>()).get();
 
-	auto init_result = instance->init();
+	auto init_result = instance->init(*this);
 	if (!init_result.is_ok()) {
 		_instances.pop_back();
 		return misc::err(init_result.error());
@@ -204,10 +213,23 @@ Instance::~Instance() {
 	}
 }
 
-misc::Result<misc::Unit, std::string> Instance::init() {
+misc::Result<misc::Unit, std::string> Instance::init(const Program &prg) {
 	SDL_Window *window = nullptr;
 	SDL_Renderer *renderer = nullptr;
-	bool ok = SDL_CreateWindowAndRenderer("seq", 800, 600, SDL_WINDOW_RESIZABLE, &window, &renderer);
+
+	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+	if (prg.config().window_maximized) {
+		flags |= SDL_WINDOW_MAXIMIZED;
+	}
+
+	bool ok = SDL_CreateWindowAndRenderer(
+		"seq",
+		prg.config().window_width,
+		prg.config().window_height,
+		flags,
+		&window,
+		&renderer
+	);
 	if (!ok) {
 		return misc::err(fmt::format("failed to create window: {}", SDL_GetError()));
 	}
@@ -260,6 +282,18 @@ misc::Result<misc::Unit, std::string> Instance::init() {
 	update_title();
 
 	return misc::Unit{};
+}
+
+void Instance::save_state(Config *conf) const {
+	int w{}, h{};
+	SDL_GetWindowSize(window(), &w, &h);
+	if ((SDL_GetWindowFlags(window()) & SDL_WINDOW_MAXIMIZED) != 0) {
+		conf->window_maximized = true;
+	} else {
+		conf->window_maximized = false;
+		conf->window_width = w;
+		conf->window_height = h;
+	}
 }
 
 static void unsaved_modal(ui::Context *ctx) {
