@@ -333,15 +333,6 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 		if (hovered_cell.x != _floating_note_col || _floating_note_extent_changed) {
 			_floating_note_extent_changed = true;
 			_floating_note_extent = hovered_cell.x - _floating_note_col;
-
-			_floating_note_extent = std::clamp(
-				_floating_note_extent,
-				-int(SequenceNote::max_duration - 1),
-				int(SequenceNote::max_duration - 1)
-			);
-
-			// prevent clipping off the start
-			_floating_note_extent = std::max(_floating_note_extent, -_floating_note_col);
 		}
 		break;
 	case FloatingNoteType::move:
@@ -351,10 +342,19 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 		break;
 	case FloatingNoteType::resize:
 		_floating_note_extent = hovered_cell.x - _floating_note_col;
+		break;
+	}
+
+	if (_floating_note_type == FloatingNoteType::create || _floating_note_type == FloatingNoteType::resize) {
+
+		_floating_note_extent = std::clamp(
+			_floating_note_extent,
+			-int(SequenceNote::max_duration - 1),
+			int(SequenceNote::max_duration - 1)
+		);
 
 		// prevent clipping off the start
 		_floating_note_extent = std::max(_floating_note_extent, -_floating_note_col);
-		break;
 	}
 
 	if (_selection_drag_mode != SelectionDragMode::none) {
