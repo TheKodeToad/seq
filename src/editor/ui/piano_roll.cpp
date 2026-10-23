@@ -346,7 +346,6 @@ void PianoRoll::update_grid(Context *ctx, SDL_FRect bounds) {
 	}
 
 	if (_floating_note_type == FloatingNoteType::create || _floating_note_type == FloatingNoteType::resize) {
-
 		_floating_note_extent = std::clamp(
 			_floating_note_extent,
 			-int(SequenceNote::max_duration - 1),
@@ -465,7 +464,7 @@ void PianoRoll::render_keys(Context *ctx, SDL_FRect bounds, SDL_FRect outer_boun
 			key_fg_color = ctx->theme->piano_key_sharp;
 		}
 
-		ctx->draw(DrawTextRaw{
+		ctx->draw(DrawText{
 			text,
 			SDL_Point{int(key_rect.x + 3), int(key_rect.y + ((key_rect.h - float(font_height)) / 2))},
 			key_fg_color,
@@ -764,7 +763,7 @@ void PianoRoll::render_note(Context *ctx, SDL_FRect bounds, int row, bool active
 		TTF_Text *text = make_key_text(ctx, key_idx, key);
 		int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 
-		ctx->draw(DrawTextRaw{
+		ctx->draw(DrawText{
 			text,
 			SDL_Point{int(bounds.x + handle_width + handle_padding * 2), int(bounds.y + (bounds.h - float(font_height)) / 2)},
 			ctx->theme->fg,

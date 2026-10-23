@@ -9,6 +9,21 @@
 #include "src/misc/misc.hpp"
 
 namespace seq {
+std::string_view voice_type_name(VoiceType type) {
+	switch (type) {
+	case VoiceType::sine:
+		return "Sine";
+	case VoiceType::pulse:
+		return "Pulse";
+	case VoiceType::sawtooth:
+		return "Sawtooth";
+	case VoiceType::triangle:
+		return "Triangle";
+	}
+
+	assert(false && "Unhandled VoiceType");
+}
+
 using SampleIntLimits = std::numeric_limits<SampleInt>;
 
 static SampleInt sine_wave(SampleInt amp, double interval, int pressed_time) {
@@ -46,8 +61,8 @@ SampleInt Voice::sample(double freq, int samples_per_sec, int pressed_time) cons
 		return sawtooth_wave(amp, interval, pressed_time);
 	case VoiceType::triangle:
 		return triangle_wave(amp, interval, pressed_time);
-	} 
-	
+	}
+
 	assert(false && "VoiceType not handled");
 }
 
@@ -56,7 +71,7 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 
 	SampleInt result = 0;
 
-	for (std::size_t i = _key_state_count; i-- > 0; ) {
+	for (std::size_t i = _key_state_count; i-- > 0;) {
 		auto &key_state = _key_states[i];
 		if (!should_play(key_state)) {
 			_key_states[i] = _key_states[_key_state_count - 1];
@@ -89,7 +104,7 @@ void ChannelState::press_key(KeyIndex key, int duration) {
 		target = &_key_states[_key_state_count];
 		++_key_state_count;
 	}
-	
+
 	*target = KeyState{
 		.key = key,
 		.pressed_at = _sample_counter,
@@ -119,7 +134,7 @@ bool ChannelState::any_playing() const {
 			return true;
 		}
 	}
-	
+
 	return false;
 }
 
@@ -130,7 +145,7 @@ bool ChannelState::should_play(const KeyState &state) const {
 	if (state.duration < 0) {
 		return true;
 	}
-	
+
 	int pressed_time = _sample_counter - state.pressed_at;
 	return pressed_time < state.duration;
 }

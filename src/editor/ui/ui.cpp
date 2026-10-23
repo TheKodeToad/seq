@@ -9,45 +9,41 @@
 #include "ui.hpp"
 
 namespace seq::editor::ui {
-static void draw_cmd(SDL_Renderer *renderer, DrawFilledRect rect) {
-	SDL_SetRenderDrawColor(renderer, rect.color);
-	SDL_RenderFillRect(renderer, &rect.rect);
+static void draw_cmd(SDL_Renderer *renderer, const DrawFilledRect &cmd) {
+	SDL_SetRenderDrawColor(renderer, cmd.color);
+	SDL_RenderFillRect(renderer, &cmd.rect);
 }
 
-static void draw_cmd(SDL_Renderer *renderer, DrawStrokedRect rect) {
-	SDL_SetRenderDrawColor(renderer, rect.color);
-	SDL_RenderRect(renderer, &rect.rect);
+static void draw_cmd(SDL_Renderer *renderer, const DrawStrokedRect &cmd) {
+	SDL_SetRenderDrawColor(renderer, cmd.color);
+	SDL_RenderRect(renderer, &cmd.rect);
 }
 
-static void draw_cmd(SDL_Renderer *renderer, DrawTexture tex) {
-	SDL_SetTextureColorMod(tex.texture, tex.tint.r, tex.tint.g, tex.tint.b);
-	SDL_SetTextureAlphaMod(tex.texture, tex.tint.a);
+static void draw_cmd(SDL_Renderer *renderer, const DrawTexture &cmd) {
+	SDL_SetTextureColorMod(cmd.texture, cmd.tint.r, cmd.tint.g, cmd.tint.b);
+	SDL_SetTextureAlphaMod(cmd.texture, cmd.tint.a);
 
-	SDL_FRect src_rect = tex.src_rect;
+	SDL_FRect src_rect = cmd.src_rect;
 	if (src_rect.w == 0 && src_rect.h == 0) {
-		src_rect = {0, 0, float(tex.texture->w), float(tex.texture->h)};
+		src_rect = {0, 0, float(cmd.texture->w), float(cmd.texture->h)};
 	}
-	SDL_RenderTexture(renderer, tex.texture, &src_rect, &tex.dst_rect);
+	SDL_RenderTexture(renderer, cmd.texture, &src_rect, &cmd.dst_rect);
 
-	SDL_SetTextureColorMod(tex.texture, 255, 255, 255);
-	SDL_SetTextureAlphaMod(tex.texture, 255);
+	SDL_SetTextureColorMod(cmd.texture, 255, 255, 255);
+	SDL_SetTextureAlphaMod(cmd.texture, 255);
 }
 
-static void draw_cmd(SDL_Renderer *, DrawTextRaw text) {
-	TTF_SetTextColor(text.text, text.color);
-	TTF_DrawRendererText(text.text, float(text.pos.x), float(text.pos.y));
+static void draw_cmd(SDL_Renderer *, const DrawText &cmd) {
+	TTF_SetTextColor(cmd.text, cmd.color);
+	TTF_DrawRendererText(cmd.text, float(cmd.pos.x), float(cmd.pos.y));
 }
 
-static void draw_cmd(SDL_Renderer *, DrawText text) {
-	TTF_Text *ttf_text = TTF_CreateText(text.engine, text.font, text.text.data(), text.text.size());
-	misc::ScopeGuard auto_destroy_text{[&] { TTF_DestroyText(ttf_text); }};
-
-	TTF_SetTextColor(ttf_text, text.color);
-	TTF_DrawRendererText(ttf_text, float(text.pos.x), float(text.pos.y));
+static void draw_cmd(SDL_Renderer *, const DrawTempText &cmd) {
+	TTF_DrawRendererText(cmd.text.get(), float(cmd.pos.x), float(cmd.pos.y));
 }
 
-static void draw_cmd(SDL_Renderer *renderer, SetClipRect rect) {
-	SDL_SetRenderClipRect(renderer, &rect.rect);
+static void draw_cmd(SDL_Renderer *renderer, const SetClipRect &cmd) {
+	SDL_SetRenderClipRect(renderer, &cmd.rect);
 }
 
 static void draw_cmd(SDL_Renderer *renderer, ClearClipRect) {
@@ -80,7 +76,7 @@ void DrawCommandBuffer::present(SDL_Renderer *renderer) {
 
 	for (std::size_t i = _commands.size(); i-- > 0;) {
 		const auto &cmd = _commands[i];
-		std::visit([&](auto cmd) { draw_cmd(renderer, cmd); }, cmd);
+		std::visit([&](const auto &cmd) { draw_cmd(renderer, cmd); }, cmd);
 	}
 	_commands.clear();
 }
@@ -93,6 +89,12 @@ void Context::block_input() {
 	mouse_pos = SDL_FPoint{-1, -1};
 	mouse_motion = SDL_FPoint{0, 0};
 	mouse_wheel_motion = SDL_FPoint{0, 0};
+}
+
+DrawTempText Context::make_text(TTF_Font *font, std::string_view text, SDL_Point pos, SDL_Color color) const {
+	TTF_Text *ttf_text = TTF_CreateText(inst->text_engine(), font, text.data(), text.size());
+	TTF_SetTextColor(ttf_text, color.r, color.g, color.b, color.a);
+	return DrawTempText{.text = UniqueSDLPtr<TTF_Text>{ttf_text}, .pos = pos};
 }
 
 bool clickable(Context *ctx, ID id, SDL_FRect bounds) {
@@ -183,16 +185,15 @@ bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, bool e
 	} else {
 		text_color = ctx->theme->fg_faded;
 	}
-	ctx->draw(DrawText{
-		.engine = ctx->inst->text_engine(),
-		.font = ctx->prg->ui_font(),
-		.text = std::move(text),
-		.pos = SDL_Point{
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font(),
+		std::move(text),
+		SDL_Point{
 			int(bounds.x + (bounds.w - float(text_width)) / 2),
 			int(bounds.y + (bounds.h - float(font_height)) / 2),
 		},
-		.color = enabled ? ctx->theme->fg : ctx->theme->fg_faded,
-	});
+		enabled ? ctx->theme->fg : ctx->theme->fg_faded
+	));
 
 	return button(ctx, id, bounds, enabled, palette);
 }
@@ -233,16 +234,15 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 	int text_width = 0;
 	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
 
-	ctx->draw(DrawText{
-		.engine = ctx->inst->text_engine(),
-		.font = ctx->prg->ui_font(),
-		.text = text,
-		.pos = SDL_Point{
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font(),
+		text,
+		SDL_Point{
 			int(bounds.x + (bounds.w - float(text_width)) / 2),
 			int(bounds.y + (bounds.h - float(font_height)) / 2),
 		},
-		.color = ctx->theme->fg,
-	});
+		ctx->theme->fg
+	));
 
 	float fraction = float(current - min) / float(max - min);
 	SDL_FRect bar{inner.x, inner.y, inner.w * fraction, inner.h};
@@ -262,5 +262,38 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 	});
 
 	return current;
+}
+
+bool should_show_tooltip(const State &state, ID id) {
+	return state.active == id
+		|| (state.active == ID::null && state.hovered == id);
+}
+
+void tooltip(Context *ctx, float center_x, float y, std::string_view text) {
+	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
+	int text_width = 0;
+	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
+
+	int tooltip_width = text_width + spacing_base * 2;
+	SDL_FRect tooltip_bounds{
+		float(center_x) - float(tooltip_width) / 2,
+		float(y),
+		float(tooltip_width),
+		float(font_height + spacing_base * 2)
+	};
+	tooltip_bounds.x = std::clamp(
+		tooltip_bounds.x,
+		ctx->screen_bounds.x + spacing_base,
+		ctx->screen_bounds.x + ctx->screen_bounds.w - tooltip_bounds.w - spacing_base
+	);
+
+	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->theme->button_hover});
+
+	ctx->draw_on_top(ctx->make_text(
+		ctx->prg->ui_font(),
+		text,
+		SDL_Point{int(tooltip_bounds.x + spacing_base), int(tooltip_bounds.y + spacing_base)},
+		ctx->theme->fg
+	));
 }
 } // namespace seq::editor::ui

@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "../resources.hpp"
+
 struct SDL_FRect;
 
 namespace seq::editor::ui {

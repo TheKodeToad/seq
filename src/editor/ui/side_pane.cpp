@@ -33,13 +33,12 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	constexpr float padding = spacing_base * 2;
 	float y = bounds.y + spacing_base * 2;
 
-	ctx->draw(DrawText{
-		.engine = ctx->inst->text_engine(),
-		.font = ctx->prg->ui_font_l(),
-		.text = "Channels",
-		.pos = SDL_Point{int(bounds.x + padding), int(y)},
-		.color = ctx->theme->fg,
-	});
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font_l(),
+		"Channels",
+		SDL_Point{int(bounds.x + padding), int(y)},
+		ctx->theme->fg
+	));
 
 	y += float(TTF_GetFontHeight(ctx->prg->ui_font_l())) + spacing_base;
 
@@ -100,19 +99,26 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		if (mute_pressed) {
 			channel.muted = !channel.muted;
 		}
+		if (should_show_tooltip(*ctx->state, mute_id)) {
+			tooltip(
+				ctx,
+				mute_bounds.x + mute_bounds.w / 2,
+				mute_bounds.y + mute_bounds.h + spacing_base,
+				channel.muted ? "Unmute" : "Mute"
+			);
+		}
 
 		std::string text = fmt::format("Channel #{}", i + 1);
 
-		ctx->draw(DrawText{
-			.engine = ctx->inst->text_engine(),
-			.font = ctx->prg->ui_font(),
-			.text = std::move(text),
-			.pos = SDL_Point{
+		ctx->draw(ctx->make_text(
+			ctx->prg->ui_font(),
+			std::move(text),
+			SDL_Point{
 				int(channel_bounds.x + channel_bounds.h + spacing_base),
 				int(y + (channel_bounds.h - float(ui_font_height)) / 2),
 			},
-			.color = ctx->theme->fg,
-		});
+			ctx->theme->fg
+		));
 
 		ID button_id = UNIQUE_ID;
 		button_id.discrim = i;
@@ -165,25 +171,23 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 	y += spacing_base * 2;
 
-	ctx->draw(DrawText{
-		.engine = ctx->inst->text_engine(),
-		.font = ctx->prg->ui_font_l(),
-		.text = "Selected Channel",
-		.pos = SDL_Point{int(bounds.x + padding), int(y)},
-		.color = ctx->theme->fg,
-	});
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font_l(),
+		"Selected Channel",
+		SDL_Point{int(bounds.x + padding), int(y)},
+		ctx->theme->fg
+	));
 
 	y += float(TTF_GetFontHeight(ctx->prg->ui_font_l())) + spacing_base;
 
 	ProjectChannel &channel = ctx->inst->project().active_channel();
 
-	ctx->draw(DrawText{
-		.engine = ctx->inst->text_engine(),
-		.font = ctx->prg->ui_font(),
-		.text = "Voice:",
-		.pos = SDL_Point{int(bounds.x + padding), int(y)},
-		.color = ctx->theme->fg,
-	});
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font(),
+		"Voice:",
+		SDL_Point{int(bounds.x + padding), int(y)},
+		ctx->theme->fg
+	));
 
 	y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
 
@@ -214,19 +218,26 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 			new_voice.type = type;
 			channel.update_voice(&ctx->inst->project(), new_voice);
 		}
+		if (should_show_tooltip(*ctx->state, id)) {
+			tooltip(
+				ctx,
+				button_bounds.x + button_bounds.w / 2,
+				button_bounds.y + button_bounds.h + spacing_base,
+				voice_type_name(type)
+			);
+		}
 
 		voice_button_x += voice_button_size + spacing_base * 2;
 	}
 
 	y += voice_button_size + spacing_base * 2;
 
-	ctx->draw(DrawText{
-		.engine = ctx->inst->text_engine(),
-		.font = ctx->prg->ui_font(),
-		.text = "Volume:",
-		.pos = SDL_Point{int(bounds.x + padding), int(y)},
-		.color = ctx->theme->fg,
-	});
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font(),
+		"Volume:",
+		SDL_Point{int(bounds.x + padding), int(y)},
+		ctx->theme->fg
+	));
 
 	y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
 
@@ -243,13 +254,12 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 	y += button_size_normal + spacing_base * 2;
 
 	if (channel.voice.type == VoiceType::pulse) {
-		ctx->draw(DrawText{
-			.engine = ctx->inst->text_engine(),
-			.font = ctx->prg->ui_font(),
-			.text = "Duty Cycle:",
-			.pos = SDL_Point{int(bounds.x + padding), int(y)},
-			.color = ctx->theme->fg,
-		});
+		ctx->draw(ctx->make_text(
+			ctx->prg->ui_font(),
+			"Duty Cycle:",
+			SDL_Point{int(bounds.x + padding), int(y)},
+			ctx->theme->fg
+		));
 
 		y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
 

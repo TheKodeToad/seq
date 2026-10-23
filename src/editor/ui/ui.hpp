@@ -2,7 +2,6 @@
 
 #include <bitset>
 #include <cstdint>
-#include <span>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -11,6 +10,8 @@
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pixels.h>
 #include <SDL3/SDL_rect.h>
+
+#include "../sdl_util.hpp"
 
 struct SDL_Texture;
 struct SDL_Renderer;
@@ -65,18 +66,15 @@ struct DrawTexture {
 	SDL_Color tint{255, 255, 255, 255};
 };
 
-struct DrawTextRaw {
+struct DrawText {
 	TTF_Text *text;
 	SDL_Point pos;
 	SDL_Color color;
 };
 
-struct DrawText {
-	TTF_TextEngine *engine;
-	TTF_Font *font;
-	std::string text;
+struct DrawTempText {
+	UniqueSDLPtr<TTF_Text> text;
 	SDL_Point pos;
-	SDL_Color color;
 };
 
 struct SetClipRect {
@@ -89,22 +87,19 @@ using DrawCommand = std::variant<
 	DrawFilledRect,
 	DrawStrokedRect,
 	DrawTexture,
-	DrawTextRaw,
 	DrawText,
+	DrawTempText,
 	SetClipRect,
 	ClearClipRect>;
-
-struct FrameState {
-};
 
 class DrawCommandBuffer {
 public:
 	void draw(DrawCommand cmd) {
-		_commands.push_back(cmd);
+		_commands.emplace_back(std::move(cmd));
 	}
 
 	void draw_on_top(DrawCommand cmd) {
-		_commands.insert(_commands.begin(), cmd);
+		_commands.emplace(_commands.begin(), std::move(cmd));
 	}
 
 	void push_clip(SDL_Rect rect);
@@ -180,6 +175,8 @@ struct Context {
 	}
 
 	void block_input();
+
+	DrawTempText make_text(TTF_Font *font, std::string_view text, SDL_Point pos, SDL_Color color) const;
 };
 
 bool clickable(Context *ctx, ID id, SDL_FRect bounds);
@@ -204,4 +201,8 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette p
 bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, bool enabled, ButtonPalette palette);
 
 int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, int step, std::string_view suffix = {});
+
+bool should_show_tooltip(const State &state, ID id);
+
+void tooltip(Context *ctx, float center_x, float y, std::string_view text);
 } // namespace seq::editor::ui

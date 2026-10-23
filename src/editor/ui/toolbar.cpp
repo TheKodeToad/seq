@@ -31,7 +31,7 @@ static SDL_FRect toolbar_button_bounds(ToolbarContext *ctx) {
 	return button_bounds;
 }
 
-static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_view tooltip = "", bool enabled = true) {
+static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_view tooltip_text = "", bool enabled = true) {
 	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
 	SDL_Texture *icon_tex = ctx->ui->inst->texture(icon);
 
@@ -48,32 +48,13 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_v
 
 	bool triggered = button(ctx->ui, id, button_bounds, enabled);
 
-	if (
-		ctx->ui->state->active == id
-		|| (ctx->ui->state->active == ID::null && ctx->ui->state->hovered == id)
-	) {
-		int font_height = TTF_GetFontHeight(ctx->ui->prg->ui_font());
-		int text_width = 0;
-		TTF_GetStringSize(ctx->ui->prg->ui_font(), tooltip.data(), tooltip.size(), &text_width, nullptr);
-
-		int tooltip_width = text_width + spacing_base * 2;
-		SDL_FRect tooltip_bounds{
-			button_bounds.x + (button_bounds.w - float(tooltip_width)) / 2,
-			button_bounds.y + button_bounds.h + spacing_base,
-			float(tooltip_width),
-			float(font_height + spacing_base * 2)
-		};
-		tooltip_bounds.x = std::max(tooltip_bounds.x, ctx->bounds.x + spacing_base);
-
-		ctx->ui->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->ui->theme->button_hover});
-
-		ctx->ui->draw_on_top(DrawText{
-			ctx->ui->inst->text_engine(),
-			ctx->ui->prg->ui_font(),
-			std::string{tooltip},
-			SDL_Point{int(tooltip_bounds.x + spacing_base), int(tooltip_bounds.y + spacing_base)},
-			ctx->ui->theme->fg,
-		});
+	if (should_show_tooltip(*ctx->ui->state, id)) {
+		tooltip(
+			ctx->ui,
+			button_bounds.x + button_bounds.w / 2, 
+			button_bounds.y + button_bounds.h + spacing_base, 
+			tooltip_text
+		);
 	}
 
 	return triggered;
@@ -190,7 +171,7 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
-	bool export_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_export, "Export");
+	bool export_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_export, "Export...");
 	if (export_pressed) {
 		ctx.ui->inst->trigger_export();
 	}

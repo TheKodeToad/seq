@@ -23,6 +23,8 @@ constexpr std::array all_voice_types{
 	VoiceType::triangle,
 };
 
+std::string_view voice_type_name(VoiceType type);
+
 struct Voice {
 	VoiceType type{};
 	// NOTE: properties are not mutually exclusive to avoid them being discarded when switching type

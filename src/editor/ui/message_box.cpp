@@ -1,5 +1,5 @@
-#include "../editor.hpp"
 #include "message_box.hpp"
+#include "../editor.hpp"
 #include "theme.hpp"
 #include "ui.hpp"
 
@@ -19,21 +19,19 @@ std::size_t message_box(Context *ctx, ID id, SDL_FRect bounds, std::string title
 
 	int ui_font_l_height = TTF_GetFontHeight(ctx->prg->ui_font_l());
 
-	ctx->draw(DrawText{
-		.engine = ctx->inst->text_engine(),
-		.font = ctx->prg->ui_font_l(),
-		.text = title,
-		.pos = SDL_Point{int(bounds.x) + x_offset, int(bounds.y + spacing_base * 2)},
-		.color = ctx->theme->fg,
-	});
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font_l(),
+		title,
+		SDL_Point{int(bounds.x) + x_offset, int(bounds.y + spacing_base * 2)},
+		ctx->theme->fg
+	));
 
-	ctx->draw(DrawText{
-		.engine = ctx->inst->text_engine(),
-		.font = ctx->prg->ui_font(),
-		.text = description,
-		.pos = SDL_Point{int(bounds.x) + x_offset, int(bounds.y + spacing_base * 2 + ui_font_l_height)},
-		.color = ctx->theme->fg,
-	});
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font(),
+		description,
+		SDL_Point{int(bounds.x) + x_offset, int(bounds.y + spacing_base * 2 + ui_font_l_height)},
+		ctx->theme->fg
+	));
 
 	constexpr int button_width = 100;
 	float button_x = bounds.x + bounds.w - button_width;
