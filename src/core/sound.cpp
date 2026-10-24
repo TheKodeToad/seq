@@ -44,7 +44,7 @@ static SampleInt sawtooth_wave(SampleInt amp, double interval, int pressed_time)
 }
 
 static SampleInt triangle_wave(SampleInt amp, double interval, int pressed_time) {
-	double offset = amp * std::abs((std::fmod(pressed_time, interval) / interval) - 0.5);
+	double offset = amp * std::abs((std::fmod(pressed_time, interval) / interval) - 0.5) * 2.0F;
 	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
 }
 
@@ -52,6 +52,7 @@ SampleInt Voice::sample(double freq, int samples_per_sec, int pressed_time) cons
 	double interval = samples_per_sec / freq;
 
 	auto amp = SampleInt(std::numeric_limits<SampleInt>::max() * (float(volume) / 1000.0));
+
 	switch (type) {
 	case VoiceType::pulse:
 		return pulse_wave(amp, interval, duty_cycle / 100.0, pressed_time);
