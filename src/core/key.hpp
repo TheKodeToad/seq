@@ -10,7 +10,7 @@ struct Key {
 	std::string_view note_name;
 	int octave;
 	// freq_factor holds the frequency relative to A4.
-	double freq_factor;
+	float freq_factor;
 
 	bool is_sharp() const {
 		return note_name.length() == 2;

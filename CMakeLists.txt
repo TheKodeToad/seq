@@ -40,6 +40,10 @@ set(EDITOR_RESOURCES
 	icon_wave_saw.png
 	icon_wave_sine.png
 	icon_wave_tri.png
+	icon_set_envelope.png
+	icon_set_envelope_done.png
+	icon_expand.png
+	icon_collapse.png
 	theme_dark.ini
 )
 set(EDITOR_RESOURCES_PREFIXED ${EDITOR_RESOURCES})
@@ -72,6 +76,8 @@ add_executable(seq
 	src/editor/resources.hpp
 	src/editor/sdl_util.cpp
 	src/editor/sdl_util.hpp
+	src/editor/ui/envelope_editor.cpp
+	src/editor/ui/envelope_editor.hpp
 	src/editor/ui/message_box.cpp
 	src/editor/ui/message_box.hpp
 	src/editor/ui/piano_roll.cpp

@@ -26,11 +26,11 @@ std::string_view voice_type_name(VoiceType type) {
 
 using SampleIntLimits = std::numeric_limits<SampleInt>;
 
-static SampleInt sine_wave(SampleInt amp, double interval, int pressed_time) {
-	return SampleInt(std::sin((pressed_time / interval) * std::numbers::pi * 2) * amp);
+static SampleInt sine_wave(SampleInt amp, float interval, int pressed_time) {
+	return SampleInt(std::sin((float(pressed_time) / interval) * std::numbers::pi * 2) * amp);
 }
 
-static SampleInt pulse_wave(SampleInt amp, double interval, double duty_cycle, int pressed_time) {
+static SampleInt pulse_wave(SampleInt amp, float interval, double duty_cycle, int pressed_time) {
 	if (std::fmod(pressed_time, interval) < interval * duty_cycle) {
 		return SampleInt(-amp);
 	} else {
@@ -38,20 +38,37 @@ static SampleInt pulse_wave(SampleInt amp, double interval, double duty_cycle, i
 	}
 }
 
-static SampleInt sawtooth_wave(SampleInt amp, double interval, int pressed_time) {
-	double offset = amp * std::fmod(pressed_time, interval) / interval;
+static SampleInt sawtooth_wave(SampleInt amp, float interval, int pressed_time) {
+	float offset = float(amp) * std::fmod(float(pressed_time), interval) / interval;
 	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
 }
 
-static SampleInt triangle_wave(SampleInt amp, double interval, int pressed_time) {
-	double offset = amp * std::abs((std::fmod(pressed_time, interval) / interval) - 0.5) * 2.0F;
+static SampleInt triangle_wave(SampleInt amp, float interval, int pressed_time) {
+	float offset = float(amp) * std::abs((std::fmod(float(pressed_time), interval) / interval) - 0.5F) * 2.0F;
 	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
 }
 
-SampleInt Voice::sample(double freq, int samples_per_sec, int pressed_time) const {
-	double interval = samples_per_sec / freq;
+std::uint8_t Envelope::sample(int samples_per_sec, int pressed_time, std::uint8_t def) const {
+	if (values.empty()) {
+		return def;
+	}
+
+	int counter = pressed_time / (samples_per_sec / 20);
+	if (counter >= int(values.size())) {
+		int post_loop_counter = counter - int(values.size());
+		int index = int(loop_point) + (post_loop_counter % (int(values.size()) - loop_point));
+		return values[index];
+	} else {
+		return values[counter];
+	}
+}
+
+SampleInt Voice::sample(float freq, int samples_per_sec, int pressed_time) const {
+	float interval = float(samples_per_sec) / freq;
 
 	auto amp = SampleInt(std::numeric_limits<SampleInt>::max() * (float(volume) / 1000.0));
+	amp *= float(volume_envelope.sample(samples_per_sec, pressed_time, 100)) / 100.0F;
+	
 
 	switch (type) {
 	case VoiceType::pulse:
@@ -82,7 +99,7 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 
 		const Key &key = key_by_index(key_state.key);
 
-		SampleInt sample = voice.sample(440 * key.freq_factor, samples_per_sec, _sample_counter);
+		SampleInt sample = voice.sample(440 * key.freq_factor, samples_per_sec, _sample_counter - key_state.pressed_at);
 		result = misc::add_saturating(result, sample);
 	}
 

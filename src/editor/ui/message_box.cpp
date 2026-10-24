@@ -7,7 +7,7 @@ namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
 std::size_t message_box(Context *ctx, ID id, SDL_FRect bounds, std::string title, std::string description, std::vector<std::string> buttons, ResID icon) {
-	static constexpr int icon_size = 48;
+	constexpr int icon_size = 48;
 
 	SDL_Texture *icon_texture = ctx->inst->texture(icon);
 	ctx->draw(DrawTexture{

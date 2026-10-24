@@ -29,7 +29,7 @@ static ResID voice_type_icon(VoiceType type) {
 	assert(false && "Unhandled VoiceType");
 }
 
-void SidePane::show(Context *ctx, SDL_FRect bounds) const {
+void SidePane::show(Context *ctx, SDL_FRect bounds) {
 	constexpr float padding = spacing_base * 2;
 	float y = bounds.y + spacing_base * 2;
 
@@ -241,17 +241,57 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 
 	y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
 
-	static const auto volume_slider_id = UNIQUE_ID;
-	SDL_FRect volume_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
-	int volume = slider(ctx, volume_slider_id, volume_bounds, channel.voice.volume, 1, 100, 5, "%");
+	const auto volume_slider_id = UNIQUE_ID;
+	constexpr int volume_envelope_toggle_size = 24;
+	static const auto volume_envelope_toggle_id = UNIQUE_ID;
+	SDL_FRect volume_bounds{
+		bounds.x + padding,
+		y,
+		bounds.w - volume_envelope_toggle_size - padding * 2 - spacing_base,
+		button_size_normal,
+	};
+	SDL_FRect volume_envelope_toggle_bounds{
+		volume_bounds.x + volume_bounds.w + spacing_base,
+		y + (volume_bounds.h - volume_envelope_toggle_size) / 2,
+		volume_envelope_toggle_size,
+		volume_envelope_toggle_size
+	};
 
+	int volume = slider(ctx, volume_slider_id, volume_bounds, channel.voice.volume, 1, 100, 5, "%");
 	if (ctx->state->active != volume_slider_id && volume != channel.voice.volume) {
 		Voice new_voice = channel.voice;
 		new_voice.volume = std::uint8_t(volume);
 		channel.update_voice(&ctx->inst->project(), new_voice);
 	}
 
-	y += button_size_normal + spacing_base * 2;
+	ResID set_envelope_icon = _active_editor == ActiveEditor::volume_envelope ? ResID::icon_set_envelope_done : ResID::icon_set_envelope;
+	ctx->draw(DrawTexture{
+		.texture = ctx->inst->texture(set_envelope_icon),
+		.src_rect = {},
+		.dst_rect = volume_envelope_toggle_bounds,
+	});
+	bool volume_envelope_toggled = button(ctx, volume_envelope_toggle_id, volume_envelope_toggle_bounds);
+	if (volume_envelope_toggled) {
+		toggle_active_editor(ActiveEditor::volume_envelope);
+	}
+	if (should_show_tooltip(*ctx->state, volume_envelope_toggle_id)) {
+		std::string_view text = _active_editor == ActiveEditor::volume_envelope ? "Done" : "Set Envelope";
+		tooltip(
+			ctx,
+			volume_envelope_toggle_bounds.x + volume_envelope_toggle_bounds.w / 2,
+			volume_envelope_toggle_bounds.y + volume_envelope_toggle_bounds.h + spacing_base,
+			text
+		);
+	}
+
+	y += button_size_normal + spacing_base;
+
+	if (_active_editor == ActiveEditor::volume_envelope) {
+		SDL_FRect volume_envelope_bounds{bounds.x + padding, y, bounds.w - padding * 2, 100};
+		_envelope.show(ctx, UNIQUE_ID, volume_envelope_bounds, &channel.voice.volume_envelope);
+		y += volume_envelope_bounds.h + spacing_base;
+	}
+	y += spacing_base;
 
 	if (channel.voice.type == VoiceType::pulse) {
 		ctx->draw(ctx->make_text(
@@ -298,5 +338,13 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) const {
 		.rect = bounds,
 		.color = ctx->theme->bg_alt,
 	});
+}
+
+void SidePane::toggle_active_editor(ActiveEditor editor) {
+	if (_active_editor != editor) {
+		_active_editor = editor;
+	} else {
+		_active_editor = ActiveEditor::none;
+	}
 }
 } // namespace seq::editor::ui

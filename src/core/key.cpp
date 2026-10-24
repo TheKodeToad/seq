@@ -16,8 +16,8 @@ template <int N>
 static consteval std::array<Key, N> compute_key_table() {
 	std::array<Key, N> result;
 
-	constexpr double semitone = 1.0594630943592953;
-	double freq = 0.037162722343835034;
+	constexpr float semitone = 1.0594630943592953;
+	float freq = 0.037162722343835034;
 
 	for (int i = 0; i < N; ++i) {
 		Key &key = result[i];

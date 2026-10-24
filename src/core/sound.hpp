@@ -2,7 +2,7 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
+#include <vector>
 
 #include "key.hpp"
 
@@ -25,14 +25,22 @@ constexpr std::array all_voice_types{
 
 std::string_view voice_type_name(VoiceType type);
 
+struct Envelope {
+	std::vector<std::uint8_t> values{100, 100, 100, 100, 100};
+	std::uint8_t loop_point = 0;
+
+	std::uint8_t sample(int samples_per_sec, int pressed_time, std::uint8_t def) const;
+};
+
 struct Voice {
 	VoiceType type{};
 	// NOTE: properties are not mutually exclusive to avoid them being discarded when switching type
 	// duty_cycle holds the pulse wave duty cycle, as a percent.
 	std::uint8_t duty_cycle = 50;
 	std::uint8_t volume = 100;
+	Envelope volume_envelope;
 
-	SampleInt sample(double freq, int samples_per_sec, int pressed_time) const;
+	SampleInt sample(float freq, int samples_per_sec, int pressed_time) const;
 };
 
 class ChannelState {

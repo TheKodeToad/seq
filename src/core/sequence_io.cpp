@@ -9,7 +9,7 @@
 using namespace std::literals;
 
 namespace seq {
-static constexpr auto sequence_header_magic = "seq\0"sv;
+constexpr auto sequence_header_magic = "seq\0"sv;
 
 std::string_view sequence_read_error_string(SequenceReadError err) {
 	using enum SequenceReadError;

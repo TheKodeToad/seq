@@ -28,6 +28,10 @@ enum class ResID {
 	icon_wave_saw,
 	icon_wave_sine,
 	icon_wave_tri,
+	icon_set_envelope,
+	icon_set_envelope_done,
+	icon_expand,
+	icon_collapse,
 	theme_dark,
 	end,
 };
