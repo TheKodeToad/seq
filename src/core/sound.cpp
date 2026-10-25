@@ -20,8 +20,6 @@ std::string_view voice_type_name(VoiceType type) {
 	case VoiceType::triangle:
 		return "Triangle";
 	}
-
-	assert(false && "Unhandled VoiceType");
 }
 
 using SampleIntLimits = std::numeric_limits<SampleInt>;
@@ -55,6 +53,9 @@ std::uint8_t Envelope::sample(int samples_per_sec, int pressed_time, std::uint8_
 
 	int counter = pressed_time / (samples_per_sec / 20);
 	if (counter >= int(values.size())) {
+		if (loop_point >= values.size() - 1) {
+			return values[loop_point];
+		}
 		int post_loop_counter = counter - int(values.size());
 		int index = int(loop_point) + (post_loop_counter % (int(values.size()) - loop_point));
 		return values[index];
@@ -80,8 +81,6 @@ SampleInt Voice::sample(float freq, int samples_per_sec, int pressed_time) const
 	case VoiceType::triangle:
 		return triangle_wave(amp, interval, pressed_time);
 	}
-
-	assert(false && "VoiceType not handled");
 }
 
 SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {

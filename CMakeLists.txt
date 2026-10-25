@@ -42,6 +42,7 @@ set(EDITOR_RESOURCES
 	icon_wave_tri.png
 	icon_set_envelope.png
 	icon_set_envelope_done.png
+	icon_envelope_restart_point.png
 	icon_expand.png
 	icon_collapse.png
 	theme_dark.ini

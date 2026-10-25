@@ -1,5 +1,3 @@
-#include <iostream>
-
 #include "ini.hpp"
 
 namespace seq::misc {
@@ -26,8 +24,6 @@ std::string_view INIReader::error_msg(Error err) {
 	case quoted_value_contains_newline:
 		return "quoted value includes newline character";
 	}
-	
-	assert(false && "Missing message for INIReader::Error");
 }
 	
 Result<INIReader::Entry, INIReader::Error> INIReader::next() {

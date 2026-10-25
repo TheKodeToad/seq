@@ -30,6 +30,7 @@ enum class ResID {
 	icon_wave_tri,
 	icon_set_envelope,
 	icon_set_envelope_done,
+	icon_envelope_restart_point,
 	icon_expand,
 	icon_collapse,
 	theme_dark,

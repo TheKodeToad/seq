@@ -1,5 +1,9 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
+#include <vector>
+
 struct SDL_FRect;
 
 namespace seq {
@@ -12,8 +16,9 @@ struct ID;
 
 class EnvelopeEditor {
 public:
-	void show(Context *ctx, ID id, SDL_FRect bounds, Envelope *envelope);
+	std::optional<Envelope> show(Context *ctx, SDL_FRect bounds, const Envelope &envelope);
 
 private:
+	std::vector<std::uint8_t> _temp_values;
 };
 } // namespace seq::editor::ui

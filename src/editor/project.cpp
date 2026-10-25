@@ -90,14 +90,15 @@ struct UpdateVoice {
 	Voice old_voice;
 	Voice new_voice;
 
-	void apply(Project *project) const {
+	void apply(Project *project) {
 		ProjectChannel &channel = project->channels()[channel_idx];
-		channel.voice = new_voice;
+		old_voice = std::move(channel.voice);
+		channel.voice = std::move(new_voice);
 	}
 
 	void rollback(Project *project) const {
 		ProjectChannel &channel = project->channels()[channel_idx];
-		channel.voice = old_voice;
+		channel.voice = std::move(old_voice);
 	}
 };
 

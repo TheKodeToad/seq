@@ -31,6 +31,7 @@ enum class SequenceWriteError {
 	io,
 	too_few_channels,
 	too_many_channels,
+	envelope_too_large,
 };
 
 std::string_view sequence_write_error_string(SequenceWriteError err);

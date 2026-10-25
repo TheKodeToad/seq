@@ -26,6 +26,8 @@ constexpr std::array all_voice_types{
 std::string_view voice_type_name(VoiceType type);
 
 struct Envelope {
+	static constexpr std::uint8_t max_length = std::numeric_limits<std::uint8_t>::max(); 
+
 	std::vector<std::uint8_t> values{100, 100, 100, 100, 100};
 	std::uint8_t loop_point = 0;
 
