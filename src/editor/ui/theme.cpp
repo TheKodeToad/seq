@@ -117,6 +117,7 @@ misc::Result<misc::Unit, std::string> Theme::parse(std::string_view content) {
 			MAP_COLOR(piano_key_sharp_hover);
 			MAP_COLOR(piano_roll_bg);
 			MAP_COLOR(piano_roll_grid);
+			MAP_COLOR(piano_roll_header);
 			MAP_COLOR(selection);
 #undef MAP_COLOR
 		}
