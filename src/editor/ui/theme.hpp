@@ -11,7 +11,7 @@
 namespace seq::editor::ui {
 struct Theme {
 	std::string name;
-	
+
 	SDL_Color bg{};
 	SDL_Color bg_alt{};
 	SDL_Color fg{};
@@ -31,7 +31,7 @@ struct Theme {
 	SDL_Color piano_roll_bg{};
 	SDL_Color piano_roll_grid{};
 	SDL_Color selection{};
-	
+
 	misc::Result<misc::Unit, std::string> parse(std::string_view content);
 };
-} // namespaace seq::editor::ui
+} // namespace seq::editor::ui
