@@ -34,6 +34,7 @@ enum class ResID {
 	icon_expand,
 	icon_collapse,
 	theme_dark,
+	theme_light,
 	end,
 };
 

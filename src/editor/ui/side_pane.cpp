@@ -208,6 +208,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 		ctx->draw(DrawTexture{
 			.texture = texture,
 			.dst_rect = button_bounds,
+			.tint = ctx->theme->fg,
 		});
 
 		bool pressed = button(ctx, id, button_bounds);

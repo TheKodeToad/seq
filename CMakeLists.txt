@@ -46,6 +46,7 @@ set(EDITOR_RESOURCES
 	icon_expand.png
 	icon_collapse.png
 	theme_dark.ini
+	theme_light.ini
 )
 set(EDITOR_RESOURCES_PREFIXED ${EDITOR_RESOURCES})
 list(TRANSFORM EDITOR_RESOURCES_PREFIXED PREPEND ${EDITOR_RES_DIR}/)

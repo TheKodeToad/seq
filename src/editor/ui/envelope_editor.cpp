@@ -109,6 +109,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 			markers_height,
 			markers_height,
 		},
+		.tint = ctx->theme->fg,
 	});
 
 	if (ctx->state->active == markers_id) {

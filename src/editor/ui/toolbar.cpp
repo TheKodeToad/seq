@@ -90,9 +90,10 @@ static void toolbar_clock(ToolbarContext *ctx) {
 		};
 
 		ctx->ui->draw(DrawTexture{
-			texture,
-			src_rect,
-			dst_rect,
+			.texture = texture,
+			.src_rect = src_rect,
+			.dst_rect = dst_rect,
+			.tint = ctx->ui->theme->fg,
 		});
 
 		ctx->x += dst_rect.w;
@@ -121,7 +122,7 @@ static void toolbar_waveform(ToolbarContext *ctx) {
 			rect.y = next_y;
 			rect.h = last_y - next_y + 1;
 		}
-		ctx->ui->draw(DrawFilledRect{rect, SDL_Color{255, 255, 255, 255}});
+		ctx->ui->draw(DrawFilledRect{rect, ctx->ui->theme->fg});
 		last_y = next_y;
 
 		++ctx->x;
