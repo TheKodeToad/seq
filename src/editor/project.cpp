@@ -358,17 +358,20 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 		return misc::err(write_result.error());
 	}
 
-	std::uint16_t rest_duration = 0;
-	for (std::size_t col = 0;; ++col) {
-		bool done = true;
+	std::size_t max_col_count = 0;
+	for (const ProjectChannel &channel : _channels) {
+		if (channel.column_count() > max_col_count) {
+			max_col_count = channel.column_count();
+		}
+	}
 
+	std::uint16_t rest_duration = 0;
+	for (std::size_t col = 0; col < max_col_count; ++col) {
 		for (std::uint8_t channel_idx = 0; channel_idx < std::uint8_t(_channels.size()); ++channel_idx) {
 			const auto &channel = _channels[channel_idx];
 			if (col >= channel.column_count()) {
 				continue;
 			}
-
-			done = false;
 
 			ProjectChannel::Column notes = channel.notes_starting_at(col);
 
@@ -390,10 +393,6 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 					return misc::err(io);
 				}
 			}
-		}
-
-		if (done) {
-			break;
 		}
 
 		++rest_duration;
