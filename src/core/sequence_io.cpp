@@ -1,3 +1,4 @@
+#include <cassert>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -38,6 +39,8 @@ std::string_view sequence_read_error_string(SequenceReadError err) {
 	case end_of_events:
 		return "end_of_events"sv;
 	}
+
+	assert(false && "invalid SequenceReadError encountered");
 }
 
 std::string_view sequence_write_error_string(SequenceWriteError err) {
@@ -53,6 +56,8 @@ std::string_view sequence_write_error_string(SequenceWriteError err) {
 	case envelope_too_large:
 		return "envelope_too_large"sv;
 	}
+
+	assert(false && "invalid SequenceWriteError encountered");
 }
 
 static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(std::ifstream &file, std::uint16_t minor_version) {

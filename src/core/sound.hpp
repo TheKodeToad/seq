@@ -40,7 +40,7 @@ struct Voice {
 	// duty_cycle holds the pulse wave duty cycle, as a percent.
 	std::uint8_t duty_cycle = 50;
 	std::uint8_t volume = 100;
-	Envelope volume_envelope;
+	Envelope volume_envelope{};
 
 	SampleInt sample(float freq, int samples_per_sec, int pressed_time) const;
 };

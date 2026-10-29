@@ -810,7 +810,7 @@ void ProjectChannel::clear_region_untracked(SDL_Rect region) {
 		}
 	}
 
-	if (region.x + region.w == _grid.size()) {
+	if (std::size_t(region.x + region.w) == _grid.size()) {
 		trim();
 	}
 }
@@ -894,7 +894,7 @@ void ProjectChannel::translate_region(SDL_Rect source, SDL_Point target, bool ke
 
 	if (
 		!keep_original
-		&& source.x + source.w - 1 >= _grid.size() - 1
+		&& std::size_t(source.x + source.w - 1) >= _grid.size() - 1
 		&& target.x < source.x
 	) {
 		trim();

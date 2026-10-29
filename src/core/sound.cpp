@@ -1,3 +1,4 @@
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -20,6 +21,8 @@ std::string_view voice_type_name(VoiceType type) {
 	case VoiceType::triangle:
 		return "Triangle";
 	}
+
+	assert(false && "invalid VoiceType encountered");
 }
 
 using SampleIntLimits = std::numeric_limits<SampleInt>;
@@ -81,6 +84,8 @@ SampleInt Voice::sample(float freq, int samples_per_sec, int pressed_time) const
 	case VoiceType::triangle:
 		return triangle_wave(amp, interval, pressed_time);
 	}
+
+	assert(false && "invalid VoiceType encountered");
 }
 
 SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {

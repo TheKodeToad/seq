@@ -1,7 +1,7 @@
-#include <SDL3_ttf/SDL_ttf.h>
 #include <cassert>
 
 #include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <fmt/base.h>
 #include <fmt/format.h>
 
@@ -25,6 +25,8 @@ static ResID voice_type_icon(VoiceType type) {
 	case VoiceType::triangle:
 		return ResID::icon_wave_tri;
 	}
+
+	assert(false && "invalid VoiceType encountered");
 }
 
 void SidePane::show(Context *ctx, SDL_FRect bounds) {
@@ -292,7 +294,6 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 			Voice new_voice = channel.voice;
 			new_voice.volume_envelope = new_envelope.value();
 			channel.update_voice(&ctx->inst->project(), new_voice);
-			
 		}
 
 		y += volume_envelope_bounds.h + spacing_base;

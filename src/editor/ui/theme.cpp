@@ -14,9 +14,6 @@ static std::optional<SDL_Color> parse_color(std::string_view val) {
 	}
 
 	std::string_view digits = val.substr(1);
-	if (digits.size() != 3 && digits.size() != 4 && digits.size() != 6 && digits.size() != 8) {
-		return std::nullopt;
-	}
 
 	int hex_value = 0;
 	auto parse_result = std::from_chars(digits.data(), digits.data() + digits.size(), hex_value, 16);
@@ -69,6 +66,8 @@ static std::optional<SDL_Color> parse_color(std::string_view val) {
 			std::uint8_t((hex_value & 0x000000FF) >> 0),
 		};
 	}
+	default:
+		return std::nullopt;
 	}
 }
 	

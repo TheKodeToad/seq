@@ -61,7 +61,7 @@ struct DrawStrokedRect {
 
 struct DrawTexture {
 	SDL_Texture *texture;
-	SDL_FRect src_rect;
+	SDL_FRect src_rect{};
 	SDL_FRect dst_rect;
 	SDL_Color tint{255, 255, 255, 255};
 };
