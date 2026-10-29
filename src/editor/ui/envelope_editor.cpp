@@ -30,11 +30,13 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 	const auto *values = &envelope.values;
 	if (ctx->state->active == graph_id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_NS_RESIZE);
-		if (!was_graph_active) {
+		if (_last_envelope != std::uintptr_t(&envelope)) {
+			_last_envelope = std::uintptr_t(&envelope);
 			_temp_values = envelope.values;
 		}
 		values = &_temp_values;
 	} else {
+		_last_envelope = 0;
 		if (was_graph_active) {
 			Envelope modified = envelope;
 			modified.values = std::move(_temp_values);
