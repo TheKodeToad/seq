@@ -207,9 +207,13 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 	};
 
 	if (ctx->state->active == id) {
-		float relative_mouse = ctx->mouse_pos.x - inner.x;
-		relative_mouse = std::clamp(relative_mouse, 0.0F, inner.w - 1);
-		current = min + int((relative_mouse / inner.w) * float(max));
+		if (ctx->key_pressed(SDL_SCANCODE_ESCAPE)) {
+			ctx->state->active = ID::null;
+		} else {
+			float relative_mouse = ctx->mouse_pos.x - inner.x;
+			relative_mouse = std::clamp(relative_mouse, 0.0F, inner.w - 1);
+			current = min + int((relative_mouse / inner.w) * float(max));
+		}
 	}
 
 	// HACK: update when we stop being active so that apply on release can be implemented by caller

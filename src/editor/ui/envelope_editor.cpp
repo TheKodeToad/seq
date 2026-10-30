@@ -32,10 +32,14 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 	};
 
 	ID graph_id = UNIQUE_ID;
+	if (ctx->state->active == graph_id && ctx->key_pressed(SDL_SCANCODE_ESCAPE)) {
+		ctx->state->active = ID::null;
+	}
 	bool was_graph_active = ctx->state->active == graph_id;
 	clickable(ctx, graph_id, graph_bounds);
 
 	const auto *values = &envelope.values;
+
 	if (ctx->state->active == graph_id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_NS_RESIZE);
 		if (_last_envelope != std::uintptr_t(&envelope)) {
