@@ -35,12 +35,14 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 	bool was_graph_active = ctx->state->active == graph_id;
 	clickable(ctx, graph_id, graph_bounds);
 
+	const auto *values = &envelope.values;
 	if (ctx->state->active == graph_id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_NS_RESIZE);
 		if (_last_envelope != std::uintptr_t(&envelope)) {
 			_last_envelope = std::uintptr_t(&envelope);
 			_temp_values = envelope.values;
 		}
+		values = &_temp_values;
 	} else {
 		_last_envelope = 0;
 		if (was_graph_active) {
@@ -48,6 +50,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 			Envelope modified = envelope;
 			modified.values = std::move(_temp_values);
 			result = std::move(modified);
+			values = &result->values;
 		}
 
 		if (ctx->state->active == ID::null && ctx->state->hovered == graph_id) {
@@ -56,12 +59,8 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 	}
 
 	for (std::size_t i = 0; i < column_count; ++i) {
-		const auto &values = ctx->state->active == graph_id 
-			? _temp_values
-			: envelope.values;
-			
-		const std::uint8_t &value = i < values.size()
-			? values[i]
+		const std::uint8_t &value = i < values->size()
+			? (*values)[i]
 			: 100;
 
 		SDL_FRect column_bounds{
@@ -122,12 +121,11 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 	}
 	if (grip_was_active && ctx->state->active != grip_id) {
 		assert(!result.has_value());
-		
+
 		Envelope modified = envelope;
 		modified.values.resize(column_count, 100);
 		if (modified.loop_point >= modified.values.size()) {
 			modified.loop_point = modified.values.size() - 1;
-		
 		}
 		result = modified;
 	}
