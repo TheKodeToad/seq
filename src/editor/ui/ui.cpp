@@ -217,7 +217,7 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 
 	if (ctx->state->active == id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
-	} else if (ctx->state->hovered == id) {
+	} else if (ctx->state->active == ID::null && ctx->state->hovered == id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
 
 		if (ctx->mouse_wheel_motion.y > 0) {
@@ -276,8 +276,8 @@ void tooltip(Context *ctx, float center_x, float y, std::string_view text) {
 
 	int tooltip_width = text_width + spacing_base * 2;
 	SDL_FRect tooltip_bounds{
-		float(center_x) - float(tooltip_width) / 2,
-		float(y),
+		center_x - float(tooltip_width) / 2,
+		y,
 		float(tooltip_width),
 		float(font_height + spacing_base * 2)
 	};
