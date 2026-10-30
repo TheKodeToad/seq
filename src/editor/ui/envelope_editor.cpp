@@ -58,10 +58,10 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 		}
 	}
 
+	std::size_t values_filler = values->empty() ? 100 : values->back();
+
 	for (std::size_t i = 0; i < column_count; ++i) {
-		const std::uint8_t &value = i < values->size()
-			? (*values)[i]
-			: 100;
+		const std::uint8_t &value = i < values->size() ? (*values)[i] : values_filler;
 
 		SDL_FRect column_bounds{
 			graph_bounds.x + float(i * scale),
@@ -123,7 +123,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 		assert(!result.has_value());
 
 		Envelope modified = envelope;
-		modified.values.resize(column_count, 100);
+		modified.values.resize(column_count, values_filler);
 		if (modified.loop_point >= modified.values.size()) {
 			modified.loop_point = modified.values.size() - 1;
 		}
