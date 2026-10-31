@@ -20,20 +20,14 @@ struct ToolbarContext {
 	float x = 0;
 };
 
-static SDL_FRect toolbar_button_bounds(ToolbarContext *ctx) {
-	SDL_FRect button_bounds{
+static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_view tooltip_text = "", bool enabled = true) {
+	SDL_FRect bounds{
 		ctx->bounds.x + ctx->x,
 		ctx->bounds.y,
 		ctx->bounds.h,
 		ctx->bounds.h,
 	};
-	ctx->x += button_bounds.w;
-	return button_bounds;
-}
-
-static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_view tooltip_text = "", bool enabled = true) {
-	SDL_FRect button_bounds = toolbar_button_bounds(ctx);
-	SDL_Texture *icon_tex = ctx->ui->inst->texture(icon);
+	ctx->x += bounds.w;
 
 	SDL_Color tint{255, 255, 255, 255};
 	if (!enabled) {
@@ -41,23 +35,52 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_v
 	}
 
 	ctx->ui->draw(DrawTexture{
-		.texture = icon_tex,
-		.dst_rect = SDL_FRect{button_bounds.x, button_bounds.y, float(icon_tex->w) * 2, float(icon_tex->h) * 2},
+		.texture = ctx->ui->inst->texture(icon),
+		.dst_rect = bounds,
 		.tint = tint,
 	});
 
-	bool triggered = button(ctx->ui, id, button_bounds, enabled);
+	bool triggered = button(ctx->ui, id, bounds, enabled);
 
-	if (should_show_tooltip(*ctx->ui->state, id)) {
+	if (!tooltip_text.empty() && should_show_tooltip(*ctx->ui->state, id)) {
 		tooltip(
 			ctx->ui,
-			button_bounds.x + button_bounds.w / 2, 
-			button_bounds.y + button_bounds.h + spacing_base, 
+			bounds.x + bounds.w / 2,
+			bounds.y + bounds.h + spacing_base,
 			tooltip_text
 		);
 	}
 
 	return triggered;
+}
+
+static bool toolbar_dropdown(ToolbarContext *ctx, ID id, bool enabled) {
+	constexpr int icon_size = 16;
+	SDL_FRect bounds{
+		ctx->bounds.x + ctx->x,
+		ctx->bounds.y ,
+		icon_size,
+		ctx->bounds.h,
+	};
+	ctx->x += bounds.w;
+
+	SDL_Color tint = ctx->ui->theme->fg;
+	if (!enabled) {
+		tint.a = 100;
+	}
+
+	ctx->ui->draw(DrawTexture{
+		.texture = ctx->ui->inst->texture(ResID::icon_dropdown),
+		.dst_rect = SDL_FRect{
+			bounds.x,
+			bounds.y + (bounds.h - icon_size) / 2,
+			bounds.w,
+			icon_size,
+		},
+		.tint = tint,
+	});
+
+	return button(ctx->ui, id, bounds, enabled);
 }
 
 static void toolbar_clock(ToolbarContext *ctx) {
@@ -159,6 +182,8 @@ static void toolbar(ToolbarContext ctx) {
 	if (open_pressed) {
 		ctx.ui->inst->trigger_open(ctx.ui->prg);
 	}
+
+	bool open_dropdown = toolbar_dropdown(&ctx, UNIQUE_ID, true);
 
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
 	ResID save_icon = save_as ? ResID::icon_file_save_as : ResID::icon_file_save;

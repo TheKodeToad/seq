@@ -44,6 +44,7 @@ set(EDITOR_RESOURCES
 	icon_set_envelope_done.png
 	icon_envelope_restart_point.png
 	icon_resize_horizontal.png
+	icon_dropdown.png
 	theme_dark.ini
 	theme_light.ini
 )

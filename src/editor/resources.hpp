@@ -32,6 +32,7 @@ enum class ResID {
 	icon_set_envelope_done,
 	icon_envelope_restart_point,
 	icon_resize_horizontal,
+	icon_dropdown,
 	theme_dark,
 	theme_light,
 	end,
