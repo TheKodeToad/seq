@@ -80,8 +80,6 @@ add_executable(seq
 	src/editor/sdl_util.hpp
 	src/editor/ui/envelope_editor.cpp
 	src/editor/ui/envelope_editor.hpp
-	src/editor/ui/message_box.cpp
-	src/editor/ui/message_box.hpp
 	src/editor/ui/piano_roll.cpp
 	src/editor/ui/piano_roll.hpp
 	src/editor/ui/side_pane.cpp

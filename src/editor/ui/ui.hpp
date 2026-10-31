@@ -204,11 +204,13 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled = true);
 // button, when a palette is provided, creates a button with the chosen colours.
 bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette palette);
 
-bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, bool enabled, ButtonPalette palette);
+bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string_view text, bool enabled, ButtonPalette palette);
 
 int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, int step, std::string_view suffix = {});
 
 bool should_show_tooltip(const State &state, ID id);
 
 void tooltip(Context *ctx, float center_x, float y, std::string_view text);
+
+std::size_t message_box(Context *ctx, ID id, SDL_FRect bounds, std::string_view title, std::string_view description, std::vector<std::string_view> buttons, SDL_Texture *icon);
 } // namespace seq::editor::ui

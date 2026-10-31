@@ -17,7 +17,6 @@
 #include "export.hpp"
 #include "resources.hpp"
 #include "src/misc/result.hpp"
-#include "ui/message_box.hpp"
 #include "ui/toolbar.hpp"
 #include "ui/ui.hpp"
 
@@ -315,7 +314,7 @@ static void unsaved_modal(ui::Context *ctx) {
 		"Unsaved Changes",
 		"The current sequence has unsaved changes.\nWould you like to save them before closing?",
 		{"Cancel", "Don't Save", "Save"},
-		ResID::icon_message_box_warning
+		ctx->inst->texture(ResID::icon_message_box_warning)
 	);
 	switch (selected) {
 	default:
@@ -844,17 +843,16 @@ void Instance::handle_load(std::filesystem::path path) {
 			constexpr int message_height = 100;
 			SDL_FRect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
 
-			bool dismissed = ui::message_box(
-						 ctx,
-						 UNIQUE_SEQ_EDITOR_UI_ID,
-						 bounds,
-						 "Loading Failed",
-						 fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
-						 {"OK"},
-						 ResID::icon_message_box_error
-					 )
-				!= 0;
-			if (dismissed) {
+			std::size_t button = ui::message_box(
+				ctx,
+				UNIQUE_SEQ_EDITOR_UI_ID,
+				bounds,
+				"Loading Failed",
+				fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
+				{"OK"},
+				ctx->inst->texture(ResID::icon_message_box_error)
+			);
+			if (button != 0) {
 				ctx->state->modal_dialog = nullptr;
 			}
 		};

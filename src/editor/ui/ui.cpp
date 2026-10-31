@@ -190,7 +190,7 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette p
 	return enabled && triggered;
 }
 
-bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string text, bool enabled, ButtonPalette palette) {
+bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string_view text, bool enabled, ButtonPalette palette) {
 	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 	int text_width = 0;
 	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
@@ -287,6 +287,72 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 bool should_show_tooltip(const State &state, ID id) {
 	return state.active == id
 		|| (state.active == ID::null && state.hovered == id);
+}
+
+std::size_t message_box(Context *ctx, ID id, SDL_FRect bounds, std::string_view title, std::string_view description, std::vector<std::string_view> buttons, SDL_Texture *icon) {
+	constexpr int icon_size = 48;
+
+	ctx->draw(DrawTexture{
+		.texture = icon,
+		.dst_rect = {spacing_base * 2 + bounds.x, bounds.y + (bounds.h - icon_size) / 2, icon_size, icon_size},
+	});
+
+	int x_offset = spacing_base * 2 + icon_size + spacing_base * 2;
+
+	int ui_font_l_height = TTF_GetFontHeight(ctx->prg->ui_font_l());
+
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font_l(),
+		title,
+		SDL_Point{int(bounds.x) + x_offset, int(bounds.y + spacing_base * 2)},
+		ctx->theme->fg
+	));
+
+	ctx->draw(ctx->make_text(
+		ctx->prg->ui_font(),
+		description,
+		SDL_Point{int(bounds.x) + x_offset, int(bounds.y + spacing_base * 2 + float(ui_font_l_height))},
+		ctx->theme->fg
+	));
+
+	constexpr int button_width = 100;
+	float button_x = bounds.x + bounds.w - button_width;
+
+	std::size_t selected_button = 0;
+	for (std::size_t i = buttons.size(); i-- > 0;) {
+		std::string_view label = buttons[i];
+
+		SDL_FRect button_bounds{
+			button_x,
+			bounds.y + bounds.h - button_size_normal,
+			button_width,
+			button_size_normal,
+		};
+
+		ID button_id = id;
+		button_id.discrim = i;
+
+		bool selected = text_button(
+			ctx,
+			button_id,
+			button_bounds,
+			std::move(label),
+			true,
+			ButtonPalette::transparent(*ctx->theme)
+		);
+		if (selected && selected_button == 0) {
+			selected_button = i + 1;
+		}
+
+		button_x -= button_width;
+	}
+
+	ctx->draw(DrawFilledRect{
+		.rect = bounds,
+		.color = ctx->theme->bg,
+	});
+
+	return selected_button;
 }
 
 void tooltip(Context *ctx, float center_x, float y, std::string_view text) {
