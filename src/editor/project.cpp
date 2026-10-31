@@ -619,6 +619,10 @@ std::pair<SequenceNote, bool> ProjectChannel::delete_note_untracked(std::size_t 
 	}
 
 	for (auto &note : _grid[start_col]) {
+		if (note.duration == 0) {
+			continue;
+		}
+
 		if (note.key == idx) {
 			SequenceNote old_note = note;
 			note.duration = 0;
@@ -771,6 +775,10 @@ void ProjectChannel::adjust_region_duration_untracked(SDL_Rect region, int diffe
 	for (std::size_t col = region.x; col < end; ++col) {
 		Column &notes = _grid[col];
 		for (SequenceNote &note : notes) {
+			if (note.duration == 0) {
+				continue;
+			}
+
 			if (int(note.key) >= region.y && int(note.key) < region.y + region.h) {
 				int new_duration = int(note.duration) + difference;
 				new_duration = std::clamp<int>(new_duration, 1, SequenceNote::max_duration);
