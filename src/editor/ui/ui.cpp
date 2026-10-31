@@ -136,6 +136,22 @@ ButtonPalette ButtonPalette::danger(const Theme &theme) {
 	};
 }
 
+void show_modals(Context *ctx) {
+	if (ctx->state->modal_overlay != nullptr) {
+		ctx->state->modal_overlay(ctx);
+		ctx->block_input();
+	}
+
+	if (ctx->state->modal_dialog != nullptr) {
+		ctx->state->modal_dialog(ctx);
+		ctx->block_input();
+		ctx->draw(ui::DrawFilledRect{
+			.rect = ctx->screen_bounds,
+			.color = {0, 0, 0, 150},
+		});
+	}
+}
+
 bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled) {
 	return button(ctx, id, bounds, enabled, ButtonPalette::transparent(*ctx->theme));
 }

@@ -3,7 +3,6 @@
 #include <bitset>
 #include <cassert>
 #include <cstdint>
-#include <functional>
 #include <utility>
 #include <vector>
 
@@ -166,8 +165,6 @@ public:
 
 	void trigger_export();
 
-	void set_modal(std::function<void(ui::Context *)> modal);
-
 private:
 	void show_ui(ui::Context *ctx);
 
@@ -215,7 +212,6 @@ private:
 
 	Project _project;
 
-	std::function<void(ui::Context *)> _modal;
 	ui::State _ui_state;
 	ui::DrawCommandBuffer _ui_draw_buf;
 	ui::PianoRoll _piano_roll;

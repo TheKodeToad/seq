@@ -2,6 +2,7 @@
 
 #include <bitset>
 #include <cstdint>
+#include <functional>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -29,6 +30,7 @@ class Instance;
 #define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x) #x
 
 namespace seq::editor::ui {
+class Context;
 struct Theme;
 
 struct ID {
@@ -47,6 +49,8 @@ inline const ID ID::null{0, 0};
 struct State {
 	ID hovered{};
 	ID active{};
+	std::function<void(Context *)> modal_dialog;
+	std::function<void(Context *)> modal_overlay;
 };
 
 struct DrawFilledRect {
@@ -178,6 +182,8 @@ struct Context {
 
 	DrawTempText make_text(TTF_Font *font, std::string_view text, SDL_Point pos, SDL_Color color) const;
 };
+
+void show_modals(Context *ctx);
 
 bool clickable(Context *ctx, ID id, SDL_FRect bounds);
 
