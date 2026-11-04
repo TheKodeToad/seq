@@ -8,6 +8,7 @@
 #include <fmt/format.h>
 
 #include "../editor.hpp"
+#include "src/platform/platform.hpp"
 #include "theme.hpp"
 #include "toolbar.hpp"
 #include "ui.hpp"
@@ -177,7 +178,7 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 	const Config &config = ctx->prg->config();
 	static const ID menu_id = UNIQUE_ID;
 
-	static constexpr int width = 200;
+	static constexpr int width = 400;
 
 	float y = pos.y;
 
@@ -194,7 +195,10 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 		SDL_FRect bounds{pos.x, y, width, button_size_normal};
 		hovering = hovering || hovering_rect(ctx->mouse_pos, bounds);
 
-		bool pressed = text_button(ctx, id, bounds, fmt::format("{}. {}", i + 1, path), true, ButtonPalette::transparent(*ctx->theme));
+		ButtonPalette palette = ButtonPalette::transparent(*ctx->theme);
+		palette.normal = ctx->theme->bg;
+
+		bool pressed = text_button(ctx, id, bounds, fmt::format("{}. {} [{}]", i + 1, platform::last_path_segment(path), path), true, palette);
 		if (pressed) {
 			ctx->inst->trigger_open(ctx->prg, path);
 			ctx->state->modal_overlay = nullptr;

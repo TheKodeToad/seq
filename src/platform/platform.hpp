@@ -17,4 +17,7 @@
 
 namespace seq::platform {
 std::optional<std::filesystem::path> config_base();
+
+// last_path_segment returns the last segment of the specified path.
+std::string_view last_path_segment(std::string_view path);
 }

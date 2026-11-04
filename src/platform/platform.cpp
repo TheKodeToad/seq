@@ -38,4 +38,18 @@ std::optional<std::filesystem::path> config_base() {
 #error Platform could not be determined for seq::platform::config_base
 #endif
 }
+
+std::string_view last_path_segment(std::string_view path) {
+#if defined(SEQ_PLATFORM_WINDOWS)
+	const char *separators = "/\\";
+#else
+	const char *separators = "/";
+#endif
+
+	std::size_t split_point = path.find_last_of(separators);
+	if (split_point == std::string_view::npos) {
+		return std::string_view{};
+	}
+	return path.substr(split_point);
+}
 } // namespace seq::platform

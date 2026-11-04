@@ -47,7 +47,9 @@ inline std::string_view u8_to_char_string_view(std::u8string_view view) {
 }
 
 inline std::u8string_view char_to_u8_string_view(std::string_view view) {
-	// FIXME: undefined behaviour (probably)
+	// FIXME: possibly undefined behaviour
+	// however, the GNU implementation of std::filesystem::u8path suggests using this approach in the deprecation warning
+	// not sure what the best solution is
 	return {reinterpret_cast<const char8_t *>(view.data()), view.length()};
 }
 
@@ -73,4 +75,3 @@ bool any(const TContainer &container, bool (TItem::*test)() const) {
 	return false;
 }
 } // namespace seq::misc
-
