@@ -1,11 +1,13 @@
+#include <array>
 #include <cassert>
+#include <iostream>
 
 #include "ini.hpp"
 
 namespace seq::misc {
 std::string_view INIReader::error_msg(Error err) {
 	using enum Error;
-	
+
 	switch (err) {
 	case eof:
 		return "reached end of file";
@@ -29,7 +31,7 @@ std::string_view INIReader::error_msg(Error err) {
 
 	assert(false && "invalid Error encountered");
 }
-	
+
 Result<INIReader::Entry, INIReader::Error> INIReader::next() {
 	using enum Error;
 
@@ -53,12 +55,12 @@ Result<INIReader::Entry, INIReader::Error> INIReader::next() {
 	if (at_end()) {
 		return err(eof);
 	}
-	
+
 	std::size_t entry_sep = src.find('=', cursor);
 	if (entry_sep == std::string_view::npos) {
 		return err(entry_missing_value);
 	}
-	
+
 	std::string_view key{src.begin() + cursor, src.begin() + entry_sep};
 	if (key.empty()) {
 		return err(empty_key);
@@ -66,14 +68,14 @@ Result<INIReader::Entry, INIReader::Error> INIReader::next() {
 	if (key.find('\n') != std::string_view::npos) {
 		return err(entry_missing_value);
 	}
-	
+
 	cursor = entry_sep + 1;
 	skip_whitespace();
-	
+
 	if (at_end()) {
 		return Entry{key, ""};
 	}
-	
+
 	if (src[cursor] == '"') {
 		++cursor;
 
@@ -102,18 +104,18 @@ Result<INIReader::Entry, INIReader::Error> INIReader::next() {
 }
 
 bool INIReader::skip_whitespace() {
-	auto is_whitespace = [](char ch) { 
-		return ch == ' ' || ch == '\t' || ch == '\v' || ch == '\r' || ch == '\n'; 
+	auto is_whitespace = [](char ch) {
+		return ch == ' ' || ch == '\t' || ch == '\v' || ch == '\r' || ch == '\n';
 	};
-	
+
 	if (at_end() || !is_whitespace(src[cursor])) {
 		return false;
 	}
-	
+
 	while (!at_end() && is_whitespace(src[cursor])) {
 		++cursor;
 	}
-	
+
 	return true;
 }
 
@@ -125,20 +127,20 @@ bool INIReader::skip_comment() {
 	if (src[cursor] != ';' && src[cursor] != '#') {
 		return false;
 	}
-	
+
 	std::size_t end = src.find('\n', cursor + 1);
 	if (end == std::string_view::npos) {
 		cursor = src.size();
 	} else {
 		cursor = end;
 	}
-	
+
 	return true;
 }
 
 Result<bool, INIReader::Error> INIReader::process_section() {
 	using enum Error;
-	
+
 	if (at_end() || src[cursor] != '[') {
 		return false;
 	}
@@ -161,68 +163,104 @@ Result<bool, INIReader::Error> INIReader::process_section() {
 	return true;
 }
 
+struct Escape {
+	char src;
+	char dst;
+	bool required;
+};
+
+const auto escapes = std::to_array<Escape>({
+	{'\\', '\\', true},
+	{'\'', '\'', true},
+	{'"', '"', true},
+	{'#', '#', false},
+	{'=', '=', false},
+	{';', ';', false},
+	{'0', '\0', true},
+	{'r', '\r', true},
+	{'n', '\n', true},
+	{'a', '\a', true},
+	{'b', '\b', true},
+	{'t', '\t', true},
+});
+
 Result<std::string, INIReader::Error> INIReader::read_quoted_string() {
 	using enum Error;
 
 	if (at_end()) {
 		return err(missing_end_quote);
 	}
-		
-	std::string result;
-	while (src[cursor] != '"') {
-		if (src[cursor] == '\\') {
-			++cursor;
-			if (at_end()) {
-				return err(invalid_escape_sequence);
-			}
 
-			switch (src[cursor]) {
-			case '\\':
-			case '\'':
-			case '"':
-			case '#':
-			case '=':
-			case ';':
-				result += src[cursor];
-				break;
-			case '0':
-				result += '\0';
-				break;
-			case 'r':
-				result += '\r';
-				break;
-			case 'n':
-				result += '\n';
-				break;
-			case 'a':
-				result += '\a';
-				break;
-			case 'b':
-				result += '\b';
-				break;
-			case 't':
-				result += '\t';
-				break;
-			default:
-				return err(invalid_escape_sequence);
-			}
-		} else if (src[cursor] == '\n') {
+	std::string result;
+	while (!at_end() && src[cursor] != '"') {
+		if (src[cursor] == '\n') {
 			return err(quoted_value_contains_newline);
-		} else {
+		} else if (src[cursor] != '\\') {
 			result += src[cursor];
+			++cursor;
+			continue;
 		}
-		
+
 		++cursor;
 		if (at_end()) {
-			return err(missing_end_quote);
+			return err(invalid_escape_sequence);
+		}
+
+		bool found_mapping = false;
+		for (auto mapping : escapes) {
+			if (src[cursor] == mapping.src) {
+				found_mapping = true;
+				result += mapping.dst;
+				break;
+			}
+		}
+		if (!found_mapping) {
+			return err(invalid_escape_sequence);
 		}
 	}
+	if (at_end()) {
+		return err(missing_end_quote);
+	}
 	++cursor;
-	
+
 	return result;
 }
 
 bool INIReader::at_end() const {
 	return cursor >= src.size();
+}
+
+void write_ini_string(std::ostream &out, std::string_view str, bool quoted) {
+	bool needs_quote = quoted;
+	if (!needs_quote) {
+		for (char ch : str) {
+			if (ch == '\n' || ch == '\t' || ch == '\a' || ch == '\b') {
+				needs_quote = true;
+				break;
+			}
+		}
+	}
+
+	if (needs_quote) {
+		out << '"';
+	}
+
+	for (char ch : str) {
+		bool found_mapping = false;
+		for (auto mapping : escapes) {
+			if (ch == mapping.dst) {
+				found_mapping = true;
+				out << '\\' << mapping.src;
+				break;
+			}
+		}
+		if (!found_mapping) {
+			out << ch;
+		}
+	}
+
+	if (needs_quote) {
+		out << '"';
+	}
 }
 } // namespace seq::misc

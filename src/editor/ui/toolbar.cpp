@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 #include <fmt/base.h>
+#include <fmt/format.h>
 
 #include "../editor.hpp"
 #include "theme.hpp"
@@ -58,7 +59,7 @@ static bool toolbar_dropdown(ToolbarContext *ctx, ID id, bool enabled) {
 	constexpr int icon_size = 16;
 	SDL_FRect bounds{
 		ctx->bounds.x + ctx->x,
-		ctx->bounds.y ,
+		ctx->bounds.y,
 		icon_size,
 		ctx->bounds.h,
 	};
@@ -172,18 +173,58 @@ static void toolbar_separator(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 }
 
+static void recents_overlay(Context *ctx, SDL_FPoint pos) {
+	const Config &config = ctx->prg->config();
+	static const ID menu_id = UNIQUE_ID;
+
+	static constexpr int width = 200;
+
+	float y = pos.y;
+
+	bool hovering = false;
+	for (std::size_t i = 0; i < config.recent_files.size(); ++i) {
+		const std::string &path = config.recent_files[i];
+		if (path.empty()) {
+			continue;
+		}
+
+		ID id = menu_id;
+		id.discrim = i;
+
+		SDL_FRect bounds{pos.x, y, width, button_size_normal};
+		hovering = hovering || hovering_rect(ctx->mouse_pos, bounds);
+
+		bool pressed = text_button(ctx, id, bounds, fmt::format("{}. {}", i + 1, path), true, ButtonPalette::transparent(*ctx->theme));
+		if (pressed) {
+			ctx->inst->trigger_open(ctx->prg, path);
+			ctx->state->modal_overlay = nullptr;
+		}
+
+		y += button_size_normal;
+	}
+
+	if (ctx->button_pressed(SDL_BUTTON_LEFT) && !hovering) {
+		ctx->state->modal_overlay = nullptr;
+	}
+}
+
 static void toolbar(ToolbarContext ctx) {
 	bool new_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_new, "New");
 	if (new_pressed) {
 		ctx.ui->prg->try_spawn_instance();
 	}
 
+	float open_x = ctx.x;
 	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_open, "Open...");
 	if (open_pressed) {
 		ctx.ui->inst->trigger_open(ctx.ui->prg);
 	}
 
 	bool open_dropdown = toolbar_dropdown(&ctx, UNIQUE_ID, true);
+	if (open_dropdown) {
+		SDL_FPoint pos{open_x, ctx.bounds.y + ctx.bounds.h};
+		ctx.ui->state->modal_overlay = [pos](Context *ctx) { recents_overlay(ctx, pos); };
+	}
 
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
 	ResID save_icon = save_as ? ResID::icon_file_save_as : ResID::icon_file_save;

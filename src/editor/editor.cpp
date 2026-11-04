@@ -470,9 +470,9 @@ void Instance::handle_event(Program *prg, SDL_Event event) {
 				return;
 			}
 
-			new_instance->handle_load(std::move(path));
+			new_instance->handle_load(prg, std::move(path));
 		} else {
-			handle_load(std::move(path));
+			handle_load(prg, std::move(path));
 		}
 		break;
 	}
@@ -592,17 +592,7 @@ void Instance::trigger_open(Program *prg) {
 			return;
 		}
 
-		if (!inst->project().pristine()) {
-			Instance *new_instance = prg->try_spawn_instance();
-			if (new_instance == nullptr) {
-				// NOTE: we've already shown an error, there's nothing good we can do
-				return;
-			}
-
-			new_instance->handle_load(std::move(file_path));
-		} else {
-			inst->handle_load(std::move(file_path));
-		}
+		inst->trigger_open(prg, std::move(file_path));
 	};
 
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({
@@ -610,6 +600,20 @@ void Instance::trigger_open(Program *prg) {
 		{"All Files", "*"},
 	});
 	SDL_ShowOpenFileDialog(std::move(callback), window(), filters);
+}
+
+void Instance::trigger_open(Program *prg, std::filesystem::path file_path) {
+	if (!_project.pristine()) {
+		Instance *new_instance = prg->try_spawn_instance();
+		if (new_instance == nullptr) {
+			// NOTE: we've already shown an error, there's nothing good we can do
+			return;
+		}
+
+		new_instance->handle_load(prg, std::move(file_path));
+	} else {
+		handle_load(prg, std::move(file_path));
+	}
 }
 
 void Instance::trigger_save() {
@@ -834,7 +838,7 @@ void Instance::handle_save() {
 	}
 }
 
-void Instance::handle_load(std::filesystem::path path) {
+void Instance::handle_load(Program *prg, std::filesystem::path path) {
 	auto result = Project::load(std::move(path));
 	if (!result.is_ok()) {
 		_ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
@@ -859,6 +863,7 @@ void Instance::handle_load(std::filesystem::path path) {
 		return;
 	}
 
+	prg->config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
 	replace_project(std::move(result.value()));
 }
 

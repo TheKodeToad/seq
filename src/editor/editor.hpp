@@ -159,6 +159,8 @@ public:
 	// trigger_open shows the open file dialog. The Program is used to spawn a new Instance if needed.
 	void trigger_open(Program *prg);
 
+	void trigger_open(Program *prg, std::filesystem::path file_path);
+
 	void trigger_save();
 
 	void trigger_save_as();
@@ -178,7 +180,7 @@ private:
 
 	void handle_save();
 
-	void handle_load(std::filesystem::path path);
+	void handle_load(Program *prg, std::filesystem::path path);
 
 	void update_title() const;
 

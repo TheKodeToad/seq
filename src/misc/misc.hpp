@@ -2,6 +2,7 @@
 
 #include <limits>
 #include <string_view>
+#include <vector>
 
 namespace seq::misc {
 struct Unit {};
@@ -68,8 +69,8 @@ bool any(const TContainer &container, bool (TItem::*test)() const) {
 			return true;
 		}
 	}
-	
+
 	return false;
 }
 } // namespace seq::misc
-	
+

@@ -1,9 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <iosfwd>
 #include <string>
 #include <string_view>
-#include <optional>
 
 #include "result.hpp"
 
@@ -12,9 +12,9 @@ struct INIReader {
 	std::string_view src;
 	std::size_t cursor = 0;
 	std::string_view current_section;
-	
-	INIReader(std::string_view src): src(src) {}
-	
+
+	INIReader(std::string_view src) : src(src) {}
+
 	struct Entry {
 		std::string_view key;
 		std::string value;
@@ -31,20 +31,40 @@ struct INIReader {
 		missing_end_quote,
 		quoted_value_contains_newline,
 	};
-	
+
 	static std::string_view error_msg(Error err);
-	
+
 	Result<Entry, Error> next();
-	
+
 private:
 	bool skip_whitespace();
-	
+
 	bool skip_comment();
-	
+
 	Result<bool, Error> process_section();
-	
+
 	Result<std::string, Error> read_quoted_string();
-	
+
 	bool at_end() const;
 };
+
+struct INIString {
+	std::string_view s;
+};
+
+struct INIStringQuoted {
+	std::string_view s;
+};
+
+void write_ini_string(std::ostream &out, std::string_view str, bool quoted);
+
+inline std::ostream &operator<<(std::ostream &out, INIString str) {
+	write_ini_string(out, str.s, false);
+	return out;
+}
+
+inline std::ostream &operator<<(std::ostream &out, INIStringQuoted str) {
+	write_ini_string(out, str.s, true);
+	return out;
+}
 } // namespace seq::misc
