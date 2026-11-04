@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <charconv>
 #include <fstream>
-#include <iostream>
 #include <sstream>
 #include <string>
 
@@ -87,6 +86,12 @@ misc::Result<Config, std::string> Config::load(const std::filesystem::path &path
 }
 
 bool Config::save(const std::filesystem::path &path) const {
+	std::error_code create_error;
+	std::filesystem::create_directories(path.parent_path(), create_error);
+	if (create_error) {
+		return false;
+	}
+
 	std::ofstream stream{path};
 	stream << "; seq config file\n";
 	stream << "window_width=" << window_width << '\n';
@@ -101,6 +106,6 @@ bool Config::save(const std::filesystem::path &path) const {
 			}
 		}
 	}
-	return !stream.bad();
+	return stream.good();
 }
 } // namespace seq::editor

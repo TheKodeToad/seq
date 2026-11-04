@@ -17,6 +17,7 @@
 #include "export.hpp"
 #include "resources.hpp"
 #include "src/misc/result.hpp"
+#include "src/platform/platform.hpp"
 #include "ui/toolbar.hpp"
 #include "ui/ui.hpp"
 
@@ -49,8 +50,11 @@ static misc::Result<int, std::string> exec(int argc, char **argv) {
 	return prg.exec(argc, argv);
 }
 
+constexpr const char *program_name = "seq";
+constexpr const char *program_id = "io.toadlabs.seq";
+
 static int main_impl(int argc, char **argv) {
-	SDL_SetAppMetadata("seq", "N/A", "io.toadlabs.seq");
+	SDL_SetAppMetadata(program_name, "N/A", program_id);
 
 #ifndef NDEBUG
 	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
@@ -70,7 +74,16 @@ static int main_impl(int argc, char **argv) {
 misc::Result<misc::Unit, std::string> Program::init() {
 	_instances.reserve(128);
 
-	auto config = Config::load("config.ini");
+	auto config_base = seq::platform::config_base();
+	if (!config_base.has_value()) {
+		return misc::err(fmt::format("could not find application data folder"));
+	}
+
+	std::filesystem::path app_data_dir = config_base.value() / program_name;
+
+	_config_path = app_data_dir / "config.ini";
+
+	auto config = Config::load(_config_path);
 	if (!config.is_ok()) {
 		return misc::err(fmt::format("failed to load config: {}", config.error()));
 	}
@@ -122,7 +135,19 @@ misc::Result<misc::Unit, std::string> Program::init() {
 }
 
 int Program::exec(int, char **) {
+	auto auto_config_save = [this] {
+		_config_dirty = false;
+		if (!_config.save(_config_path)) {
+			report_internal_error("Automatic config save failed");
+		}
+	};
+
 	while (!_instances.empty()) {
+		if (_config_dirty && SDL_GetTicks() >= _last_config_change + 1000) {
+			fmt::println("Automatically saving config from timer");
+			auto_config_save();
+		}
+
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			switch (event.type) {
@@ -153,19 +178,23 @@ int Program::exec(int, char **) {
 			}
 		}
 
-		for (std::size_t i = 0; i < _instances.size(); ++i) {
+		for (std::size_t i = _instances.size(); i-- > 0;) {
 			auto &inst = _instances[i];
 			bool keep = inst->render(this);
 			if (!keep) {
-				inst->save_state(&_config);
-				if (!_config.save(_config_path)) {
-					report_internal_error("Failed to save window state");
-				}
 				// swap and pop removal
+				if (_instances.size() == 1) {
+					inst->save_state(this);
+				}
 				inst = std::move(_instances.back());
 				_instances.pop_back();
 			}
 		}
+	}
+
+	if (_config_dirty) {
+		fmt::println("Automatically saving config from quit");
+		auto_config_save();
 	}
 
 	return EXIT_SUCCESS;
@@ -202,6 +231,12 @@ std::pair<Instance *, bool> Program::find_instance(std::uint64_t id) {
 	}
 
 	return {nullptr, false};
+}
+
+Config &Program::update_config() {
+	_config_dirty = true;
+	_last_config_change = SDL_GetTicks();
+	return _config;
 }
 
 constexpr int samples_per_second = 44'100;
@@ -284,15 +319,26 @@ misc::Result<misc::Unit, std::string> Instance::init(const Program &prg) {
 	return misc::Unit{};
 }
 
-void Instance::save_state(Config *conf) const {
-	int w{}, h{};
-	SDL_GetWindowSize(window(), &w, &h);
-	if ((SDL_GetWindowFlags(window()) & SDL_WINDOW_MAXIMIZED) != 0) {
-		conf->window_maximized = true;
+void Instance::save_state(Program *prg) const {
+	bool maximized = (SDL_GetWindowFlags(window()) & SDL_WINDOW_MAXIMIZED) != 0;
+	if (maximized) {
+		if (!prg->config().window_maximized) {
+			prg->update_config().window_maximized = true;
+		}
 	} else {
-		conf->window_maximized = false;
-		conf->window_width = w;
-		conf->window_height = h;
+		int w{}, h{};
+		SDL_GetWindowSize(window(), &w, &h);
+
+		if (
+			prg->config().window_maximized
+			|| prg->config().window_width != w
+			|| prg->config().window_height != h
+		) {
+			auto &conf = prg->update_config();
+			conf.window_maximized = false;
+			conf.window_width = w;
+			conf.window_height = h;
+		}
 	}
 }
 
@@ -863,7 +909,7 @@ void Instance::handle_load(Program *prg, std::filesystem::path path) {
 		return;
 	}
 
-	prg->config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
+	prg->update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
 	replace_project(std::move(result.value()));
 }
 

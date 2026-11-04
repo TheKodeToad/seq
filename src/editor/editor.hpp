@@ -46,13 +46,11 @@ public:
 		return _theme;
 	}
 
-	Config &config() {
-		return _config;
-	}
-
 	const Config &config() const {
 		return _config;
 	}
+
+	Config &update_config();
 
 	TTF_Font *ui_font() const {
 		return _ui_font.get();
@@ -72,7 +70,9 @@ private:
 	std::vector<std::unique_ptr<Instance>> _instances;
 	ui::Theme _theme;
 	Config _config;
-	std::filesystem::path _config_path{"config.ini"};
+	std::filesystem::path _config_path;
+	bool _config_dirty = false;
+	std::uint64_t _last_config_change = 0;
 	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> _system_cursors;
 	UniqueSDLPtr<TTF_Font> _ui_font;
 	UniqueSDLPtr<TTF_Font> _ui_font_l;
@@ -95,7 +95,7 @@ public:
 
 	misc::Result<misc::Unit, std::string> init(const Program &prg);
 
-	void save_state(Config *conf) const;
+	void save_state(Program *prg) const;
 
 	// render processes the frame, and returns false if the instance should be closed.
 	bool render(Program *prg);
@@ -210,7 +210,7 @@ private:
 	int _playhead = 0;
 	int _playhead_start = 0;
 	int _playhead_sub = 0;
-	std::array<SampleInt, 150> _waveform;
+	std::array<SampleInt, 150> _waveform{};
 
 	Project _project;
 

@@ -96,6 +96,8 @@ add_executable(seq
 	src/misc/io.hpp
 	src/misc/misc.hpp
 	src/misc/result.hpp
+	src/platform/platform.cpp
+	src/platform/platform.hpp
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 )
 target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt)
