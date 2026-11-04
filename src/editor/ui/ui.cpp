@@ -94,7 +94,7 @@ void Context::block_input() {
 DrawTempText Context::make_text(TTF_Font *font, std::string_view text, SDL_Point pos, SDL_Color color) const {
 	TTF_Text *ttf_text = TTF_CreateText(inst->text_engine(), font, text.data(), text.size());
 	TTF_SetTextColor(ttf_text, color.r, color.g, color.b, color.a);
-	return DrawTempText{.text = UniqueSDLPtr<TTF_Text>{ttf_text}, .pos = pos};
+	return DrawTempText{UniqueSDLPtr<TTF_Text>{ttf_text}, pos};
 }
 
 bool clickable(Context *ctx, ID id, SDL_FRect bounds) {
@@ -249,8 +249,10 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 	}
 
 	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
+
 	auto text = std::to_string(current);
 	text += suffix;
+
 	int text_width = 0;
 	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
 

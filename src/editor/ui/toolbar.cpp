@@ -182,7 +182,43 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 
 	float y = pos.y;
 
-	bool hovering = false;
+	int index_col_width = 0;
+	int filename_col_width = 0;
+	int path_col_width = 0;
+
+	auto format_index = [](std::size_t idx) {
+		return fmt::format("{}", idx + 1);
+	};
+
+	for (std::size_t i = 0; i < config.recent_files.size(); ++i) {
+		const std::string &path = config.recent_files[i];
+		if (path.empty()) {
+			continue;
+		}
+
+		std::string index = format_index(i);
+		int index_width = 0;
+		TTF_GetStringSize(ctx->prg->ui_font(), index.data(), index.size(), &index_width, nullptr);
+		if (index_width > index_col_width) {
+			index_col_width = index_width;
+		}
+
+		std::string_view filename = platform::last_path_segment(path);
+		int filename_width = 0;
+		TTF_GetStringSize(ctx->prg->ui_font(), filename.data(), filename.size(), &filename_width, nullptr);
+		if (filename_width > filename_col_width) {
+			filename_col_width = filename_width;
+		}
+
+		int path_width = 0;
+		TTF_GetStringSize(ctx->prg->ui_font(), path.data(), path.size(), &path_width, nullptr);
+		if (path_width > path_col_width) {
+			path_col_width = path_width;
+		}
+	}
+
+	bool hovering_any = false;
+	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 	for (std::size_t i = 0; i < config.recent_files.size(); ++i) {
 		const std::string &path = config.recent_files[i];
 		if (path.empty()) {
@@ -192,13 +228,48 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 		ID id = menu_id;
 		id.discrim = i;
 
-		SDL_FRect bounds{pos.x, y, width, button_size_normal};
-		hovering = hovering || hovering_rect(ctx->mouse_pos, bounds);
+		SDL_FRect bounds{
+			pos.x,
+			y,
+			float(index_col_width + filename_col_width + path_col_width + spacing_base * 4),
+			button_size_normal,
+		};
+		hovering_any = hovering_any || hovering_rect(ctx->mouse_pos, bounds);
+
+		ctx->draw(ctx->make_text(
+			ctx->prg->ui_font(),
+			format_index(i),
+			SDL_Point{
+				int(bounds.x + spacing_base),
+				int(bounds.y + (bounds.h - float(font_height)) / 2),
+			},
+			ctx->theme->fg_faded
+		));
+
+		ctx->draw(ctx->make_text(
+			ctx->prg->ui_font(),
+			platform::last_path_segment(path),
+			SDL_Point{
+				int(bounds.x + spacing_base * 2 + float(index_col_width)),
+				int(bounds.y + (bounds.h - float(font_height)) / 2),
+			},
+			ctx->theme->fg
+		));
+
+		ctx->draw(ctx->make_text(
+			ctx->prg->ui_font(),
+			path,
+			SDL_Point{
+				int(bounds.x + spacing_base * 3 + float(index_col_width) + float(filename_col_width)),
+				int(bounds.y + (bounds.h - float(font_height)) / 2),
+			},
+			ctx->theme->fg_faded
+		));
 
 		ButtonPalette palette = ButtonPalette::transparent(*ctx->theme);
 		palette.normal = ctx->theme->bg;
 
-		bool pressed = text_button(ctx, id, bounds, fmt::format("{}. {} [{}]", i + 1, platform::last_path_segment(path), path), true, palette);
+		bool pressed = button(ctx, id, bounds, true, palette);
 		if (pressed) {
 			ctx->inst->trigger_open(ctx->prg, path);
 			ctx->state->modal_overlay = nullptr;
@@ -207,7 +278,7 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 		y += button_size_normal;
 	}
 
-	if (ctx->button_pressed(SDL_BUTTON_LEFT) && !hovering) {
+	if (ctx->button_pressed(SDL_BUTTON_LEFT) && !hovering_any) {
 		ctx->state->modal_overlay = nullptr;
 	}
 }
