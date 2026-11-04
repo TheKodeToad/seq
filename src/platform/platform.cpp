@@ -50,6 +50,6 @@ std::string_view last_path_segment(std::string_view path) {
 	if (split_point == std::string_view::npos) {
 		return std::string_view{};
 	}
-	return path.substr(split_point);
+	return path.substr(split_point + 1);
 }
 } // namespace seq::platform
