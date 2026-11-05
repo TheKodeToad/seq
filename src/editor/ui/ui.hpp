@@ -30,7 +30,7 @@ class Instance;
 #define UNIQUE_SEQ_EDITOR_UI_ID_STRINGIFY2_(x) #x
 
 namespace seq::editor::ui {
-class Context;
+struct Context;
 struct Theme;
 
 struct ID {

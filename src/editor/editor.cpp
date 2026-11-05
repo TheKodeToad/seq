@@ -166,7 +166,7 @@ int Program::exec(int, char **) {
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			case SDL_EVENT_KEY_DOWN:
 			case SDL_EVENT_KEY_UP:
-			case SDL_EVENT_DROP_FILE: {
+			case SDL_EVENT_DROP_FILE: {			
 				auto [inst, found_inst] = find_instance(event.window.windowID);
 				if (found_inst) {
 					inst->handle_event(this, event);
@@ -201,15 +201,16 @@ int Program::exec(int, char **) {
 }
 
 misc::Result<Instance *, std::string> Program::spawn_instance() {
-	auto *instance = _instances.emplace_back(std::make_unique<Instance>()).get();
-
-	auto init_result = instance->init(*this);
+	auto *inst = _instances.emplace_back(std::make_unique<Instance>()).get();
+	
+	auto init_result = inst->init(*this);
 	if (!init_result.is_ok()) {
 		_instances.pop_back();
+		fmt::println("aaa {}", init_result.error());
 		return misc::err(init_result.error());
 	}
 
-	return instance;
+	return inst;
 }
 
 Instance *Program::try_spawn_instance() {
@@ -243,8 +244,9 @@ constexpr int samples_per_second = 44'100;
 constexpr int buffer_size = samples_per_second / 10;
 
 Instance::~Instance() {
-	if (_cancel_dialog != nullptr) {
-		*_cancel_dialog = true;
+	if (_file_picker_result != nullptr) {
+		std::lock_guard result_lock{_file_picker_result->mutex};
+		_file_picker_result->cancelled = true;
 	}
 }
 
@@ -396,6 +398,10 @@ bool Instance::render(Program *prg) {
 		delta_time = double(pre_frame_ns - _last_timestamp) / 1'000'000'000.0;
 	}
 	_last_timestamp = pre_frame_ns;
+	
+	
+	update_sound();
+	handle_file_picker(prg);
 
 	SDL_FPoint mouse_pos = _mouse_pos;
 	if (_mouse_left) {
@@ -424,8 +430,11 @@ bool Instance::render(Program *prg) {
 		.screen_bounds = SDL_FRect{0, 0, float(screen_w), float(screen_h)},
 		.cursor_out = &chosen_cursor,
 	};
+	
+	if (_file_picker_result != nullptr) {
+		ctx.block_input();
+	}
 
-	update_sound();
 	handle_shortcuts(&ctx);
 
 	show_ui(&ctx);
@@ -605,50 +614,7 @@ void Instance::replace_project(Project project) {
 	_playhead_sub = 0;
 }
 
-void Instance::request_close() {
-	_close_requested = true;
-}
-
-void Instance::trigger_open(Program *prg) {
-	if (_cancel_dialog != nullptr) {
-		return;
-	}
-
-	auto cancel = std::make_unique<bool>(false);
-	_cancel_dialog = cancel.get();
-
-	auto callback = [cancel = std::move(cancel), inst = this, prg](auto files, int) {
-		if (*cancel) {
-			return;
-		}
-		inst->_cancel_dialog = nullptr;
-
-		assert(files.empty() || files.size() == 1);
-		if (files.empty()) {
-			return;
-		}
-
-		const char *file_path_z = files[0];
-		if (file_path_z == nullptr) {
-			return;
-		}
-		auto file_path_u8 = misc::char_to_u8_string_view(file_path_z);
-		std::filesystem::path file_path{file_path_u8};
-		if (file_path.empty()) {
-			return;
-		}
-
-		inst->trigger_open(prg, std::move(file_path));
-	};
-
-	static const auto filters = std::to_array<SDL_DialogFileFilter>({
-		{"seq Sequence File", "seq"},
-		{"All Files", "*"},
-	});
-	SDL_ShowOpenFileDialog(std::move(callback), window(), filters);
-}
-
-void Instance::trigger_open(Program *prg, std::filesystem::path file_path) {
+void Instance::open_project(Program *prg, std::filesystem::path file_path) {
 	if (!_project.pristine()) {
 		Instance *new_instance = prg->try_spawn_instance();
 		if (new_instance == nullptr) {
@@ -662,6 +628,18 @@ void Instance::trigger_open(Program *prg, std::filesystem::path file_path) {
 	}
 }
 
+void Instance::request_close() {
+	_close_requested = true;
+}
+
+void Instance::trigger_open() {
+	static const auto filters = std::to_array<SDL_DialogFileFilter>({
+		{"seq Sequence File", "seq"},
+		{"All Files", "*"},
+	});
+	show_file_picker(FilePickerAction::open_project, filters, false);
+}
+
 void Instance::trigger_save() {
 	if (_project.path().empty()) {
 		trigger_save_as();
@@ -671,78 +649,16 @@ void Instance::trigger_save() {
 }
 
 void Instance::trigger_save_as() {
-	if (_cancel_dialog != nullptr) {
-		return;
-	}
-
-	auto cancel = std::make_unique<bool>(false);
-	_cancel_dialog = cancel.get();
-
-	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int) {
-		if (*cancel) {
-			return;
-		}
-		inst->_cancel_dialog = nullptr;
-
-		if (file_path_z == nullptr) {
-			return;
-		}
-
-		auto file_path_u8 = misc::char_to_u8_string_view(file_path_z);
-		std::filesystem::path file_path{file_path_u8};
-
-		if (file_path.extension() != u8".seq") {
-			file_path += u8".seq";
-		}
-		if (file_path.empty()) {
-			return;
-		}
-
-		// FIXME: this instance may no longer be valid
-		inst->project().set_path(std::move(file_path));
-		inst->handle_save();
-	};
-
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({{"seq Sequence File", "seq"}});
-	SDL_ShowSaveFileDialog(std::move(callback), window(), filters);
+	show_file_picker(FilePickerAction::save_project, filters, true);
 }
 
 void Instance::trigger_export() {
-	if (_cancel_dialog != nullptr) {
-		return;
-	}
-
-	auto cancel = std::make_unique<bool>(false);
-	_cancel_dialog = cancel.get();
-
-	auto callback = [cancel = std::move(cancel), inst = this](const char *file_path_z, int) {
-		if (*cancel) {
-			return;
-		}
-		inst->_cancel_dialog = nullptr;
-
-		if (file_path_z == nullptr) {
-			return;
-		}
-
-		std::ofstream out{file_path_z, std::ios::binary};
-
-		if (!export_wav(out, inst->project(), samples_per_second)) {
-			fmt::println("failed to export wav file");
-			return;
-		}
-
-		out.close();
-		if (out.fail()) {
-			fmt::println("failed to close exported wav file");
-		}
-	};
-
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({
 		{"WAV Audio", "wav"},
 		{"All Files", "*"},
 	});
-	SDL_ShowSaveFileDialog(std::move(callback), window(), filters);
+	show_file_picker(FilePickerAction::export_project, filters, true);
 }
 
 void Instance::show_ui(ui::Context *ctx) {
@@ -808,13 +724,18 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 				trigger_save();
 			}
 		} else if (ctx->key_pressed(SDL_SCANCODE_O)) {
-			trigger_open(ctx->prg);
+			trigger_open();
 		}
 	}
 }
 
 void Instance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
+	if (queued == -1) {
+		fmt::println("{}", (void *)_audio_stream.get());
+		fmt::println("{}", SDL_GetError());
+		return;
+	}
 	if (queued < buffer_size) {
 		int sample_count = buffer_size - queued;
 		static std::array<SampleInt, buffer_size> samples;
@@ -911,6 +832,95 @@ void Instance::handle_load(Program *prg, std::filesystem::path path) {
 
 	prg->update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
 	replace_project(std::move(result.value()));
+}
+
+void Instance::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save) {
+	if (_file_picker_result != nullptr) {
+		return;
+	}
+
+	_file_picker_result = std::make_shared<FilePickerResult>(action);
+
+	auto callback = [result = _file_picker_result](std::string_view file_path_str) {
+		std::lock_guard result_lock{result->mutex};
+		if (result->cancelled) {
+			return;
+		}
+
+		auto file_path_u8 = misc::char_to_u8_string_view(file_path_str);
+		std::filesystem::path file_path{file_path_u8};
+		if (file_path.empty()) {
+			result->cancelled = true;
+			return;
+		}
+
+		result->path = file_path;
+	};
+
+	if (save) {
+		SDL_ShowSaveFileDialog([next = std::move(callback)](const char *file, int) {
+			if (file == nullptr) {
+				next(std::string_view{});
+			} else {
+				next(file);
+			}
+		}, nullptr, filters);
+	} else {
+		SDL_ShowOpenFileDialog([next = std::move(callback)](auto files, int) {
+			assert(files.empty() || files.size() == 1);
+			std::string_view path;
+			if (!files.empty()) {
+				path = files[0];
+			}
+			
+			next(path);
+		}, window(), filters);
+	}
+}
+
+void Instance::handle_file_picker(Program *prg) {
+	if (_file_picker_result == nullptr) {
+		return;
+	}
+	
+	if (_file_picker_result->cancelled) {
+		_file_picker_result.reset();
+		return;
+	}
+	
+	if (!_file_picker_result->path.has_value()) {
+		return;
+	}
+	
+	auto result = std::move(_file_picker_result);
+	switch (result->action) {
+	case FilePickerAction::open_project:
+		open_project(prg, std::move(result->path.value()));
+		break;
+	case FilePickerAction::save_project: {
+		std::filesystem::path path = std::move(result->path.value());
+		if (path.extension() != u8".seq") {
+			path += u8".seq";
+		}
+	
+		project().set_path(std::move(path));
+		handle_save();
+		break;
+	}
+	case FilePickerAction::export_project:
+		std::ofstream out{std::move(result->path.value()), std::ios::binary};
+
+		if (!export_wav(out, project(), samples_per_second)) {
+			fmt::println("failed to export wav file");
+			return;
+		}
+
+		out.close();
+		if (out.fail()) {
+			fmt::println("failed to close exported wav file");
+		}
+		break;
+	}
 }
 
 void Instance::update_title() const {

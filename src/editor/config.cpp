@@ -1,4 +1,4 @@
-#include <algorithm>
+ #include <algorithm>
 #include <charconv>
 #include <fstream>
 #include <sstream>
@@ -39,7 +39,7 @@ void Config::add_recent_file(std::string path) {
 		return;
 	}
 
-	auto *splice_point = std::ranges::find(recent_files, path);
+	auto splice_point = std::ranges::find(recent_files, path);
 	if (splice_point != recent_files.end()) {
 		++splice_point;
 	}

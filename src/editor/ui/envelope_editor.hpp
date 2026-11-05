@@ -7,11 +7,11 @@
 struct SDL_FRect;
 
 namespace seq {
-class Envelope;
+struct Envelope;
 }
 
 namespace seq::editor::ui {
-class Context;
+struct Context;
 struct ID;
 
 class EnvelopeEditor {

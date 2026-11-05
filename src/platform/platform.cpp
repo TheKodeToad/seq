@@ -1,6 +1,12 @@
 #include <cstdlib>
 
 #include "platform.hpp"
+#include "src/misc/misc.hpp"
+
+#ifdef SEQ_PLATFORM_WINDOWS
+#include <shlobj_core.h>
+#include <combaseapi.h>
+#endif
 
 namespace seq::platform {
 static std::string_view getenv_string_view(const char *name) {
@@ -34,6 +40,16 @@ std::optional<std::filesystem::path> config_base() {
 	}
 
 	return std::nullopt;
+#elif defined(SEQ_PLATFORM_WINDOWS)
+	wchar_t *path;
+	HRESULT status = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &path);
+	if (status != S_OK) {
+		return std::nullopt;
+	}
+
+	std::filesystem::path result{path};
+	CoTaskMemFree(path);
+	return result;
 #else
 #error Platform could not be determined for seq::platform::config_base
 #endif

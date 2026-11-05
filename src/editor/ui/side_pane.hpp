@@ -5,7 +5,7 @@
 struct SDL_FRect;
 
 namespace seq::editor::ui {
-class Context;
+struct Context;
 
 class SidePane {
 public:

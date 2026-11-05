@@ -2,6 +2,8 @@
 #include <cassert>
 #include <iostream>
 
+#include <fmt/format.h>
+
 #include "ini.hpp"
 
 namespace seq::misc {
@@ -217,6 +219,7 @@ Result<std::string, INIReader::Error> INIReader::read_quoted_string() {
 		if (!found_mapping) {
 			return err(invalid_escape_sequence);
 		}
+		++cursor;
 	}
 	if (at_end()) {
 		return err(missing_end_quote);

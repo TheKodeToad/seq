@@ -1,11 +1,14 @@
 #pragma once
 
+#include <atomic>
 #include <bitset>
 #include <cassert>
 #include <cstdint>
+#include <mutex>
 #include <utility>
 #include <vector>
 
+#include <SDL3/SDL_dialog.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pixels.h>
 #include <SDL3/SDL_rect.h>
@@ -152,14 +155,13 @@ public:
 
 	void replace_project(Project project);
 
+	void open_project(Program *prg, std::filesystem::path file_path);
+
 	ChannelState preview_channel;
 
 	void request_close();
 
-	// trigger_open shows the open file dialog. The Program is used to spawn a new Instance if needed.
-	void trigger_open(Program *prg);
-
-	void trigger_open(Program *prg, std::filesystem::path file_path);
+	void trigger_open();
 
 	void trigger_save();
 
@@ -181,6 +183,16 @@ private:
 	void handle_save();
 
 	void handle_load(Program *prg, std::filesystem::path path);
+
+	enum class FilePickerAction {
+		open_project,
+		save_project,
+		export_project,
+	};
+
+	void show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save);
+
+	void handle_file_picker(Program *prg);
 
 	void update_title() const;
 
@@ -221,7 +233,13 @@ private:
 
 	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
 	bool _project_was_unsaved = false;
-	// _cancel_dialog is set to a new
-	bool *_cancel_dialog = nullptr;
+
+	struct FilePickerResult {
+		FilePickerAction action;
+		std::mutex mutex;
+		bool cancelled = false;
+		std::optional<std::filesystem::path> path;
+	};
+	std::shared_ptr<FilePickerResult> _file_picker_result;
 };
 } // namespace seq::editor

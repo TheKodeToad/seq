@@ -118,4 +118,4 @@ if(ASAN)
 	endif()
 endif()
 
-target_compile_options(seq PRIVATE $<$<CONFIG:Debug>:-D_GLIBCXX_DEBUG>)
+target_compile_options(seq PRIVATE $<$<CONFIG:Debug>:-D_GLIBCXX_DEBUG> -DWIN32_LEAN_AND_MEAN -DNOMINMAX)

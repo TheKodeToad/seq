@@ -271,7 +271,7 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 
 		bool pressed = button(ctx, id, bounds, true, palette);
 		if (pressed) {
-			ctx->inst->trigger_open(ctx->prg, path);
+			ctx->inst->open_project(ctx->prg, path);
 			ctx->state->modal_overlay = nullptr;
 		}
 
@@ -292,13 +292,15 @@ static void toolbar(ToolbarContext ctx) {
 	float open_x = ctx.x;
 	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_open, "Open...");
 	if (open_pressed) {
-		ctx.ui->inst->trigger_open(ctx.ui->prg);
+		ctx.ui->inst->trigger_open();
 	}
 
-	bool open_dropdown = toolbar_dropdown(&ctx, UNIQUE_ID, true);
-	if (open_dropdown) {
-		SDL_FPoint pos{open_x, ctx.bounds.y + ctx.bounds.h};
-		ctx.ui->state->modal_overlay = [pos](Context *ctx) { recents_overlay(ctx, pos); };
+	if (!ctx.ui->prg->config().recent_files[0].empty()) {
+		bool open_dropdown = toolbar_dropdown(&ctx, UNIQUE_ID, true);
+		if (open_dropdown) {
+			SDL_FPoint pos{open_x, ctx.bounds.y + ctx.bounds.h};
+			ctx.ui->state->modal_overlay = [pos](Context *ctx) { recents_overlay(ctx, pos); };
+		}
 	}
 
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
