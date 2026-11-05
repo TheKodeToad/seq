@@ -11,7 +11,7 @@
 namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
-std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, const Envelope &envelope) {
+std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, const Envelope &envelope) {
 	std::optional<Envelope> result;
 	constexpr int scale = 15;
 	constexpr int markers_height = 16;
@@ -24,10 +24,10 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 		? std::size_t((ctx->mouse_pos.x - graph_x) / scale)
 		: envelope.values.size();
 
-	SDL_FRect graph_bounds{
+	SDL_Rect graph_bounds{
 		bounds.x + spacing_base,
 		bounds.y + spacing_base,
-		float(column_count * scale),
+		int(column_count * scale),
 		bounds.h - spacing_base * 2 - markers_height
 	};
 
@@ -67,8 +67,8 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 	for (std::size_t i = 0; i < column_count; ++i) {
 		const std::uint8_t &value = i < values->size() ? (*values)[i] : values_filler;
 
-		SDL_FRect column_bounds{
-			graph_bounds.x + float(i * scale),
+		SDL_Rect column_bounds{
+			graph_bounds.x + int(i) * scale,
 			graph_bounds.y,
 			scale,
 			graph_bounds.h
@@ -79,13 +79,13 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 			&& ctx->mouse_pos.x < column_bounds.x + column_bounds.w;
 
 		if (ctx->state->active == graph_id && hovered) {
-			auto new_value = int((column_bounds.y + column_bounds.h - ctx->mouse_pos.y) * 100 / column_bounds.h);
+			auto new_value = (column_bounds.y + column_bounds.h - ctx->mouse_pos.y) * 100 / column_bounds.h;
 			new_value = std::clamp(new_value, 0, 100);
 			_temp_values[i] = std::uint8_t(new_value);
 		}
 
-		float filled_height = graph_bounds.h * (float(value) / 100.0F);
-		SDL_FRect filled_bounds{
+		int filled_height = graph_bounds.h * value / 100;
+		SDL_Rect filled_bounds{
 			column_bounds.x,
 			column_bounds.y + column_bounds.h - filled_height,
 			column_bounds.w - 1,
@@ -98,8 +98,8 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 		});
 	}
 
-	SDL_FRect grip_bounds{
-		graph_bounds.x + float(scale * column_count),
+	SDL_Rect grip_bounds{
+		graph_bounds.x + scale * int(column_count),
 		graph_bounds.y,
 		16,
 		graph_bounds.h
@@ -134,10 +134,10 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 		result = modified;
 	}
 
-	SDL_FRect markers_bounds{
+	SDL_Rect markers_bounds{
 		graph_bounds.x,
 		bounds.y + bounds.h - markers_height,
-		float(scale * column_count),
+		scale * int(column_count),
 		markers_height,
 	};
 
@@ -156,8 +156,8 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_FRect bounds, con
 	ctx->draw(DrawTexture{
 		.texture = ctx->inst->texture(ResID::icon_envelope_restart_point),
 		.src_rect = {},
-		.dst_rect = SDL_FRect{
-			markers_bounds.x + float(loop_point * scale) + float(scale - markers_height) / 2,
+		.dst_rect = SDL_Rect{
+			markers_bounds.x + loop_point * scale + (scale - markers_height) / 2,
 			markers_bounds.y,
 			markers_height,
 			markers_height,

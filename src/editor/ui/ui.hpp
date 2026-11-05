@@ -54,19 +54,19 @@ struct State {
 };
 
 struct DrawFilledRect {
-	SDL_FRect rect;
+	SDL_Rect rect;
 	SDL_Color color;
 };
 
 struct DrawStrokedRect {
-	SDL_FRect rect;
+	SDL_Rect rect;
 	SDL_Color color;
 };
 
 struct DrawTexture {
 	SDL_Texture *texture;
-	SDL_FRect src_rect{};
-	SDL_FRect dst_rect;
+	SDL_Rect src_rect{};
+	SDL_Rect dst_rect;
 	SDL_Color tint{255, 255, 255, 255};
 };
 
@@ -133,10 +133,10 @@ struct Context {
 	SDL_MouseButtonFlags pressed_buttons = 0;
 	std::bitset<SDL_SCANCODE_COUNT> held_keys;
 	std::bitset<SDL_SCANCODE_COUNT> pressed_keys;
-	SDL_FPoint mouse_pos{};
-	SDL_FPoint mouse_motion{};
-	SDL_FPoint mouse_wheel_motion{};
-	SDL_FRect screen_bounds{};
+	SDL_Point mouse_pos{};
+	SDL_Point mouse_motion{};
+	SDL_Point mouse_wheel_motion{};
+	SDL_Rect screen_bounds{};
 
 	SDL_SystemCursor *cursor_out = nullptr;
 
@@ -185,7 +185,7 @@ struct Context {
 
 void show_modals(Context *ctx);
 
-bool clickable(Context *ctx, ID id, SDL_FRect bounds);
+bool clickable(Context *ctx, ID id, SDL_Rect bounds);
 
 struct ButtonPalette {
 	SDL_Color normal;
@@ -199,18 +199,26 @@ struct ButtonPalette {
 };
 
 // button, when no palette is provided, creates a transparent button.
-bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled = true);
+bool button(Context *ctx, ID id, SDL_Rect bounds, bool enabled = true);
 
 // button, when a palette is provided, creates a button with the chosen colours.
-bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette palette);
+bool button(Context *ctx, ID id, SDL_Rect bounds, bool enabled, ButtonPalette palette);
 
-bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string_view text, bool enabled, ButtonPalette palette);
+bool text_button(Context *ctx, ID id, SDL_Rect bounds, std::string_view text, bool enabled, ButtonPalette palette);
 
-int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, int step, std::string_view suffix = {});
+int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, int step, std::string_view suffix = {});
 
 bool should_show_tooltip(const State &state, ID id);
 
-void tooltip(Context *ctx, float center_x, float y, std::string_view text);
+void tooltip(Context *ctx, int center_x, int y, std::string_view text);
 
-std::size_t message_box(Context *ctx, ID id, SDL_FRect bounds, std::string_view title, std::string_view description, std::vector<std::string_view> buttons, SDL_Texture *icon);
+std::size_t message_box(
+	Context *ctx,
+	ID id,
+	SDL_Rect bounds,
+	std::string_view title,
+	std::string_view description,
+	std::vector<std::string_view> buttons,
+	SDL_Texture *icon
+);
 } // namespace seq::editor::ui

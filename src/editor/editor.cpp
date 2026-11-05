@@ -350,10 +350,10 @@ static void unsaved_modal(ui::Context *ctx) {
 		return;
 	}
 
-	SDL_FRect outer_bounds = ctx->screen_bounds;
+	SDL_Rect outer_bounds = ctx->screen_bounds;
 	constexpr int message_width = 400;
 	constexpr int message_height = 100;
-	SDL_FRect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
+	SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
 
 	std::size_t selected = ui::message_box(
 		ctx,
@@ -403,7 +403,7 @@ bool Instance::render(Program *prg) {
 	update_sound();
 	handle_file_picker(prg);
 
-	SDL_FPoint mouse_pos = _mouse_pos;
+	SDL_Point mouse_pos = _mouse_pos;
 	if (_mouse_left) {
 		// HACK: keep previous position for a frame to avoid weird behaviour if the mouse leave event happens at the time as mouse release
 		mouse_pos = _last_mouse_pos;
@@ -425,9 +425,9 @@ bool Instance::render(Program *prg) {
 		.held_keys = _held_keys,
 		.pressed_keys = _held_keys & ~_last_held_keys,
 		.mouse_pos = mouse_pos,
-		.mouse_motion = SDL_FPoint{mouse_pos.x - _last_mouse_pos.x, mouse_pos.y - _last_mouse_pos.y},
+		.mouse_motion = SDL_Point{mouse_pos.x - _last_mouse_pos.x, mouse_pos.y - _last_mouse_pos.y},
 		.mouse_wheel_motion = _mouse_wheel_motion,
-		.screen_bounds = SDL_FRect{0, 0, float(screen_w), float(screen_h)},
+		.screen_bounds = SDL_Rect{0, 0, screen_w, screen_h},
 		.cursor_out = &chosen_cursor,
 	};
 	
@@ -491,7 +491,7 @@ void Instance::handle_event(Program *prg, SDL_Event event) {
 		_close_requested = true;
 		break;
 	case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-		_mouse_pos = SDL_FPoint{-1, -1};
+		_mouse_pos = SDL_Point{-1, -1};
 		_mouse_left = true;
 		break;
 	case SDL_EVENT_KEY_DOWN:
@@ -507,11 +507,11 @@ void Instance::handle_event(Program *prg, SDL_Event event) {
 		_held_buttons &= ~SDL_BUTTON_MASK(event.button.button);
 		break;
 	case SDL_EVENT_MOUSE_MOTION:
-		_mouse_pos = SDL_FPoint{event.motion.x, event.motion.y};
+		_mouse_pos = SDL_Point{int(event.motion.x), int(event.motion.y)};
 		break;
 	case SDL_EVENT_MOUSE_WHEEL:
-		_mouse_wheel_motion.x += event.wheel.x;
-		_mouse_wheel_motion.y += event.wheel.y;
+		_mouse_wheel_motion.x += int(event.wheel.x);
+		_mouse_wheel_motion.y += int(event.wheel.y);
 		break;
 	case SDL_EVENT_DROP_FILE: {
 		// FIXME: we load all files even though only the last will have any effect
@@ -662,23 +662,23 @@ void Instance::trigger_export() {
 }
 
 void Instance::show_ui(ui::Context *ctx) {
-	SDL_FRect bounds = ctx->screen_bounds;
+	SDL_Rect bounds = ctx->screen_bounds;
 	_ui_state.hovered = ui::ID::null;
 
 	ui::show_modals(ctx);
 
 	constexpr int toolbar_height = 32;
-	SDL_FRect toolbar_bounds{0, 0, bounds.w, toolbar_height};
+	SDL_Rect toolbar_bounds{0, 0, bounds.w, toolbar_height};
 
 	constexpr int side_pane_width = 200;
-	SDL_FRect content_bounds{0, toolbar_height, bounds.w, float(bounds.h - toolbar_height)};
-	SDL_FRect side_pane_bounds{
+	SDL_Rect content_bounds{0, toolbar_height, bounds.w, bounds.h - toolbar_height};
+	SDL_Rect side_pane_bounds{
 		content_bounds.x,
 		content_bounds.y,
 		side_pane_width,
 		content_bounds.h
 	};
-	SDL_FRect piano_roll_bounds{
+	SDL_Rect piano_roll_bounds{
 		content_bounds.x + side_pane_width,
 		content_bounds.y,
 		content_bounds.w - side_pane_width,
@@ -809,10 +809,10 @@ void Instance::handle_load(Program *prg, std::filesystem::path path) {
 	auto result = Project::load(std::move(path));
 	if (!result.is_ok()) {
 		_ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
-			SDL_FRect outer_bounds = ctx->screen_bounds;
+			SDL_Rect outer_bounds = ctx->screen_bounds;
 			constexpr int message_width = 400;
 			constexpr int message_height = 100;
-			SDL_FRect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
+			SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
 
 			std::size_t button = ui::message_box(
 				ctx,

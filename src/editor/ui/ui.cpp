@@ -11,23 +11,48 @@
 namespace seq::editor::ui {
 static void draw_cmd(SDL_Renderer *renderer, const DrawFilledRect &cmd) {
 	SDL_SetRenderDrawColor(renderer, cmd.color);
-	SDL_RenderFillRect(renderer, &cmd.rect);
+
+	SDL_FRect rect{
+		float(cmd.rect.x),
+		float(cmd.rect.y),
+		float(cmd.rect.w),
+		float(cmd.rect.h),
+	};
+	SDL_RenderFillRect(renderer, &rect);
 }
 
 static void draw_cmd(SDL_Renderer *renderer, const DrawStrokedRect &cmd) {
 	SDL_SetRenderDrawColor(renderer, cmd.color);
-	SDL_RenderRect(renderer, &cmd.rect);
+
+	SDL_FRect rect{
+		float(cmd.rect.x),
+		float(cmd.rect.y),
+		float(cmd.rect.w),
+		float(cmd.rect.h),
+	};
+	SDL_RenderRect(renderer, &rect);
 }
 
 static void draw_cmd(SDL_Renderer *renderer, const DrawTexture &cmd) {
 	SDL_SetTextureColorMod(cmd.texture, cmd.tint.r, cmd.tint.g, cmd.tint.b);
 	SDL_SetTextureAlphaMod(cmd.texture, cmd.tint.a);
 
-	SDL_FRect src_rect = cmd.src_rect;
+	SDL_FRect src_rect{
+		float(cmd.src_rect.x),
+		float(cmd.src_rect.y),
+		float(cmd.src_rect.w),
+		float(cmd.src_rect.h),
+	};
 	if (src_rect.w == 0 && src_rect.h == 0) {
-		src_rect = {0, 0, float(cmd.texture->w), float(cmd.texture->h)};
+		src_rect = SDL_FRect{0, 0, float(cmd.texture->w), float(cmd.texture->h)};
 	}
-	SDL_RenderTexture(renderer, cmd.texture, &src_rect, &cmd.dst_rect);
+	SDL_FRect dst_rect{
+		float(cmd.dst_rect.x),
+		float(cmd.dst_rect.y),
+		float(cmd.dst_rect.w),
+		float(cmd.dst_rect.h),
+	};
+	SDL_RenderTexture(renderer, cmd.texture, &src_rect, &dst_rect);
 
 	SDL_SetTextureColorMod(cmd.texture, 255, 255, 255);
 	SDL_SetTextureAlphaMod(cmd.texture, 255);
@@ -86,9 +111,9 @@ void Context::block_input() {
 	pressed_buttons = 0;
 	held_keys = 0;
 	pressed_keys = 0;
-	mouse_pos = SDL_FPoint{-1, -1};
-	mouse_motion = SDL_FPoint{0, 0};
-	mouse_wheel_motion = SDL_FPoint{0, 0};
+	mouse_pos = SDL_Point{-1, -1};
+	mouse_motion = SDL_Point{0, 0};
+	mouse_wheel_motion = SDL_Point{0, 0};
 }
 
 DrawTempText Context::make_text(TTF_Font *font, std::string_view text, SDL_Point pos, SDL_Color color) const {
@@ -97,8 +122,8 @@ DrawTempText Context::make_text(TTF_Font *font, std::string_view text, SDL_Point
 	return DrawTempText{UniqueSDLPtr<TTF_Text>{ttf_text}, pos};
 }
 
-bool clickable(Context *ctx, ID id, SDL_FRect bounds) {
-	if (hovering_rect(ctx->mouse_pos, bounds)) {
+bool clickable(Context *ctx, ID id, SDL_Rect bounds) {
+	if (SDL_PointInRect(&ctx->mouse_pos, &bounds)) {
 		if (ctx->state->hovered == ID::null) {
 			ctx->state->hovered = id;
 		}
@@ -152,11 +177,11 @@ void show_modals(Context *ctx) {
 	}
 }
 
-bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled) {
+bool button(Context *ctx, ID id, SDL_Rect bounds, bool enabled) {
 	return button(ctx, id, bounds, enabled, ButtonPalette::transparent(*ctx->theme));
 }
 
-bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette palette) {
+bool button(Context *ctx, ID id, SDL_Rect bounds, bool enabled, ButtonPalette palette) {
 	bool triggered = clickable(ctx, id, bounds);
 
 	if (
@@ -190,7 +215,7 @@ bool button(Context *ctx, ID id, SDL_FRect bounds, bool enabled, ButtonPalette p
 	return enabled && triggered;
 }
 
-bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string_view text, bool enabled, ButtonPalette palette) {
+bool text_button(Context *ctx, ID id, SDL_Rect bounds, std::string_view text, bool enabled, ButtonPalette palette) {
 	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 	int text_width = 0;
 	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
@@ -205,8 +230,8 @@ bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string_view text, b
 		ctx->prg->ui_font(),
 		std::move(text),
 		SDL_Point{
-			int(bounds.x + (bounds.w - float(text_width)) / 2),
-			int(bounds.y + (bounds.h - float(font_height)) / 2),
+			bounds.x + (bounds.w - text_width) / 2,
+			bounds.y + (bounds.h - font_height) / 2,
 		},
 		enabled ? ctx->theme->fg : ctx->theme->fg_faded
 	));
@@ -214,8 +239,8 @@ bool text_button(Context *ctx, ID id, SDL_FRect bounds, std::string_view text, b
 	return button(ctx, id, bounds, enabled, palette);
 }
 
-int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max, int step, std::string_view suffix) {
-	SDL_FRect inner{
+int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, int step, std::string_view suffix) {
+	SDL_Rect inner{
 		bounds.x + spacing_base,
 		bounds.y + spacing_base,
 		bounds.w - spacing_base * 2,
@@ -226,9 +251,9 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 		if (ctx->key_pressed(SDL_SCANCODE_ESCAPE)) {
 			ctx->state->active = ID::null;
 		} else {
-			float relative_mouse = ctx->mouse_pos.x - inner.x;
-			relative_mouse = std::clamp(relative_mouse, 0.0F, inner.w - 1);
-			current = min + int((relative_mouse / inner.w) * float(max));
+			int relative_mouse = ctx->mouse_pos.x - inner.x;
+			relative_mouse = std::clamp(relative_mouse, 0, inner.w - 1);
+			current = min + int((float(relative_mouse) / float(inner.w)) * float(max));
 		}
 	}
 
@@ -260,14 +285,14 @@ int slider(Context *ctx, ID id, SDL_FRect bounds, int current, int min, int max,
 		ctx->prg->ui_font(),
 		text,
 		SDL_Point{
-			int(bounds.x + (bounds.w - float(text_width)) / 2),
-			int(bounds.y + (bounds.h - float(font_height)) / 2),
+			bounds.x + (bounds.w - text_width) / 2,
+			bounds.y + (bounds.h - font_height) / 2,
 		},
 		ctx->theme->fg
 	));
 
-	float fraction = float(current - min) / float(max - min);
-	SDL_FRect bar{inner.x, inner.y, inner.w * fraction, inner.h};
+	auto fraction = float(current - min) / float(max - min);
+	SDL_Rect bar{inner.x, inner.y, int(float(inner.w) * fraction), inner.h};
 
 	SDL_Color bar_color = ctx->theme->button_hover;
 	if (ctx->state->hovered == id || ctx->state->active == id) {
@@ -291,7 +316,7 @@ bool should_show_tooltip(const State &state, ID id) {
 		|| (state.active == ID::null && state.hovered == id);
 }
 
-std::size_t message_box(Context *ctx, ID id, SDL_FRect bounds, std::string_view title, std::string_view description, std::vector<std::string_view> buttons, SDL_Texture *icon) {
+std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view title, std::string_view description, std::vector<std::string_view> buttons, SDL_Texture *icon) {
 	constexpr int icon_size = 48;
 
 	ctx->draw(DrawTexture{
@@ -306,25 +331,28 @@ std::size_t message_box(Context *ctx, ID id, SDL_FRect bounds, std::string_view 
 	ctx->draw(ctx->make_text(
 		ctx->prg->ui_font_l(),
 		title,
-		SDL_Point{int(bounds.x) + x_offset, int(bounds.y + spacing_base * 2)},
+		SDL_Point{bounds.x + x_offset, bounds.y + spacing_base * 2},
 		ctx->theme->fg
 	));
 
 	ctx->draw(ctx->make_text(
 		ctx->prg->ui_font(),
 		description,
-		SDL_Point{int(bounds.x) + x_offset, int(bounds.y + spacing_base * 2 + float(ui_font_l_height))},
+		SDL_Point{
+			bounds.x + x_offset,
+			bounds.y + spacing_base * 2 + ui_font_l_height,
+		},
 		ctx->theme->fg
 	));
 
 	constexpr int button_width = 100;
-	float button_x = bounds.x + bounds.w - button_width;
+	int button_x = bounds.x + bounds.w - button_width;
 
 	std::size_t selected_button = 0;
 	for (std::size_t i = buttons.size(); i-- > 0;) {
 		std::string_view label = buttons[i];
 
-		SDL_FRect button_bounds{
+		SDL_Rect button_bounds{
 			button_x,
 			bounds.y + bounds.h - button_size_normal,
 			button_width,
@@ -357,17 +385,17 @@ std::size_t message_box(Context *ctx, ID id, SDL_FRect bounds, std::string_view 
 	return selected_button;
 }
 
-void tooltip(Context *ctx, float center_x, float y, std::string_view text) {
+void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 	int text_width = 0;
 	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
 
 	int tooltip_width = text_width + spacing_base * 2;
-	SDL_FRect tooltip_bounds{
-		center_x - float(tooltip_width) / 2,
+	SDL_Rect tooltip_bounds{
+		center_x - tooltip_width / 2,
 		y,
-		float(tooltip_width),
-		float(font_height + spacing_base * 2)
+		tooltip_width,
+		font_height + spacing_base * 2
 	};
 	tooltip_bounds.x = std::clamp(
 		tooltip_bounds.x,

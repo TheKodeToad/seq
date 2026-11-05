@@ -7,8 +7,8 @@
 #include "src/core/key.hpp"
 
 struct SDL_Renderer;
-struct SDL_FPoint;
-struct SDL_FRect;
+struct SDL_Point;
+struct SDL_Rect;
 struct TTF_Text;
 
 namespace seq {
@@ -24,47 +24,47 @@ struct Context;
 
 class PianoRoll {
 public:
-	void show(Context *ctx, SDL_FRect bounds);
+	void show(Context *ctx, SDL_Rect bounds);
 
 private:
-	void update_header(Context *ctx, SDL_FRect bounds, float playhead_offset);
+	void update_header(Context *ctx, SDL_Rect bounds, int playhead_offset);
 
-	void update_scroll(Context *ctx, SDL_FRect bounds, SDL_FRect grid_bounds);
+	void update_scroll(Context *ctx, SDL_Rect bounds, SDL_Rect grid_bounds);
 
-	void update_grid(Context *ctx, SDL_FRect bounds);
+	void update_grid(Context *ctx, SDL_Rect bounds);
 
 	void commit_floating_note(Context *ctx);
 
 	void commit_dragged_selection(Context *ctx);
 
-	void render_keys(Context *ctx, SDL_FRect bounds, SDL_FRect outer_bounds);
+	void render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds);
 
-	void render_header(Context *ctx, SDL_FRect bounds, float playhead_offset) const;
+	void render_header(Context *ctx, SDL_Rect bounds, int playhead_offset) const;
 
-	void render_grid(Context *ctx, SDL_FRect bounds);
+	void render_grid(Context *ctx, SDL_Rect bounds);
 
-	void render_note(Context *ctx, SDL_FRect bounds, int row, bool active, bool left_handle_active = false, bool right_handle_active = false);
+	void render_note(Context *ctx, SDL_Rect bounds, int row, bool active, bool left_handle_active = false, bool right_handle_active = false);
 
-	SDL_FRect note_bounds(SDL_FRect grid_bounds, int col, int row, int width) const;
+	SDL_Rect note_bounds(SDL_Rect grid_bounds, int col, int row, int width) const;
 
-	float playhead_x(float playhead) const;
+	int playhead_x(float playhead) const;
 
-	SDL_FPoint screen_pos_to_grid_pos(SDL_FPoint pos, SDL_FRect bounds) const;
+	SDL_Point screen_pos_to_grid_pos(SDL_Point pos, SDL_Rect bounds) const;
 
-	SDL_Point screen_pos_cell(SDL_FPoint pos, SDL_FRect bounds) const;
+	SDL_Point screen_pos_cell(SDL_Point pos, SDL_Rect bounds) const;
 
-	SDL_Point grid_pos_cell(SDL_FPoint pos) const;
+	SDL_Point grid_pos_cell(SDL_Point pos) const;
 	
 	void clamp_selection();
 
 	template <typename T>
-	void for_each_col(SDL_FRect bounds, const T &func) const;
+	void for_each_col(SDL_Rect bounds, const T &func) const;
 
 	template <typename T>
-	void for_each_row(SDL_FRect bounds, const T &func) const;
+	void for_each_row(SDL_Rect bounds, const T &func) const;
 
 	template <typename T>
-	void for_each_note_col(SDL_FRect bounds, const T &func) const;
+	void for_each_note_col(SDL_Rect bounds, const T &func) const;
 
 	void replace_preview_key(ChannelState &channel, KeyIndex key);
 

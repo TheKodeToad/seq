@@ -2,14 +2,14 @@
 
 #include "envelope_editor.hpp"
 
-struct SDL_FRect;
+struct SDL_Rect;
 
 namespace seq::editor::ui {
 struct Context;
 
 class SidePane {
 public:
-	void show(Context *ctx, SDL_FRect bounds);
+	void show(Context *ctx, SDL_Rect bounds);
 
 private:
 	enum class ActiveEditor {

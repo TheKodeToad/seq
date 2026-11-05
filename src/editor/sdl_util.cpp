@@ -51,11 +51,4 @@ bool TTF_SetTextColor(TTF_Text *text, SDL_Color color) {
 SDL_IOStream *SDL_IOFromConstMem(std::span<const char> mem) {
 	return ::SDL_IOFromConstMem(mem.data(), mem.size());
 }
-
-bool hovering_rect(SDL_FPoint point, SDL_FRect rect) {
-	return point.x >= rect.x
-		&& point.y >= rect.y
-		&& point.x < rect.x + rect.w
-		&& point.y < rect.y + rect.h;
-}
 } // namespace seq::editor

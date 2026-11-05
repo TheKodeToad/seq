@@ -1,6 +1,5 @@
-#include <algorithm>
 #include <cstddef>
-#include <numeric>
+#include <limits>
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -18,12 +17,12 @@ namespace seq::editor::ui {
 
 struct ToolbarContext {
 	Context *ui;
-	SDL_FRect bounds;
-	float x = 0;
+	SDL_Rect bounds;
+	int x = 0;
 };
 
 static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_view tooltip_text = "", bool enabled = true) {
-	SDL_FRect bounds{
+	SDL_Rect bounds{
 		ctx->bounds.x + ctx->x,
 		ctx->bounds.y,
 		ctx->bounds.h,
@@ -58,7 +57,7 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_v
 
 static bool toolbar_dropdown(ToolbarContext *ctx, ID id, bool enabled) {
 	constexpr int icon_size = 16;
-	SDL_FRect bounds{
+	SDL_Rect bounds{
 		ctx->bounds.x + ctx->x,
 		ctx->bounds.y,
 		icon_size,
@@ -73,7 +72,7 @@ static bool toolbar_dropdown(ToolbarContext *ctx, ID id, bool enabled) {
 
 	ctx->ui->draw(DrawTexture{
 		.texture = ctx->ui->inst->texture(ResID::icon_dropdown),
-		.dst_rect = SDL_FRect{
+		.dst_rect = SDL_Rect{
 			bounds.x,
 			bounds.y + (bounds.h - icon_size) / 2,
 			bounds.w,
@@ -101,15 +100,15 @@ static void toolbar_clock(ToolbarContext *ctx) {
 			continue;
 		}
 
-		SDL_FRect src_rect{float(ch_idx * texture->h), 0, float(texture->h), float(texture->h)};
-		if (src_rect.x + src_rect.w > float(texture->w)) {
+		SDL_Rect src_rect{ch_idx * texture->h, 0, texture->h, texture->h};
+		if (src_rect.x + src_rect.w > texture->w) {
 			// truncate if texture lacks enough data
-			src_rect.w = float(texture->w) - src_rect.x;
+			src_rect.w = texture->w - src_rect.x;
 		}
 
-		SDL_FRect dst_rect{
+		SDL_Rect dst_rect{
 			ctx->bounds.x + ctx->x,
-			ctx->bounds.y + ctx->bounds.h / 2 - float(texture->h),
+			ctx->bounds.y + ctx->bounds.h / 2 - texture->h,
 			src_rect.w * 2,
 			src_rect.h * 2
 		};
@@ -130,11 +129,11 @@ static void toolbar_clock(ToolbarContext *ctx) {
 static void toolbar_waveform(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 
-	float last_y = -1;
+	int last_y = -1;
 	for (SampleInt sample : ctx->ui->inst->waveform()) {
 		auto relative_y = float(sample) / float(std::numeric_limits<SampleInt>::max()) / 2.0F + 0.5F;
-		float next_y = ctx->bounds.y + (relative_y * ctx->bounds.h);
-		SDL_FRect rect{};
+		int next_y = ctx->bounds.y + int(relative_y * float(ctx->bounds.h));
+		SDL_Rect rect{};
 		rect.x = ctx->bounds.x + ctx->x;
 		rect.w = 1;
 		if (last_y == -1) {
@@ -161,7 +160,7 @@ static void toolbar_separator(ToolbarContext *ctx) {
 
 	ctx->ui->draw(
 		DrawFilledRect{
-			SDL_FRect{
+			SDL_Rect{
 				ctx->bounds.x + ctx->x,
 				ctx->bounds.y + spacing_base,
 				1,
@@ -174,13 +173,11 @@ static void toolbar_separator(ToolbarContext *ctx) {
 	ctx->x += spacing_base;
 }
 
-static void recents_overlay(Context *ctx, SDL_FPoint pos) {
+static void recents_overlay(Context *ctx, SDL_Point pos) {
 	const Config &config = ctx->prg->config();
 	static const ID menu_id = UNIQUE_ID;
 
-	static constexpr int width = 400;
-
-	float y = pos.y;
+	int y = pos.y;
 
 	int index_col_width = 0;
 	int filename_col_width = 0;
@@ -228,20 +225,20 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 		ID id = menu_id;
 		id.discrim = i;
 
-		SDL_FRect bounds{
+		SDL_Rect bounds{
 			pos.x,
 			y,
-			float(index_col_width + filename_col_width + path_col_width + spacing_base * 4),
+			index_col_width + filename_col_width + path_col_width + spacing_base * 4,
 			button_size_normal,
 		};
-		hovering_any = hovering_any || hovering_rect(ctx->mouse_pos, bounds);
+		hovering_any = hovering_any || SDL_PointInRect(&ctx->mouse_pos, &bounds);
 
 		ctx->draw(ctx->make_text(
 			ctx->prg->ui_font(),
 			format_index(i),
 			SDL_Point{
-				int(bounds.x + spacing_base),
-				int(bounds.y + (bounds.h - float(font_height)) / 2),
+				bounds.x + spacing_base,
+				bounds.y + (bounds.h - font_height) / 2,
 			},
 			ctx->theme->fg_faded
 		));
@@ -250,8 +247,8 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 			ctx->prg->ui_font(),
 			platform::last_path_segment(path),
 			SDL_Point{
-				int(bounds.x + spacing_base * 2 + float(index_col_width)),
-				int(bounds.y + (bounds.h - float(font_height)) / 2),
+				bounds.x + spacing_base * 2 + index_col_width,
+				bounds.y + (bounds.h - font_height) / 2,
 			},
 			ctx->theme->fg
 		));
@@ -260,8 +257,8 @@ static void recents_overlay(Context *ctx, SDL_FPoint pos) {
 			ctx->prg->ui_font(),
 			path,
 			SDL_Point{
-				int(bounds.x + spacing_base * 3 + float(index_col_width) + float(filename_col_width)),
-				int(bounds.y + (bounds.h - float(font_height)) / 2),
+				bounds.x + spacing_base * 3 + index_col_width + filename_col_width,
+				bounds.y + (bounds.h - font_height) / 2,
 			},
 			ctx->theme->fg_faded
 		));
@@ -289,7 +286,7 @@ static void toolbar(ToolbarContext ctx) {
 		ctx.ui->prg->try_spawn_instance();
 	}
 
-	float open_x = ctx.x;
+	int open_x = ctx.x;
 	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_open, "Open...");
 	if (open_pressed) {
 		ctx.ui->inst->trigger_open();
@@ -298,7 +295,7 @@ static void toolbar(ToolbarContext ctx) {
 	if (!ctx.ui->prg->config().recent_files[0].empty()) {
 		bool open_dropdown = toolbar_dropdown(&ctx, UNIQUE_ID, true);
 		if (open_dropdown) {
-			SDL_FPoint pos{open_x, ctx.bounds.y + ctx.bounds.h};
+			SDL_Point pos{open_x, ctx.bounds.y + ctx.bounds.h};
 			ctx.ui->state->modal_overlay = [pos](Context *ctx) { recents_overlay(ctx, pos); };
 		}
 	}
@@ -359,7 +356,7 @@ static void toolbar(ToolbarContext ctx) {
 	});
 }
 
-void toolbar(Context *ctx, SDL_FRect bounds) {
+void toolbar(Context *ctx, SDL_Rect bounds) {
 	toolbar(ToolbarContext{ctx, bounds});
 }
 } // namespace seq::editor::ui

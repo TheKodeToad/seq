@@ -213,10 +213,10 @@ private:
 	std::bitset<SDL_SCANCODE_COUNT> _last_held_keys;
 	SDL_MouseButtonFlags _held_buttons = 0;
 	SDL_MouseButtonFlags _last_held_buttons = 0;
-	SDL_FPoint _mouse_pos{-1, -1};
+	SDL_Point _mouse_pos{-1, -1};
 	bool _mouse_left = false;
-	SDL_FPoint _last_mouse_pos{};
-	SDL_FPoint _mouse_wheel_motion{};
+	SDL_Point _last_mouse_pos{};
+	SDL_Point _mouse_wheel_motion{};
 
 	bool _playing = false;
 	int _playhead = 0;

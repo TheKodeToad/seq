@@ -29,24 +29,24 @@ static ResID voice_type_icon(VoiceType type) {
 	assert(false && "invalid VoiceType encountered");
 }
 
-void SidePane::show(Context *ctx, SDL_FRect bounds) {
-	constexpr float padding = spacing_base * 2;
-	float y = bounds.y + spacing_base * 2;
+void SidePane::show(Context *ctx, SDL_Rect bounds) {
+	constexpr int padding = spacing_base * 2;
+	int y = bounds.y + spacing_base * 2;
 
 	ctx->draw(ctx->make_text(
 		ctx->prg->ui_font_l(),
 		"Channels",
-		SDL_Point{int(bounds.x + padding), int(y)},
+		SDL_Point{bounds.x + padding, y},
 		ctx->theme->fg
 	));
 
-	y += float(TTF_GetFontHeight(ctx->prg->ui_font_l())) + spacing_base;
+	y += TTF_GetFontHeight(ctx->prg->ui_font_l()) + spacing_base;
 
 	Project &project = ctx->inst->project();
 	int ui_font_height = TTF_GetFontHeight(ctx->prg->ui_font());
 
 	for (std::size_t i = 0; i < project.channels().size(); ++i) {
-		SDL_FRect channel_bounds{
+		SDL_Rect channel_bounds{
 			bounds.x + padding,
 			y,
 			bounds.w - padding * 2,
@@ -65,7 +65,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 		SDL_Texture *channel_icon = ctx->inst->texture(voice_type_icon(channel.voice.type));
 		ctx->draw(DrawTexture{
 			.texture = channel_icon,
-			.dst_rect = SDL_FRect{
+			.dst_rect = SDL_Rect{
 				channel_bounds.x,
 				channel_bounds.y,
 				channel_bounds.h,
@@ -75,8 +75,8 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 		});
 
 		constexpr int mute_size = 24;
-		float mute_offset = (channel_bounds.h - mute_size) / 2;
-		SDL_FRect mute_bounds{
+		int mute_offset = (channel_bounds.h - mute_size) / 2;
+		SDL_Rect mute_bounds{
 			channel_bounds.x + channel_bounds.w - mute_size - mute_offset,
 			channel_bounds.y + mute_offset,
 			mute_size,
@@ -114,8 +114,8 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 			ctx->prg->ui_font(),
 			std::move(text),
 			SDL_Point{
-				int(channel_bounds.x + channel_bounds.h + spacing_base),
-				int(y + (channel_bounds.h - float(ui_font_height)) / 2),
+				channel_bounds.x + channel_bounds.h + spacing_base,
+				y + (channel_bounds.h - ui_font_height) / 2,
 			},
 			ctx->theme->fg
 		));
@@ -126,7 +126,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 		if (channel_pressed) {
 			project.set_active_channel(i);
 		} else if (
-			hovering_rect(ctx->mouse_pos, channel_bounds)
+			SDL_PointInRect(&ctx->mouse_pos, &channel_bounds)
 			&& ctx->button_pressed(SDL_BUTTON_MIDDLE)
 		) {
 			if (!project.set_solo_channel(i)) {
@@ -142,7 +142,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 	bool add_channel_pressed = text_button(
 		ctx,
 		UNIQUE_ID,
-		SDL_FRect{
+		SDL_Rect{
 			bounds.x + padding,
 			y,
 			bounds.w - padding * 2,
@@ -160,7 +160,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 	y += button_size_normal + spacing_base * 2;
 
 	ctx->draw(DrawFilledRect{
-		.rect = SDL_FRect{
+		.rect = SDL_Rect{
 			bounds.x + padding,
 			y,
 			bounds.w - padding * 2,
@@ -174,30 +174,30 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 	ctx->draw(ctx->make_text(
 		ctx->prg->ui_font_l(),
 		"Selected Channel",
-		SDL_Point{int(bounds.x + padding), int(y)},
+		SDL_Point{bounds.x + padding, y},
 		ctx->theme->fg
 	));
 
-	y += float(TTF_GetFontHeight(ctx->prg->ui_font_l())) + spacing_base;
+	y += TTF_GetFontHeight(ctx->prg->ui_font_l()) + spacing_base;
 
 	ProjectChannel &channel = ctx->inst->project().active_channel();
 
 	ctx->draw(ctx->make_text(
 		ctx->prg->ui_font(),
 		"Voice:",
-		SDL_Point{int(bounds.x + padding), int(y)},
+		SDL_Point{bounds.x + padding, y},
 		ctx->theme->fg
 	));
 
-	y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
+	y += TTF_GetFontHeight(ctx->prg->ui_font()) + spacing_base;
 
 	constexpr int voice_button_size = 32;
-	float voice_button_x = bounds.x + padding;
+	int voice_button_x = bounds.x + padding;
 	for (VoiceType type : all_voice_types) {
 		ID id = UNIQUE_ID;
 		id.discrim = int(type);
 
-		SDL_FRect button_bounds{voice_button_x, y, voice_button_size, voice_button_size};
+		SDL_Rect button_bounds{voice_button_x, y, voice_button_size, voice_button_size};
 
 		if (channel.voice.type == type) {
 			ctx->draw(DrawStrokedRect{
@@ -236,22 +236,22 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 	ctx->draw(ctx->make_text(
 		ctx->prg->ui_font(),
 		"Volume:",
-		SDL_Point{int(bounds.x + padding), int(y)},
+		SDL_Point{int(bounds.x + padding), y},
 		ctx->theme->fg
 	));
 
-	y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
+	y += TTF_GetFontHeight(ctx->prg->ui_font()) + spacing_base;
 
 	const auto volume_slider_id = UNIQUE_ID;
 	constexpr int volume_envelope_toggle_size = 24;
 	static const auto volume_envelope_toggle_id = UNIQUE_ID;
-	SDL_FRect volume_bounds{
+	SDL_Rect volume_bounds{
 		bounds.x + padding,
 		y,
 		bounds.w - volume_envelope_toggle_size - padding * 2 - spacing_base,
 		button_size_normal,
 	};
-	SDL_FRect volume_envelope_toggle_bounds{
+	SDL_Rect volume_envelope_toggle_bounds{
 		volume_bounds.x + volume_bounds.w + spacing_base,
 		y + (volume_bounds.h - volume_envelope_toggle_size) / 2,
 		volume_envelope_toggle_size,
@@ -288,7 +288,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 	y += button_size_normal + spacing_base;
 
 	if (_active_editor == ActiveEditor::volume_envelope) {
-		SDL_FRect volume_envelope_bounds{bounds.x + padding, y, bounds.w - padding * 2, 160};
+		SDL_Rect volume_envelope_bounds{bounds.x + padding, y, bounds.w - padding * 2, 160};
 		auto new_envelope = _envelope.show(ctx, volume_envelope_bounds, channel.voice.volume_envelope);
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
@@ -304,14 +304,14 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 		ctx->draw(ctx->make_text(
 			ctx->prg->ui_font(),
 			"Duty Cycle:",
-			SDL_Point{int(bounds.x + padding), int(y)},
+			SDL_Point{bounds.x + padding, y},
 			ctx->theme->fg
 		));
 
-		y += float(TTF_GetFontHeight(ctx->prg->ui_font())) + spacing_base;
+		y += TTF_GetFontHeight(ctx->prg->ui_font()) + spacing_base;
 
 		static const auto duty_cycle_slider_id = UNIQUE_ID;
-		SDL_FRect duty_cycle_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
+		SDL_Rect duty_cycle_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};
 		int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, 5, "%");
 
 		// HACK: apply on release
@@ -327,7 +327,7 @@ void SidePane::show(Context *ctx, SDL_FRect bounds) {
 	bool delete_pressed = text_button(
 		ctx,
 		UNIQUE_ID,
-		SDL_FRect{
+		SDL_Rect{
 			bounds.x + padding,
 			y,
 			100,

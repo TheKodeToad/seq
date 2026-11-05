@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-struct SDL_FRect;
+struct SDL_Rect;
 
 namespace seq {
 struct Envelope;
@@ -16,7 +16,7 @@ struct ID;
 
 class EnvelopeEditor {
 public:
-	std::optional<Envelope> show(Context *ctx, SDL_FRect bounds, const Envelope &envelope);
+	std::optional<Envelope> show(Context *ctx, SDL_Rect bounds, const Envelope &envelope);
 
 private:
 	std::uintptr_t _last_envelope = 0;

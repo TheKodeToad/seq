@@ -92,7 +92,4 @@ void SDL_ShowSaveFileDialog(
 		default_loc
 	);
 }
-
-// hovering_rect returns true if the SDL_FPoint in inside the specified SDL_FRect - similar to SDL_PointInRectFloat except true is not returned if point.x == rect.x + rect.w or point.y == rect.y + rect.h.
-bool hovering_rect(SDL_FPoint point, SDL_FRect rect);
 } // namespace seq::editor
