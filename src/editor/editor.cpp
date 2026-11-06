@@ -522,9 +522,13 @@ void Instance::handle_event(Program *prg, SDL_Event event) {
 	case SDL_EVENT_MOUSE_BUTTON_UP:
 		_held_buttons &= ~SDL_BUTTON_MASK(event.button.button);
 		break;
-	case SDL_EVENT_MOUSE_MOTION:
-		_mouse_pos = SDL_Point{int(event.motion.x), int(event.motion.y)};
+	case SDL_EVENT_MOUSE_MOTION: {
+		float divisor = SDL_GetWindowDisplayScale(window()) / SDL_GetWindowPixelDensity(window());
+		float x = event.motion.x / divisor;
+		float y = event.motion.y / divisor;
+		_mouse_pos = SDL_Point{int(x), int(y)};
 		break;
+	}
 	case SDL_EVENT_MOUSE_WHEEL:
 		_mouse_wheel_motion.x += int(event.wheel.x);
 		_mouse_wheel_motion.y += int(event.wheel.y);
