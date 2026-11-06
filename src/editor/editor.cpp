@@ -206,7 +206,6 @@ misc::Result<Instance *, std::string> Program::spawn_instance() {
 	auto init_result = inst->init(*this);
 	if (!init_result.is_ok()) {
 		_instances.pop_back();
-		fmt::println("aaa {}", init_result.error());
 		return misc::err(init_result.error());
 	}
 
@@ -732,8 +731,7 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 void Instance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued == -1) {
-		fmt::println("{}", (void *)_audio_stream.get());
-		fmt::println("{}", SDL_GetError());
+		// FIXME: don't just ignore it you berk
 		return;
 	}
 	if (queued < buffer_size) {
