@@ -194,28 +194,25 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 		}
 
 		std::string index = format_index(i);
-		int index_width = 0;
-		TTF_GetStringSize(ctx->prg->ui_font(), index.data(), index.size(), &index_width, nullptr);
+		int index_width = ctx->text_width(ctx->ui_font_normal, index);
 		if (index_width > index_col_width) {
 			index_col_width = index_width;
 		}
 
 		std::string_view filename = platform::last_path_segment(path);
-		int filename_width = 0;
-		TTF_GetStringSize(ctx->prg->ui_font(), filename.data(), filename.size(), &filename_width, nullptr);
+		int filename_width = ctx->text_width(ctx->ui_font_normal, filename);
 		if (filename_width > filename_col_width) {
 			filename_col_width = filename_width;
 		}
 
-		int path_width = 0;
-		TTF_GetStringSize(ctx->prg->ui_font(), path.data(), path.size(), &path_width, nullptr);
+		int path_width = ctx->text_width(ctx->ui_font_normal, path);
 		if (path_width > path_col_width) {
 			path_col_width = path_width;
 		}
 	}
 
 	bool hovering_any = false;
-	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
+	int font_height = ctx->font_height(ctx->ui_font_normal);
 	for (std::size_t i = 0; i < config.recent_files.size(); ++i) {
 		const std::string &path = config.recent_files[i];
 		if (path.empty()) {
@@ -234,7 +231,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 		hovering_any = hovering_any || SDL_PointInRect(&ctx->mouse_pos, &bounds);
 
 		ctx->draw(ctx->make_text(
-			ctx->prg->ui_font(),
+			ctx->ui_font_normal,
 			format_index(i),
 			SDL_Point{
 				bounds.x + spacing_base,
@@ -244,7 +241,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 		));
 
 		ctx->draw(ctx->make_text(
-			ctx->prg->ui_font(),
+			ctx->ui_font_normal,
 			platform::last_path_segment(path),
 			SDL_Point{
 				bounds.x + spacing_base * 2 + index_col_width,
@@ -254,7 +251,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 		));
 
 		ctx->draw(ctx->make_text(
-			ctx->prg->ui_font(),
+			ctx->ui_font_normal,
 			path,
 			SDL_Point{
 				bounds.x + spacing_base * 3 + index_col_width + filename_col_width,

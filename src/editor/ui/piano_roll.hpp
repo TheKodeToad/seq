@@ -1,7 +1,7 @@
 #pragma once
 
 #include <array>
-#include <vector>
+#include <cstdint>
 
 #include "../sdl_util.hpp"
 #include "src/core/key.hpp"
@@ -54,7 +54,7 @@ private:
 	SDL_Point screen_pos_cell(SDL_Point pos, SDL_Rect bounds) const;
 
 	SDL_Point grid_pos_cell(SDL_Point pos) const;
-	
+
 	void clamp_selection();
 
 	template <typename T>
@@ -103,14 +103,14 @@ private:
 	KeyIndex _floating_note_source_key = KeyIndex(0);
 	int _floating_note_drag_origin = 0;
 	bool _floating_note_extent_changed = false;
-	
+
 	enum class SelectionDragMode {
 		none,
 		move,
 		clone,
 		resize,
 	};
-	
+
 	SDL_Rect _selection{};
 	bool _casting_selection = false;
 	SDL_Point _cast_selection_origin{};
@@ -118,6 +118,7 @@ private:
 	SDL_Point _selection_drag_origin{};
 	SDL_Point _selection_drag_offset{};
 
+	std::uintptr_t _key_text_cache_font = 0;
 	std::array<UniqueSDLPtr<TTF_Text>, std::size_t(key_index_max) + 1> _key_text_cache{};
 };
 } // namespace seq::editor::ui

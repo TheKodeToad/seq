@@ -34,16 +34,16 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	int y = bounds.y + spacing_base * 2;
 
 	ctx->draw(ctx->make_text(
-		ctx->prg->ui_font_l(),
+		ctx->ui_font_large,
 		"Channels",
 		SDL_Point{bounds.x + padding, y},
 		ctx->theme->fg
 	));
 
-	y += TTF_GetFontHeight(ctx->prg->ui_font_l()) + spacing_base;
+	y += ctx->font_height(ctx->ui_font_large) + spacing_base;
 
 	Project &project = ctx->inst->project();
-	int ui_font_height = TTF_GetFontHeight(ctx->prg->ui_font());
+	int ui_font_height = ctx->font_height(ctx->ui_font_normal);
 
 	for (std::size_t i = 0; i < project.channels().size(); ++i) {
 		SDL_Rect channel_bounds{
@@ -111,7 +111,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		std::string text = fmt::format("Channel #{}", i + 1);
 
 		ctx->draw(ctx->make_text(
-			ctx->prg->ui_font(),
+			ctx->ui_font_normal,
 			std::move(text),
 			SDL_Point{
 				channel_bounds.x + channel_bounds.h + spacing_base,
@@ -172,24 +172,24 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	y += spacing_base * 2;
 
 	ctx->draw(ctx->make_text(
-		ctx->prg->ui_font_l(),
+		ctx->ui_font_large,
 		"Selected Channel",
 		SDL_Point{bounds.x + padding, y},
 		ctx->theme->fg
 	));
 
-	y += TTF_GetFontHeight(ctx->prg->ui_font_l()) + spacing_base;
+	y += ctx->font_height(ctx->ui_font_large) + spacing_base;
 
 	ProjectChannel &channel = ctx->inst->project().active_channel();
 
 	ctx->draw(ctx->make_text(
-		ctx->prg->ui_font(),
+		ctx->ui_font_normal,
 		"Voice:",
 		SDL_Point{bounds.x + padding, y},
 		ctx->theme->fg
 	));
 
-	y += TTF_GetFontHeight(ctx->prg->ui_font()) + spacing_base;
+	y += ctx->font_height(ctx->ui_font_normal) + spacing_base;
 
 	constexpr int voice_button_size = 32;
 	int voice_button_x = bounds.x + padding;
@@ -234,13 +234,13 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	y += voice_button_size + spacing_base * 2;
 
 	ctx->draw(ctx->make_text(
-		ctx->prg->ui_font(),
+		ctx->ui_font_normal,
 		"Volume:",
 		SDL_Point{int(bounds.x + padding), y},
 		ctx->theme->fg
 	));
 
-	y += TTF_GetFontHeight(ctx->prg->ui_font()) + spacing_base;
+	y += ctx->font_height(ctx->ui_font_normal) + spacing_base;
 
 	const auto volume_slider_id = UNIQUE_ID;
 	constexpr int volume_envelope_toggle_size = 24;
@@ -302,13 +302,13 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	if (channel.voice.type == VoiceType::pulse) {
 		ctx->draw(ctx->make_text(
-			ctx->prg->ui_font(),
+			ctx->ui_font_normal,
 			"Duty Cycle:",
 			SDL_Point{bounds.x + padding, y},
 			ctx->theme->fg
 		));
 
-		y += TTF_GetFontHeight(ctx->prg->ui_font()) + spacing_base;
+		y += ctx->font_height(ctx->ui_font_normal) + spacing_base;
 
 		static const auto duty_cycle_slider_id = UNIQUE_ID;
 		SDL_Rect duty_cycle_bounds{bounds.x + padding, y, bounds.w - padding * 2, button_size_normal};

@@ -449,7 +449,7 @@ void PianoRoll::render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds
 		SDL_Rect key_rect{bounds.x, y, bounds.w, _y_scale};
 
 		TTF_Text *text = make_key_text(ctx, key_idx, key);
-		int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
+		int font_height = ctx->font_height(ctx->ui_font_normal);
 
 		SDL_Color key_fg_color;
 		if (key.is_sharp()) {
@@ -762,7 +762,7 @@ void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active,
 		const Key &key = key_by_index(key_idx);
 
 		TTF_Text *text = make_key_text(ctx, key_idx, key);
-		int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
+		int font_height = ctx->font_height(ctx->ui_font_normal);
 
 		ctx->draw(DrawText{
 			text,
@@ -897,13 +897,19 @@ void PianoRoll::clear_preview_key(ChannelState &channel) {
 
 // make_key_text prepares key text for rendering, caching the result (with a lot of notes in view it can become very laggy).
 TTF_Text *PianoRoll::make_key_text(Context *ctx, KeyIndex idx, const Key &key) {
+	TTF_Font *font = ctx->ui_font_normal;
+	if (_key_text_cache_font != std::uintptr_t(font)) {
+		_key_text_cache_font = std::uintptr_t(font);
+		_key_text_cache = {};
+	}
+
 	auto &entry = _key_text_cache[std::size_t(idx)];
 
 	if (entry == nullptr) {
 		std::string display_name = key.display_name();
 		TTF_Text *result = TTF_CreateText(
 			ctx->inst->text_engine(),
-			ctx->prg->ui_font(),
+			font,
 			display_name.data(),
 			display_name.size()
 		);

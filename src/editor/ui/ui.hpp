@@ -110,7 +110,7 @@ public:
 
 	void pop_clip();
 
-	void present(SDL_Renderer *renderer);
+	void present(SDL_Renderer *renderer, float scale);
 
 private:
 	std::vector<DrawCommand> _commands;
@@ -118,7 +118,7 @@ private:
 };
 
 constexpr int spacing_base = 4;
-constexpr int button_size_normal = 26;
+constexpr int button_size_normal = 28;
 
 // Context provides a context for displaying UI elements.
 struct Context {
@@ -127,7 +127,6 @@ struct Context {
 	Instance *inst = nullptr;
 	DrawCommandBuffer *draw_buf = nullptr;
 
-	const Theme *theme = nullptr;
 	double delta_time = 0;
 	SDL_MouseButtonFlags held_buttons = 0;
 	SDL_MouseButtonFlags pressed_buttons = 0;
@@ -136,7 +135,12 @@ struct Context {
 	SDL_Point mouse_pos{};
 	SDL_Point mouse_motion{};
 	SDL_Point mouse_wheel_motion{};
+	float scale = 1;
 	SDL_Rect screen_bounds{};
+
+	const Theme *theme = nullptr;
+	TTF_Font *ui_font_normal = nullptr;
+	TTF_Font *ui_font_large = nullptr;
 
 	SDL_SystemCursor *cursor_out = nullptr;
 
@@ -181,6 +185,10 @@ struct Context {
 	void block_input();
 
 	DrawTempText make_text(TTF_Font *font, std::string_view text, SDL_Point pos, SDL_Color color) const;
+
+	int text_width(TTF_Font *font, std::string_view text) const;
+
+	int font_height(TTF_Font *font) const;
 };
 
 void show_modals(Context *ctx);

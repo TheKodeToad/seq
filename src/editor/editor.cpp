@@ -104,28 +104,6 @@ misc::Result<misc::Unit, std::string> Program::init() {
 		_system_cursors[i].reset(cursor);
 	}
 
-	auto load_ui_font = [](float size) -> misc::Result<TTF_Font *, std::string> {
-		auto font_content = ResData::get(ResID::font_ui).content;
-		TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, size);
-		if (font == nullptr) {
-			return misc::err(fmt::format("failed to load UI font at {}pt: {}", size, SDL_GetError()));
-		}
-
-		return font;
-	};
-
-	auto ui_font = load_ui_font(11);
-	if (!ui_font.is_ok()) {
-		return misc::err(ui_font.error());
-	}
-	_ui_font.reset(ui_font.value());
-
-	auto ui_font_l = load_ui_font(14);
-	if (!ui_font_l.is_ok()) {
-		return misc::err(ui_font_l.error());
-	}
-	_ui_font_l.reset(ui_font_l.value());
-
 	auto instance_result = spawn_instance();
 	if (!instance_result.is_ok()) {
 		return misc::err(fmt::format("failed to spawn initial instance: {}", instance_result.error()));
@@ -166,7 +144,7 @@ int Program::exec(int, char **) {
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			case SDL_EVENT_KEY_DOWN:
 			case SDL_EVENT_KEY_UP:
-			case SDL_EVENT_DROP_FILE: {			
+			case SDL_EVENT_DROP_FILE: {
 				auto [inst, found_inst] = find_instance(event.window.windowID);
 				if (found_inst) {
 					inst->handle_event(this, event);
@@ -202,7 +180,7 @@ int Program::exec(int, char **) {
 
 misc::Result<Instance *, std::string> Program::spawn_instance() {
 	auto *inst = _instances.emplace_back(std::make_unique<Instance>()).get();
-	
+
 	auto init_result = inst->init(*this);
 	if (!init_result.is_ok()) {
 		_instances.pop_back();
@@ -239,6 +217,30 @@ Config &Program::update_config() {
 	return _config;
 }
 
+misc::Result<TTF_Font *, std::string> Program::ui_font(int size) {
+	if (size == 0) {
+		return misc::err(std::string{"invalid size: 0"});
+	}
+
+	if (_ui_font_by_size.size() < std::size_t(size)) {
+		_ui_font_by_size.resize(size);
+	}
+
+	auto &entry = _ui_font_by_size[std::size_t(size) - 1];
+	if (entry != nullptr) {
+		return entry;
+	}
+
+	auto font_content = ResData::get(ResID::font_ui).content;
+	TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, float(size));
+	if (font == nullptr) {
+		return misc::err(std::string{SDL_GetError()});
+	}
+
+	entry = font;
+	return font;
+}
+
 constexpr int samples_per_second = 44'100;
 constexpr int buffer_size = samples_per_second / 10;
 
@@ -253,7 +255,7 @@ misc::Result<misc::Unit, std::string> Instance::init(const Program &prg) {
 	SDL_Window *window = nullptr;
 	SDL_Renderer *renderer = nullptr;
 
-	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 	if (prg.config().window_maximized) {
 		flags |= SDL_WINDOW_MAXIMIZED;
 	}
@@ -397,8 +399,7 @@ bool Instance::render(Program *prg) {
 		delta_time = double(pre_frame_ns - _last_timestamp) / 1'000'000'000.0;
 	}
 	_last_timestamp = pre_frame_ns;
-	
-	
+
 	update_sound();
 	handle_file_picker(prg);
 
@@ -409,15 +410,27 @@ bool Instance::render(Program *prg) {
 		_mouse_left = false;
 	}
 
+	float scale = SDL_GetWindowDisplayScale(window());
+
+	auto ui_font_normal = prg->ui_font(int(11 * scale));
+	if (!ui_font_normal.is_ok()) {
+		throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
+	}
+
+	auto ui_font_large = prg->ui_font(int(14 * scale));
+	if (!ui_font_normal.is_ok()) {
+		throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
+	}
+
 	int screen_w = 0, screen_h = 0;
 	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
 	SDL_SystemCursor chosen_cursor = SDL_SYSTEM_CURSOR_DEFAULT;
+
 	ui::Context ctx{
 		.state = &_ui_state,
 		.prg = prg,
 		.inst = this,
 		.draw_buf = &_ui_draw_buf,
-		.theme = &prg->theme(),
 		.delta_time = delta_time,
 		.held_buttons = _held_buttons,
 		.pressed_buttons = _held_buttons & ~_last_held_buttons,
@@ -426,10 +439,14 @@ bool Instance::render(Program *prg) {
 		.mouse_pos = mouse_pos,
 		.mouse_motion = SDL_Point{mouse_pos.x - _last_mouse_pos.x, mouse_pos.y - _last_mouse_pos.y},
 		.mouse_wheel_motion = _mouse_wheel_motion,
-		.screen_bounds = SDL_Rect{0, 0, screen_w, screen_h},
+		.scale = scale,
+		.screen_bounds = SDL_Rect{0, 0, int(float(screen_w) / scale), int(float(screen_h) / scale)},
+		.theme = &prg->theme(),
+		.ui_font_normal = ui_font_normal.value(),
+		.ui_font_large = ui_font_large.value(),
 		.cursor_out = &chosen_cursor,
 	};
-	
+
 	if (_file_picker_result != nullptr) {
 		ctx.block_input();
 	}
@@ -438,7 +455,7 @@ bool Instance::render(Program *prg) {
 
 	show_ui(&ctx);
 
-	_ui_draw_buf.present(renderer());
+	_ui_draw_buf.present(renderer(), scale);
 
 	if ((SDL_GetWindowFlags(window()) & SDL_WINDOW_MOUSE_FOCUS) != 0) {
 		SDL_SetCursor(prg->system_cursor(chosen_cursor));
@@ -862,7 +879,8 @@ void Instance::show_file_picker(FilePickerAction action, std::span<const SDL_Dia
 			} else {
 				next(file);
 			}
-		}, nullptr, filters);
+		},
+				       nullptr, filters);
 	} else {
 		SDL_ShowOpenFileDialog([next = std::move(callback)](auto files, int) {
 			assert(files.empty() || files.size() == 1);
@@ -870,9 +888,10 @@ void Instance::show_file_picker(FilePickerAction action, std::span<const SDL_Dia
 			if (!files.empty()) {
 				path = files[0];
 			}
-			
+
 			next(path);
-		}, window(), filters);
+		},
+				       window(), filters);
 	}
 }
 
@@ -880,16 +899,16 @@ void Instance::handle_file_picker(Program *prg) {
 	if (_file_picker_result == nullptr) {
 		return;
 	}
-	
+
 	if (_file_picker_result->cancelled) {
 		_file_picker_result.reset();
 		return;
 	}
-	
+
 	if (!_file_picker_result->path.has_value()) {
 		return;
 	}
-	
+
 	auto result = std::move(_file_picker_result);
 	switch (result->action) {
 	case FilePickerAction::open_project:
@@ -900,7 +919,7 @@ void Instance::handle_file_picker(Program *prg) {
 		if (path.extension() != u8".seq") {
 			path += u8".seq";
 		}
-	
+
 		project().set_path(std::move(path));
 		handle_save();
 		break;

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
 #include <SDL3/SDL.h>
 
@@ -9,31 +10,43 @@
 #include "ui.hpp"
 
 namespace seq::editor::ui {
-static void draw_cmd(SDL_Renderer *renderer, const DrawFilledRect &cmd) {
+static float scale_floor(int val, float scale) {
+	return std::floor(float(val) * scale);
+}
+
+static SDL_FRect scale_floor_rect(SDL_Rect rect, float scale) {
+	return SDL_FRect{
+		scale_floor(rect.x, scale),
+		scale_floor(rect.y, scale),
+		scale_floor(rect.w, scale),
+		scale_floor(rect.h, scale),
+	};
+}
+
+static SDL_FRect scale_rect(SDL_Rect rect, float scale) {
+	return SDL_FRect{
+		float(rect.x) * scale,
+		float(rect.y) * scale,
+		float(rect.w) * scale,
+		float(rect.h) * scale,
+	};
+}
+
+static void draw_cmd(SDL_Renderer *renderer, float scale, const DrawFilledRect &cmd) {
 	SDL_SetRenderDrawColor(renderer, cmd.color);
 
-	SDL_FRect rect{
-		float(cmd.rect.x),
-		float(cmd.rect.y),
-		float(cmd.rect.w),
-		float(cmd.rect.h),
-	};
+	SDL_FRect rect = scale_floor_rect(cmd.rect, scale);
 	SDL_RenderFillRect(renderer, &rect);
 }
 
-static void draw_cmd(SDL_Renderer *renderer, const DrawStrokedRect &cmd) {
+static void draw_cmd(SDL_Renderer *renderer, float scale, const DrawStrokedRect &cmd) {
 	SDL_SetRenderDrawColor(renderer, cmd.color);
 
-	SDL_FRect rect{
-		float(cmd.rect.x),
-		float(cmd.rect.y),
-		float(cmd.rect.w),
-		float(cmd.rect.h),
-	};
+	SDL_FRect rect = scale_floor_rect(cmd.rect, scale);
 	SDL_RenderRect(renderer, &rect);
 }
 
-static void draw_cmd(SDL_Renderer *renderer, const DrawTexture &cmd) {
+static void draw_cmd(SDL_Renderer *renderer, float scale, const DrawTexture &cmd) {
 	SDL_SetTextureColorMod(cmd.texture, cmd.tint.r, cmd.tint.g, cmd.tint.b);
 	SDL_SetTextureAlphaMod(cmd.texture, cmd.tint.a);
 
@@ -46,32 +59,33 @@ static void draw_cmd(SDL_Renderer *renderer, const DrawTexture &cmd) {
 	if (src_rect.w == 0 && src_rect.h == 0) {
 		src_rect = SDL_FRect{0, 0, float(cmd.texture->w), float(cmd.texture->h)};
 	}
-	SDL_FRect dst_rect{
-		float(cmd.dst_rect.x),
-		float(cmd.dst_rect.y),
-		float(cmd.dst_rect.w),
-		float(cmd.dst_rect.h),
-	};
+	SDL_FRect dst_rect = scale_floor_rect(cmd.dst_rect, scale);
 	SDL_RenderTexture(renderer, cmd.texture, &src_rect, &dst_rect);
 
 	SDL_SetTextureColorMod(cmd.texture, 255, 255, 255);
 	SDL_SetTextureAlphaMod(cmd.texture, 255);
 }
 
-static void draw_cmd(SDL_Renderer *, const DrawText &cmd) {
+static void draw_cmd(SDL_Renderer *, float scale, const DrawText &cmd) {
 	TTF_SetTextColor(cmd.text, cmd.color);
-	TTF_DrawRendererText(cmd.text, float(cmd.pos.x), float(cmd.pos.y));
+	TTF_DrawRendererText(cmd.text, scale_floor(cmd.pos.x, scale), scale_floor(cmd.pos.y, scale));
 }
 
-static void draw_cmd(SDL_Renderer *, const DrawTempText &cmd) {
-	TTF_DrawRendererText(cmd.text.get(), float(cmd.pos.x), float(cmd.pos.y));
+static void draw_cmd(SDL_Renderer *, float scale, const DrawTempText &cmd) {
+	TTF_DrawRendererText(cmd.text.get(), scale_floor(cmd.pos.x, scale), scale_floor(cmd.pos.y, scale));
 }
 
-static void draw_cmd(SDL_Renderer *renderer, const SetClipRect &cmd) {
-	SDL_SetRenderClipRect(renderer, &cmd.rect);
+static void draw_cmd(SDL_Renderer *renderer, float scale, const SetClipRect &cmd) {
+	SDL_Rect rect{
+		int(float(cmd.rect.x) * scale),
+		int(float(cmd.rect.y) * scale),
+		int(float(cmd.rect.w) * scale),
+		int(float(cmd.rect.h) * scale),
+	};
+	SDL_SetRenderClipRect(renderer, &rect);
 }
 
-static void draw_cmd(SDL_Renderer *renderer, ClearClipRect) {
+static void draw_cmd(SDL_Renderer *renderer, float, ClearClipRect) {
 	SDL_SetRenderClipRect(renderer, nullptr);
 }
 
@@ -94,14 +108,14 @@ void DrawCommandBuffer::pop_clip() {
 	_clips.pop_back();
 }
 
-void DrawCommandBuffer::present(SDL_Renderer *renderer) {
+void DrawCommandBuffer::present(SDL_Renderer *renderer, float scale) {
 	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
 	assert(_clips.empty());
 
 	for (std::size_t i = _commands.size(); i-- > 0;) {
 		const auto &cmd = _commands[i];
-		std::visit([&](const auto &cmd) { draw_cmd(renderer, cmd); }, cmd);
+		std::visit([&](const auto &cmd) { draw_cmd(renderer, scale, cmd); }, cmd);
 	}
 	_commands.clear();
 }
@@ -120,6 +134,16 @@ DrawTempText Context::make_text(TTF_Font *font, std::string_view text, SDL_Point
 	TTF_Text *ttf_text = TTF_CreateText(inst->text_engine(), font, text.data(), text.size());
 	TTF_SetTextColor(ttf_text, color.r, color.g, color.b, color.a);
 	return DrawTempText{UniqueSDLPtr<TTF_Text>{ttf_text}, pos};
+}
+
+int Context::text_width(TTF_Font *font, std::string_view text) const {
+	int width = 0;
+	TTF_GetStringSize(font, text.data(), text.size(), &width, nullptr);
+	return int(float(width) / scale);
+}
+
+int Context::font_height(TTF_Font *font) const {
+	return int(float(TTF_GetFontHeight(font)) / scale);
 }
 
 bool clickable(Context *ctx, ID id, SDL_Rect bounds) {
@@ -216,9 +240,8 @@ bool button(Context *ctx, ID id, SDL_Rect bounds, bool enabled, ButtonPalette pa
 }
 
 bool text_button(Context *ctx, ID id, SDL_Rect bounds, std::string_view text, bool enabled, ButtonPalette palette) {
-	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
-	int text_width = 0;
-	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
+	int font_height = ctx->font_height(ctx->ui_font_normal);
+	int text_width = ctx->text_width(ctx->ui_font_normal, text);
 
 	SDL_Color text_color;
 	if (enabled) {
@@ -227,7 +250,7 @@ bool text_button(Context *ctx, ID id, SDL_Rect bounds, std::string_view text, bo
 		text_color = ctx->theme->fg_faded;
 	}
 	ctx->draw(ctx->make_text(
-		ctx->prg->ui_font(),
+		ctx->ui_font_normal,
 		std::move(text),
 		SDL_Point{
 			bounds.x + (bounds.w - text_width) / 2,
@@ -273,16 +296,15 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 		current = std::clamp(current, min, max);
 	}
 
-	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
+	int font_height = ctx->font_height(ctx->ui_font_normal);
 
 	auto text = std::to_string(current);
 	text += suffix;
 
-	int text_width = 0;
-	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
+	int text_width = ctx->text_width(ctx->ui_font_normal, text);
 
 	ctx->draw(ctx->make_text(
-		ctx->prg->ui_font(),
+		ctx->ui_font_normal,
 		text,
 		SDL_Point{
 			bounds.x + (bounds.w - text_width) / 2,
@@ -326,17 +348,17 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 
 	int x_offset = spacing_base * 2 + icon_size + spacing_base * 2;
 
-	int ui_font_l_height = TTF_GetFontHeight(ctx->prg->ui_font_l());
+	int ui_font_l_height = ctx->font_height(ctx->ui_font_large);
 
 	ctx->draw(ctx->make_text(
-		ctx->prg->ui_font_l(),
+		ctx->ui_font_large,
 		title,
 		SDL_Point{bounds.x + x_offset, bounds.y + spacing_base * 2},
 		ctx->theme->fg
 	));
 
 	ctx->draw(ctx->make_text(
-		ctx->prg->ui_font(),
+		ctx->ui_font_normal,
 		description,
 		SDL_Point{
 			bounds.x + x_offset,
@@ -386,9 +408,8 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 }
 
 void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
-	int font_height = TTF_GetFontHeight(ctx->prg->ui_font());
-	int text_width = 0;
-	TTF_GetStringSize(ctx->prg->ui_font(), text.data(), text.size(), &text_width, nullptr);
+	int font_height = ctx->font_height(ctx->ui_font_normal);
+	int text_width = ctx->text_width(ctx->ui_font_normal, text);
 
 	int tooltip_width = text_width + spacing_base * 2;
 	SDL_Rect tooltip_bounds{
@@ -406,7 +427,7 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->theme->button_hover});
 
 	ctx->draw_on_top(ctx->make_text(
-		ctx->prg->ui_font(),
+		ctx->ui_font_normal,
 		text,
 		SDL_Point{int(tooltip_bounds.x + spacing_base), int(tooltip_bounds.y + spacing_base)},
 		ctx->theme->fg

@@ -55,13 +55,7 @@ public:
 
 	Config &update_config();
 
-	TTF_Font *ui_font() const {
-		return _ui_font.get();
-	}
-
-	TTF_Font *ui_font_l() const {
-		return _ui_font_l.get();
-	}
+	misc::Result<TTF_Font *, std::string> ui_font(int size);
 
 	SDL_Cursor *system_cursor(SDL_SystemCursor cursor) {
 		return _system_cursors[cursor].get();
@@ -77,8 +71,7 @@ private:
 	bool _config_dirty = false;
 	std::uint64_t _last_config_change = 0;
 	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> _system_cursors;
-	UniqueSDLPtr<TTF_Font> _ui_font;
-	UniqueSDLPtr<TTF_Font> _ui_font_l;
+	std::vector<TTF_Font *> _ui_font_by_size;
 };
 
 // Instance represents an instance (i.e. window) of the editor program.
