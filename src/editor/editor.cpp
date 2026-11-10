@@ -179,15 +179,14 @@ int Program::exec(int, char **) {
 }
 
 misc::Result<Instance *, std::string> Program::spawn_instance() {
-	auto *inst = _instances.emplace_back(std::make_unique<Instance>()).get();
+	auto inst = std::make_unique<Instance>();
 
 	auto init_result = inst->init(*this);
 	if (!init_result.is_ok()) {
-		_instances.pop_back();
 		return misc::err(init_result.error());
 	}
 
-	return inst;
+	return _instances.emplace_back(std::move(inst)).get();
 }
 
 Instance *Program::try_spawn_instance() {
@@ -243,13 +242,6 @@ misc::Result<TTF_Font *, std::string> Program::ui_font(int size) {
 
 constexpr int samples_per_second = 44'100;
 constexpr int buffer_size = samples_per_second / 10;
-
-Instance::~Instance() {
-	if (_file_picker_result != nullptr) {
-		std::lock_guard result_lock{_file_picker_result->mutex};
-		_file_picker_result->cancelled = true;
-	}
-}
 
 misc::Result<misc::Unit, std::string> Instance::init(const Program &prg) {
 	SDL_Window *window = nullptr;
@@ -751,7 +743,7 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 
 void Instance::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
-	if (queued == -1) {
+	if (queued < 0) {
 		// FIXME: don't just ignore it you berk
 		return;
 	}
@@ -863,9 +855,6 @@ void Instance::show_file_picker(FilePickerAction action, std::span<const SDL_Dia
 
 	auto callback = [result = _file_picker_result](std::string_view file_path_str) {
 		std::lock_guard result_lock{result->mutex};
-		if (result->cancelled) {
-			return;
-		}
 
 		auto file_path_u8 = misc::char_to_u8_string_view(file_path_str);
 		std::filesystem::path file_path{file_path_u8};
@@ -878,25 +867,31 @@ void Instance::show_file_picker(FilePickerAction action, std::span<const SDL_Dia
 	};
 
 	if (save) {
-		SDL_ShowSaveFileDialog([next = std::move(callback)](const char *file, int) {
-			if (file == nullptr) {
-				next(std::string_view{});
-			} else {
-				next(file);
-			}
-		},
-				       nullptr, filters);
+		SDL_ShowSaveFileDialog(
+			[next = std::move(callback)](const char *file, int) {
+				if (file == nullptr) {
+					next(std::string_view{});
+				} else {
+					next(file);
+				}
+			},
+			nullptr,
+			filters
+		);
 	} else {
-		SDL_ShowOpenFileDialog([next = std::move(callback)](auto files, int) {
-			assert(files.empty() || files.size() == 1);
-			std::string_view path;
-			if (!files.empty()) {
-				path = files[0];
-			}
+		SDL_ShowOpenFileDialog(
+			[next = std::move(callback)](auto files, int) {
+				assert(files.empty() || files.size() == 1);
+				std::string_view path;
+				if (!files.empty()) {
+					path = files[0];
+				}
 
-			next(path);
-		},
-				       window(), filters);
+				next(path);
+			},
+			window(),
+			filters
+		);
 	}
 }
 

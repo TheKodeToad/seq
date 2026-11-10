@@ -83,8 +83,6 @@ public:
 
 	Instance(Instance &&) = delete;
 
-	~Instance();
-
 	Instance &operator=(const Instance &);
 
 	Instance &operator=(Instance &&) noexcept;
