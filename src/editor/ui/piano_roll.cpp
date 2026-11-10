@@ -256,6 +256,9 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 				continue;
 			}
 
+			if (note_hit) {
+				continue;
+			}
 			note_hit = true;
 
 			if (ctx->button_held(SDL_BUTTON_RIGHT)) {
@@ -873,7 +876,7 @@ void PianoRoll::for_each_note_col(SDL_Rect bounds, const T &func) const {
 	}
 	int end_col = (_x_scroll + bounds.w) / _x_scale + 1;
 
-	for (int col = start_col; col < end_col; ++col) {
+	for (int col = end_col - 1; col >= start_col; --col) {
 		func(col);
 	}
 }

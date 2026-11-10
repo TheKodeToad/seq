@@ -819,6 +819,7 @@ void Instance::handle_save() {
 	update_title();
 
 	if (!result.is_ok()) {
+		// FIXME: this should be a dialog box instead of just printing to the console
 		fmt::println(stderr, "failed to save - err code: {}", int(result.error()));
 		return;
 	}

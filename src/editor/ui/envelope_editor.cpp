@@ -13,7 +13,7 @@ namespace seq::editor::ui {
 
 std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, const Envelope &envelope) {
 	std::optional<Envelope> result;
-	constexpr int scale = 15;
+	constexpr int scale = 16;
 	constexpr int markers_height = 16;
 
 	float graph_x = bounds.x + spacing_base;
@@ -87,9 +87,9 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 		int filled_height = graph_bounds.h * value / 100;
 		SDL_Rect filled_bounds{
 			column_bounds.x,
-			column_bounds.y + column_bounds.h - filled_height,
+			column_bounds.y + column_bounds.h,
 			column_bounds.w - 1,
-			filled_height,
+			-filled_height,
 		};
 
 		ctx->draw(DrawFilledRect{
