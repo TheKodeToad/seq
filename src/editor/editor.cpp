@@ -875,7 +875,7 @@ void Instance::show_file_picker(FilePickerAction action, std::span<const SDL_Dia
 					next(file);
 				}
 			},
-			nullptr,
+			window(),
 			filters
 		);
 	} else {
