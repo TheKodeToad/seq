@@ -20,7 +20,10 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	ctx->push_clip(bounds);
 	misc::ScopeGuard pop_clip{[&] { ctx->pop_clip(); }};
 
-	int graph_x = bounds.x + spacing_base - _scroll_x;
+	_animated_scroll_x = step_anim(_animated_scroll_x, _target_scroll_x, ctx->delta_time);
+
+	int scroll_x = int(_animated_scroll_x);
+	int graph_x = bounds.x + spacing_base - scroll_x;
 
 	ID grip_id = UNIQUE_ID;
 	bool grip_was_active = ctx->state->active == grip_id;
@@ -36,17 +39,12 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	};
 
 	if (SDL_PointInRect(&ctx->mouse_pos, &bounds)) {
-		_scroll_x -= ctx->mouse_wheel_motion.y * 50;
+		_target_scroll_x -= ctx->mouse_wheel_motion.y * 24;
 	}
-	if (_scroll_x < 0) {
-		_scroll_x = 0;
-	}
-	std::size_t optimistic_column_count = std::max(column_count, envelope.values.size());
-	int max_scroll = (int(optimistic_column_count) * scale) + grip_width - bounds.w + spacing_base;
-	if (max_scroll < 0) {
-		_scroll_x = 0;
-	} else if (_scroll_x > max_scroll) {
-		_scroll_x = max_scroll;
+	_target_scroll_x = std::max(_target_scroll_x, 0);
+	if (ctx->state->active != grip_id) {
+		int max_scroll = std::max(graph_bounds.w + grip_width - bounds.w + spacing_base, 0);
+		_target_scroll_x = std::min(_target_scroll_x, max_scroll);
 	}
 
 	ID graph_id = UNIQUE_ID;

@@ -157,8 +157,8 @@ void PianoRoll::update_scroll(Context *ctx, SDL_Rect bounds, SDL_Rect grid_bound
 	_target_y_scroll = std::min(_target_y_scroll, max_y_scroll);
 	_y_scroll_anim = std::min(_y_scroll_anim, double(max_y_scroll));
 
-	_x_scroll_anim = misc::step_anim(_x_scroll_anim, _target_x_scroll, ctx->delta_time);
-	_y_scroll_anim = misc::step_anim(_y_scroll_anim, _target_y_scroll, ctx->delta_time);
+	_x_scroll_anim = step_anim(_x_scroll_anim, _target_x_scroll, ctx->delta_time);
+	_y_scroll_anim = step_anim(_y_scroll_anim, _target_y_scroll, ctx->delta_time);
 	_x_scroll = int(std::round(_x_scroll_anim));
 	_y_scroll = int(std::round(_y_scroll_anim));
 }

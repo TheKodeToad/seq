@@ -74,6 +74,4 @@ bool any(const TContainer &container, bool (TItem::*test)() const) {
 
 	return false;
 }
-
-double step_anim(double current, double target, double delta);
 } // namespace seq::misc

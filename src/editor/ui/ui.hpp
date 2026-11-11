@@ -229,4 +229,6 @@ std::size_t message_box(
 	std::vector<std::string_view> buttons,
 	SDL_Texture *icon
 );
+
+double step_anim(double current, double target, double delta);
 } // namespace seq::editor::ui

@@ -433,4 +433,10 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 		ctx->theme->fg
 	));
 }
+
+double step_anim(double current, double target, double delta) {
+       // https://stackoverflow.com/a/2666355
+       double factor = std::pow(.75, delta * 60);
+       return ((current - target) * factor) + target;
+}
 } // namespace seq::editor::ui
