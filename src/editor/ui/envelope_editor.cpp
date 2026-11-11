@@ -14,9 +14,13 @@ namespace seq::editor::ui {
 std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, const Envelope &envelope) {
 	std::optional<Envelope> result;
 	constexpr int scale = 16;
+	constexpr int grip_width = 16;
 	constexpr int markers_height = 16;
 
-	float graph_x = bounds.x + spacing_base;
+	ctx->push_clip(bounds);
+	misc::ScopeGuard pop_clip{[&] { ctx->pop_clip(); }};
+
+	int graph_x = bounds.x + spacing_base - _scroll_x;
 
 	ID grip_id = UNIQUE_ID;
 	bool grip_was_active = ctx->state->active == grip_id;
@@ -25,18 +29,34 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 		: envelope.values.size();
 
 	SDL_Rect graph_bounds{
-		bounds.x + spacing_base,
+		graph_x,
 		bounds.y + spacing_base,
 		int(column_count * scale),
 		bounds.h - spacing_base * 2 - markers_height
 	};
 
+	if (SDL_PointInRect(&ctx->mouse_pos, &bounds)) {
+		_scroll_x -= ctx->mouse_wheel_motion.y * 50;
+	}
+	if (_scroll_x < 0) {
+		_scroll_x = 0;
+	}
+	std::size_t optimistic_column_count = std::max(column_count, envelope.values.size());
+	int max_scroll = (int(optimistic_column_count) * scale) + grip_width - bounds.w + spacing_base;
+	if (max_scroll < 0) {
+		_scroll_x = 0;
+	} else if (_scroll_x > max_scroll) {
+		_scroll_x = max_scroll;
+	}
+
 	ID graph_id = UNIQUE_ID;
 	if (ctx->state->active == graph_id && ctx->key_pressed(SDL_SCANCODE_ESCAPE)) {
 		ctx->state->active = ID::null;
 	}
+	SDL_Rect visible_graph_bounds;
+	SDL_GetRectIntersection(&graph_bounds, &bounds, &visible_graph_bounds);
 	bool was_graph_active = ctx->state->active == graph_id;
-	clickable(ctx, graph_id, graph_bounds);
+	clickable(ctx, graph_id, visible_graph_bounds);
 
 	const auto *values = &envelope.values;
 
@@ -101,7 +121,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	SDL_Rect grip_bounds{
 		graph_bounds.x + scale * int(column_count),
 		graph_bounds.y,
-		16,
+		grip_width,
 		graph_bounds.h
 	};
 
@@ -116,7 +136,9 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 		},
 	});
 
-	clickable(ctx, grip_id, grip_bounds);
+	SDL_Rect visible_grip_bounds;
+	SDL_GetRectIntersection(&grip_bounds, &bounds, &visible_grip_bounds);
+	clickable(ctx, grip_id, visible_grip_bounds);
 	if (
 		ctx->state->active == grip_id
 		|| (ctx->state->active == ID::null && ctx->state->hovered == grip_id)

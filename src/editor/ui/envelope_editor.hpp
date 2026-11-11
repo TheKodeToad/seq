@@ -21,5 +21,6 @@ public:
 private:
 	std::uintptr_t _last_envelope = 0;
 	std::vector<std::uint8_t> _temp_values;
+	int _scroll_x = 0;
 };
 } // namespace seq::editor::ui

@@ -95,6 +95,7 @@ add_executable(seq
 	src/misc/io.cpp
 	src/misc/io.hpp
 	src/misc/misc.hpp
+	src/misc/misc.cpp
 	src/misc/result.hpp
 	src/platform/platform.cpp
 	src/platform/platform.hpp
