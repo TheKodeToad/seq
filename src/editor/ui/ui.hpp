@@ -219,6 +219,8 @@ bool button(Context *ctx, ID id, SDL_Rect bounds, bool enabled, ButtonPalette pa
 
 bool text_button(Context *ctx, ID id, SDL_Rect bounds, std::string_view text, bool enabled, ButtonPalette palette);
 
+int text_button_width(Context *ctx, std::string_view text);
+
 int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, int step, std::string_view suffix = {});
 
 bool should_show_tooltip(const State &state, ID id);

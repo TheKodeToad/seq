@@ -439,16 +439,17 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	}
 	y += spacing_small;
 
+	std::string_view delete_text = "Delete Channel";
 	bool delete_pressed = text_button(
 		ctx,
 		UNIQUE_ID,
 		SDL_Rect{
 			bounds.x + spacing_medium,
 			y,
-			100,
+			text_button_width(ctx, delete_text),
 			button_size_medium,
 		},
-		"Delete Channel",
+		delete_text,
 		project.channels().size() > 1,
 		ButtonPalette::danger(*ctx->theme)
 	);

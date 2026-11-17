@@ -263,6 +263,10 @@ bool text_button(Context *ctx, ID id, SDL_Rect bounds, std::string_view text, bo
 	return button(ctx, id, bounds, enabled, palette);
 }
 
+int text_button_width(Context *ctx, std::string_view text) {
+	return ctx->text_width(ctx->ui_font_normal, text) + spacing_large;
+}
+
 int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, int step, std::string_view suffix) {
 	SDL_Rect inner{
 		bounds.x + spacing_small,
@@ -345,21 +349,27 @@ bool should_show_tooltip(const State &state, ID id) {
 }
 
 std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view title, std::string_view description, std::vector<std::string_view> buttons, SDL_Texture *icon) {
+	SDL_Rect bounds_inner = {
+		bounds.x + spacing_medium,
+		bounds.y + spacing_medium,
+		bounds.w - spacing_medium * 2,
+		bounds.h - spacing_medium * 2,
+	};
 	constexpr int icon_size = 48;
 
 	ctx->draw(DrawTexture{
 		.texture = icon,
-		.dst_rect = {spacing_medium + bounds.x, bounds.y + (bounds.h - icon_size) / 2, icon_size, icon_size},
+		.dst_rect = {bounds_inner.x, bounds_inner.y + (bounds_inner.h - icon_size) / 2, icon_size, icon_size},
 	});
 
-	int x_offset = spacing_medium + icon_size + spacing_medium;
+	int x_offset = icon_size + spacing_medium;
 
 	int ui_font_l_height = ctx->font_height(ctx->ui_font_large);
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,
 		title,
-		SDL_Point{bounds.x + x_offset, bounds.y + spacing_medium},
+		SDL_Point{bounds_inner.x + x_offset, bounds_inner.y},
 		ctx->theme->fg
 	));
 
@@ -367,22 +377,27 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 		ctx->ui_font_normal,
 		description,
 		SDL_Point{
-			bounds.x + x_offset,
-			bounds.y + spacing_medium + ui_font_l_height,
+			bounds_inner.x + x_offset,
+			bounds_inner.y + ui_font_l_height,
 		},
 		ctx->theme->fg
 	));
 
-	constexpr int button_width = 100;
-	int button_x = bounds.x + bounds.w - button_width;
+	int button_x_offset = 0;
 
 	std::size_t selected_button = 0;
 	for (std::size_t i = buttons.size(); i-- > 0;) {
 		std::string_view label = buttons[i];
 
+		int button_width = text_button_width(ctx, label);
+		if (button_x_offset != 0) {
+			button_x_offset += spacing_medium;
+		}
+		button_x_offset += button_width;
+
 		SDL_Rect button_bounds{
-			button_x,
-			bounds.y + bounds.h - button_size_medium,
+			bounds_inner.x + bounds_inner.w - button_x_offset,
+			bounds_inner.y + bounds_inner.h - button_size_medium,
 			button_width,
 			button_size_medium,
 		};
@@ -401,8 +416,6 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 		if (selected && selected_button == 0) {
 			selected_button = i + 1;
 		}
-
-		button_x -= button_width;
 	}
 
 	ctx->draw(DrawFilledRect{
