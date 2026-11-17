@@ -16,7 +16,7 @@
 
 namespace seq::editor::ui {
 constexpr int piano_roll_keys_width = 40;
-constexpr int piano_roll_header_height = 16;
+constexpr int piano_roll_header_height = button_size_small;
 
 static SDL_Rect piano_roll_header_bounds(SDL_Rect bounds) {
 	return SDL_Rect{

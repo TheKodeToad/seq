@@ -382,9 +382,9 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 
 		SDL_Rect button_bounds{
 			button_x,
-			bounds.y + bounds.h - button_size_normal,
+			bounds.y + bounds.h - button_size_medium,
 			button_width,
-			button_size_normal,
+			button_size_medium,
 		};
 
 		ID button_id = id;

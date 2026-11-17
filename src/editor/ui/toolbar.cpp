@@ -226,7 +226,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 			pos.x,
 			y,
 			index_col_width + filename_col_width + path_col_width + spacing_small * 4,
-			button_size_normal,
+			button_size_medium,
 		};
 		hovering_any = hovering_any || SDL_PointInRect(&ctx->mouse_pos, &bounds);
 
@@ -269,7 +269,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 			ctx->state->modal_overlay = nullptr;
 		}
 
-		y += button_size_normal;
+		y += button_size_medium;
 	}
 
 	if (ctx->button_pressed(SDL_BUTTON_LEFT) && !hovering_any) {

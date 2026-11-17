@@ -120,7 +120,10 @@ private:
 constexpr int spacing_small = 4;
 constexpr int spacing_medium = 8;
 constexpr int spacing_large = 12;
-constexpr int button_size_normal = 28;
+
+constexpr int button_size_small = 16;
+constexpr int button_size_medium = 24;
+constexpr int button_size_large = 32;
 
 // Context provides a context for displaying UI elements.
 struct Context {

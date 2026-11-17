@@ -14,8 +14,8 @@ namespace seq::editor::ui {
 std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, const Envelope &envelope) {
 	std::optional<Envelope> result;
 	constexpr int scale = 16;
-	constexpr int grip_width = 16;
-	constexpr int markers_height = 16;
+	constexpr int grip_size = button_size_small;
+	constexpr int markers_height = button_size_small;
 
 	ctx->push_clip(bounds);
 	misc::ScopeGuard pop_clip{[&] { ctx->pop_clip(); }};
@@ -43,7 +43,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	}
 	_target_scroll_x = std::max(_target_scroll_x, 0);
 	if (ctx->state->active != grip_id) {
-		int max_scroll = std::max(graph_bounds.w + grip_width - bounds.w + spacing_small, 0);
+		int max_scroll = std::max(graph_bounds.w + grip_size - bounds.w + spacing_small, 0);
 		_target_scroll_x = std::min(_target_scroll_x, max_scroll);
 	}
 
@@ -119,7 +119,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	SDL_Rect grip_bounds{
 		graph_bounds.x + scale * int(column_count),
 		graph_bounds.y,
-		grip_width,
+		grip_size,
 		graph_bounds.h
 	};
 
