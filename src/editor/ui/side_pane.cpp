@@ -87,6 +87,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	if (properties_clicked) {
 		ctx->state->modal_dialog = sequence_properties;
 	}
+	if (ctx)
 
 	y += project_label_height + spacing_medium;
 
@@ -309,7 +310,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
 
-	static const auto volume_slider_id = UNIQUE_ID;
+	ID volume_slider_id = UNIQUE_ID;
 	SDL_Rect volume_bounds{
 		bounds.x + spacing_medium,
 		y,
@@ -360,7 +361,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 		y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
 
-		static const auto duty_cycle_slider_id = UNIQUE_ID;
+		ID duty_cycle_slider_id = UNIQUE_ID;
 		SDL_Rect duty_cycle_bounds{bounds.x + spacing_medium, y, bounds.w - spacing_medium * 2, button_size_medium};
 		int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, 5, "%");
 
@@ -383,7 +384,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
 
-	static const auto pitch_slider_id = UNIQUE_ID;
+	ID pitch_slider_id = UNIQUE_ID;
 	SDL_Rect pitch_bounds{bounds.x + spacing_medium, y, bounds.w - button_size_medium - spacing_medium * 2, button_size_medium};
 	using PitchLimits = std::numeric_limits<decltype(channel.voice.pitch_shift)>;
 	int pitch = slider(
