@@ -15,6 +15,7 @@ enum class ResID {
 	icon_file_open,
 	icon_file_save,
 	icon_file_save_as,
+	icon_file_save_pending,
 	icon_message_box_error,
 	icon_message_box_warning,
 	icon_pause,

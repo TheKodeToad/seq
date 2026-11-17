@@ -27,6 +27,7 @@ set(EDITOR_RESOURCES
 	icon_file_open.png
 	icon_file_save.png
 	icon_file_save_as.png
+	icon_file_save_pending.png
 	icon_message_box_error.png
 	icon_message_box_warning.png
 	icon_pause.png

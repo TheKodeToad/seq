@@ -297,10 +297,17 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
+	bool unsaved = ctx.ui->inst->project().has_unsaved_changes();
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
-	ResID save_icon = save_as ? ResID::icon_file_save_as : ResID::icon_file_save;
+	ResID save_icon{};
+	if (save_as) {
+		save_icon = ResID::icon_file_save_as;
+	} else {
+		save_icon = unsaved ? ResID::icon_file_save_pending : ResID::icon_file_save;
+	}
+
 	std::string_view save_text = save_as ? "Save As..." : "Save";
-	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, ctx.ui->inst->project().has_unsaved_changes() || save_as);
+	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, unsaved || save_as);
 	if (save_pressed) {
 		if (save_as) {
 			ctx.ui->inst->trigger_save_as();
