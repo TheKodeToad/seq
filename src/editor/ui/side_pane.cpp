@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 
 #include <SDL3/SDL.h>
@@ -7,6 +8,7 @@
 
 #include "../editor.hpp"
 #include "../resources.hpp"
+#include "sequence_properties.hpp"
 #include "side_pane.hpp"
 #include "theme.hpp"
 #include "ui.hpp"
@@ -57,6 +59,51 @@ constexpr int envelope_editor_height = 160;
 void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	constexpr int padding = spacing_base * 2;
 	int y = bounds.y + spacing_base * 2;
+
+	int project_label_height = std::max(ctx->font_height(ctx->ui_font_large), 24);
+
+	std::string_view project_name = ctx->inst->project().display_filename_without_extension();
+	ctx->draw(ctx->make_text(
+		ctx->ui_font_large,
+		project_name,
+		SDL_Point{
+			bounds.x + padding, 
+			y + (project_label_height - ctx->font_height(ctx->ui_font_large)) / 2,
+		},
+		ctx->theme->fg
+	));
+	int filename_width = ctx->text_width(ctx->ui_font_large, project_name);
+
+	SDL_Rect properties_bounds{
+		bounds.x + padding + filename_width + spacing_base,
+		y + (project_label_height - 24) / 2,
+		24,
+		24,
+	};
+
+	ctx->draw(DrawTexture{
+		.texture = ctx->inst->texture(ResID::icon_properties),
+		.dst_rect = properties_bounds,
+	});
+
+	bool properties_clicked = button(ctx, UNIQUE_ID, properties_bounds);
+	if (properties_clicked) {
+		ctx->state->modal_dialog = sequence_properties;
+	}
+
+	y += project_label_height + spacing_base;
+
+	ctx->draw(DrawFilledRect{
+		.rect = SDL_Rect{
+			bounds.x + padding,
+			y,
+			bounds.w - padding * 2,
+			1,
+		},
+		.color = ctx->theme->fg_faded,
+	});
+
+	y += spacing_base * 2;
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,

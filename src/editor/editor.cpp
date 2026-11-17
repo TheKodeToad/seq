@@ -942,14 +942,10 @@ void Instance::handle_file_picker(Program *prg) {
 
 void Instance::update_title() const {
 	fmt::memory_buffer title;
-	std::string_view filename = _project.path().empty()
-		? "Untitled"
-		: misc::u8_to_char_string_view(_project.filename());
-
 	if (_project.has_unsaved_changes()) {
-		fmt::format_to(std::back_inserter(title), "seq - {} *", filename);
+		fmt::format_to(std::back_inserter(title), "{} * - seq", _project.display_filename());
 	} else {
-		fmt::format_to(std::back_inserter(title), "seq - {}", filename);
+		fmt::format_to(std::back_inserter(title), "{} - seq", _project.display_filename());
 	}
 	title.push_back('\0');
 

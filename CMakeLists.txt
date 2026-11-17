@@ -17,34 +17,35 @@ add_subdirectory(tools)
 set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
 set(EDITOR_RESOURCES 
 	font_ui.ttf
-	icon_message_box_warning.png
-	icon_message_box_error.png
+	icon_channel_muted.png
+	icon_channel_unmuted.png
+	icon_clock_digits.png
+	icon_dropdown.png
+	icon_envelope_restart_point.png
+	icon_file_export.png
 	icon_file_new.png
 	icon_file_open.png
 	icon_file_save.png
 	icon_file_save_as.png
-	icon_file_export.png
-	icon_undo.png
-	icon_redo.png
+	icon_message_box_error.png
+	icon_message_box_warning.png
 	icon_pause.png
 	icon_play.png
-	icon_clock_digits.png
-	icon_rewind.png
-	icon_channel_muted.png
-	icon_channel_unmuted.png
 	icon_playhead_stem.png
+	icon_properties.png
+	icon_redo.png
+	icon_resize_horizontal.png
+	icon_rewind.png
 	icon_selection_clear.png
 	icon_selection_duration.png
 	icon_selection_move.png
+	icon_set_envelope.png
+	icon_set_envelope_done.png
+	icon_undo.png
 	icon_wave_pulse.png
 	icon_wave_saw.png
 	icon_wave_sine.png
 	icon_wave_tri.png
-	icon_set_envelope.png
-	icon_set_envelope_done.png
-	icon_envelope_restart_point.png
-	icon_resize_horizontal.png
-	icon_dropdown.png
 	theme_dark.ini
 	theme_light.ini
 )
@@ -62,10 +63,10 @@ add_custom_command(
 add_executable(seq 
 	src/core/key.cpp
 	src/core/key.hpp
-	src/core/sound.hpp
-	src/core/sound.cpp
 	src/core/sequence.hpp
 	src/core/sequence_io.cpp
+	src/core/sound.cpp
+	src/core/sound.hpp
 	src/editor/config.cpp
 	src/editor/config.hpp
 	src/editor/editor.cpp
@@ -82,6 +83,8 @@ add_executable(seq
 	src/editor/ui/envelope_editor.hpp
 	src/editor/ui/piano_roll.cpp
 	src/editor/ui/piano_roll.hpp
+	src/editor/ui/sequence_properties.cpp
+	src/editor/ui/sequence_properties.hpp
 	src/editor/ui/side_pane.cpp
 	src/editor/ui/side_pane.hpp
 	src/editor/ui/theme.cpp
@@ -98,6 +101,7 @@ add_executable(seq
 	src/misc/result.hpp
 	src/platform/platform.cpp
 	src/platform/platform.hpp
+
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 )
 target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt)

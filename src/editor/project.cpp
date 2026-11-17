@@ -326,6 +326,23 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 	return result;
 }
 
+std::string_view Project::display_filename() const {
+	if (_path.empty()) {
+		return "Untitled Sequence";
+	} else {
+		return misc::u8_to_char_string_view(_filename);
+	}
+}
+
+std::string_view Project::display_filename_without_extension() const {
+	std::string_view filename = display_filename();
+	std::string_view optional_prefix = ".seq";
+	if (filename.ends_with(optional_prefix)) {
+		return filename.substr(0, filename.size() - optional_prefix.size());
+	}
+	return filename;
+}
+
 misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 	using enum SequenceWriteError;
 

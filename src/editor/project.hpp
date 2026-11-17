@@ -43,6 +43,10 @@ public:
 		return _filename;
 	}
 
+	std::string_view display_filename() const;
+
+	std::string_view display_filename_without_extension() const;
+
 	void set_path(std::filesystem::path path);
 
 	// save writes the project to the current file path (using a temporary file to avoid a partially written file).
