@@ -69,10 +69,10 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		},
 		ctx->theme->fg
 	));
-	int filename_width = ctx->text_width(ctx->ui_font_large, project_name);
+	int project_name_width = ctx->text_width(ctx->ui_font_large, project_name);
 
 	SDL_Rect properties_bounds{
-		bounds.x + spacing_medium + filename_width + spacing_small,
+		bounds.x + spacing_medium + project_name_width + spacing_small,
 		y + (project_label_height - button_size_medium) / 2,
 		button_size_medium,
 		button_size_medium,
@@ -86,7 +86,10 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	ID properties_id = UNIQUE_ID;
 	bool properties_clicked = button(ctx, properties_id, properties_bounds);
 	if (properties_clicked) {
-		ctx->state->modal_dialog = sequence_properties;
+		ctx->state->modal_dialog = SequencePropertiesEditor{
+			bounds.x + spacing_medium, 
+			y + project_label_height
+		};
 	}
 	if (should_show_tooltip(*ctx->state, properties_id)) {
 		tooltip(
@@ -385,7 +388,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
-		"Abs. Pitch:",
+		"Absolute Pitch:",
 		SDL_Point{bounds.x + spacing_medium, y},
 		ctx->theme->fg
 	));
