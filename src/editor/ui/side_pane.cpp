@@ -83,11 +83,19 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		.dst_rect = properties_bounds,
 	});
 
-	bool properties_clicked = button(ctx, UNIQUE_ID, properties_bounds);
+	ID properties_id = UNIQUE_ID;
+	bool properties_clicked = button(ctx, properties_id, properties_bounds);
 	if (properties_clicked) {
 		ctx->state->modal_dialog = sequence_properties;
 	}
-	if (ctx)
+	if (should_show_tooltip(*ctx->state, properties_id)) {
+		tooltip(
+			ctx, 
+			properties_bounds.x + properties_bounds.w / 2,
+			properties_bounds.y + properties_bounds.h + spacing_small,
+			"Properties"
+		);
+	}
 
 	y += project_label_height + spacing_medium;
 
