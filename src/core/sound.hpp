@@ -28,7 +28,7 @@ std::string_view voice_type_name(VoiceType type);
 struct Envelope {
 	static constexpr std::uint8_t max_length = std::numeric_limits<std::uint8_t>::max(); 
 
-	std::vector<std::uint8_t> values{100, 100, 100, 100, 100};
+	std::vector<std::uint8_t> values{};
 	std::uint8_t loop_point = 0;
 
 	std::uint8_t sample(int samples_per_sec, int pressed_time, std::uint8_t def) const;
@@ -38,9 +38,11 @@ struct Voice {
 	VoiceType type{};
 	// NOTE: properties are not mutually exclusive to avoid them being discarded when switching type
 	// duty_cycle holds the pulse wave duty cycle, as a percent.
-	std::uint8_t duty_cycle = 50;
 	std::uint8_t volume = 100;
 	Envelope volume_envelope{};
+	std::uint8_t duty_cycle = 50;
+	std::int8_t pitch_shift = 0;
+	Envelope pitch_envelope{};
 
 	SampleInt sample(float freq, int samples_per_sec, int pressed_time) const;
 };

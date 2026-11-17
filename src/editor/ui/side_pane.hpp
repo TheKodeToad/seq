@@ -15,6 +15,7 @@ private:
 	enum class ActiveEditor {
 		none,
 		volume_envelope,
+		pitch_envelope,
 	};
 
 	void toggle_active_editor(ActiveEditor editor);

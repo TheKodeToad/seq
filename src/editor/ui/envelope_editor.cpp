@@ -148,9 +148,12 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 
 		Envelope modified = envelope;
 		modified.values.resize(column_count, values_filler);
-		if (modified.loop_point >= modified.values.size()) {
+		if (
+			modified.loop_point >= modified.values.size()
+			|| modified.loop_point == envelope.values.size() - 1
+		) {
 			modified.loop_point = modified.values.size() - 1;
-		}
+		}	
 		result = modified;
 	}
 

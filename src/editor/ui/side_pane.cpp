@@ -29,6 +29,31 @@ static ResID voice_type_icon(VoiceType type) {
 	assert(false && "invalid VoiceType encountered");
 }
 
+constexpr int envelope_toggle_size = 24;
+
+static bool envelope_toggle(Context *ctx, ID id, SDL_Rect bounds, bool active) {
+	ResID icon = active ? ResID::icon_set_envelope_done : ResID::icon_set_envelope;
+	ctx->draw(DrawTexture{
+		.texture = ctx->inst->texture(icon),
+		.src_rect = {},
+		.dst_rect = bounds,
+	});
+	bool result = button(ctx, id, bounds);
+	if (should_show_tooltip(*ctx->state, id)) {
+		std::string_view text = active ? "Done" : "Set Envelope...";
+		tooltip(
+			ctx,
+			bounds.x + bounds.w / 2,
+			bounds.y + bounds.h + spacing_base,
+			text
+		);
+	}
+
+	return result;
+}
+
+constexpr int envelope_editor_height = 160;
+
 void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	constexpr int padding = spacing_base * 2;
 	int y = bounds.y + spacing_base * 2;
@@ -242,20 +267,12 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	y += ctx->font_height(ctx->ui_font_normal) + spacing_base;
 
-	const auto volume_slider_id = UNIQUE_ID;
-	constexpr int volume_envelope_toggle_size = 24;
-	static const auto volume_envelope_toggle_id = UNIQUE_ID;
+	static const auto volume_slider_id = UNIQUE_ID;
 	SDL_Rect volume_bounds{
 		bounds.x + padding,
 		y,
-		bounds.w - volume_envelope_toggle_size - padding * 2 - spacing_base,
+		bounds.w - envelope_toggle_size - padding * 2 - spacing_base,
 		button_size_normal,
-	};
-	SDL_Rect volume_envelope_toggle_bounds{
-		volume_bounds.x + volume_bounds.w + spacing_base,
-		y + (volume_bounds.h - volume_envelope_toggle_size) / 2,
-		volume_envelope_toggle_size,
-		volume_envelope_toggle_size
 	};
 
 	int volume = slider(ctx, volume_slider_id, volume_bounds, channel.voice.volume, 1, 100, 5, "%");
@@ -265,30 +282,21 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		channel.update_voice(&ctx->inst->project(), new_voice);
 	}
 
-	ResID set_envelope_icon = _active_editor == ActiveEditor::volume_envelope ? ResID::icon_set_envelope_done : ResID::icon_set_envelope;
-	ctx->draw(DrawTexture{
-		.texture = ctx->inst->texture(set_envelope_icon),
-		.src_rect = {},
-		.dst_rect = volume_envelope_toggle_bounds,
-	});
-	bool volume_envelope_toggled = button(ctx, volume_envelope_toggle_id, volume_envelope_toggle_bounds);
-	if (volume_envelope_toggled) {
+	SDL_Rect volume_envelope_toggle_bounds{
+		volume_bounds.x + volume_bounds.w + spacing_base,
+		y + (volume_bounds.h - envelope_toggle_size) / 2,
+		envelope_toggle_size,
+		envelope_toggle_size
+	};
+	bool volume_envelope_toggle_pressed = envelope_toggle(ctx, UNIQUE_ID, volume_envelope_toggle_bounds, _active_editor == ActiveEditor::volume_envelope);
+	if (volume_envelope_toggle_pressed) {
 		toggle_active_editor(ActiveEditor::volume_envelope);
-	}
-	if (should_show_tooltip(*ctx->state, volume_envelope_toggle_id)) {
-		std::string_view text = _active_editor == ActiveEditor::volume_envelope ? "Done" : "Set Envelope...";
-		tooltip(
-			ctx,
-			volume_envelope_toggle_bounds.x + volume_envelope_toggle_bounds.w / 2,
-			volume_envelope_toggle_bounds.y + volume_envelope_toggle_bounds.h + spacing_base,
-			text
-		);
 	}
 
 	y += button_size_normal + spacing_base;
 
 	if (_active_editor == ActiveEditor::volume_envelope) {
-		SDL_Rect volume_envelope_bounds{bounds.x + padding, y, bounds.w - padding * 2, 160};
+		SDL_Rect volume_envelope_bounds{bounds.x + padding, y, bounds.w - padding * 2, envelope_editor_height};
 		auto new_envelope = _envelope.show(ctx, volume_envelope_bounds, channel.voice.volume_envelope);
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
@@ -323,6 +331,62 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 		y += button_size_normal + spacing_base * 2;
 	}
+
+	ctx->draw(ctx->make_text(
+		ctx->ui_font_normal,
+		"Abs. Pitch:",
+		SDL_Point{bounds.x + padding, y},
+		ctx->theme->fg
+	));
+
+	y += ctx->font_height(ctx->ui_font_normal) + spacing_base;
+
+	static const auto pitch_slider_id = UNIQUE_ID;
+	SDL_Rect pitch_bounds{bounds.x + padding, y, bounds.w - envelope_toggle_size - padding * 2, button_size_normal};
+	using PitchLimits = std::numeric_limits<decltype(channel.voice.pitch_shift)>;
+	int pitch = slider(
+		ctx, 
+		pitch_slider_id, 
+		pitch_bounds, 
+		channel.voice.pitch_shift, 
+		PitchLimits::min(), 
+		PitchLimits::max(), 
+		5, 
+		"hz"
+	);
+
+	// HACK: apply on release
+	if (ctx->state->active != pitch_slider_id && pitch != channel.voice.pitch_shift) {
+		Voice new_voice = channel.voice;
+		new_voice.pitch_shift = std::uint8_t(pitch);
+		channel.update_voice(&ctx->inst->project(), new_voice);
+	}
+
+	SDL_Rect pitch_envelope_toggle_bounds{
+		pitch_bounds.x + pitch_bounds.w + spacing_base,
+		y + (pitch_bounds.h - envelope_toggle_size) / 2,
+		envelope_toggle_size,
+		envelope_toggle_size
+	};
+	bool pitch_envelope_toggle_pressed = envelope_toggle(ctx, UNIQUE_ID, pitch_envelope_toggle_bounds, _active_editor == ActiveEditor::pitch_envelope);
+	if (pitch_envelope_toggle_pressed) {
+		toggle_active_editor(ActiveEditor::pitch_envelope);
+	}
+
+	y += button_size_normal + spacing_base * 2;
+
+	if (_active_editor == ActiveEditor::pitch_envelope) {
+		SDL_Rect pitch_envelope_bounds{bounds.x + padding, y, bounds.w - padding * 2, envelope_editor_height};
+		auto new_envelope = _envelope.show(ctx, pitch_envelope_bounds, channel.voice.pitch_envelope);
+		if (new_envelope.has_value()) {
+			Voice new_voice = channel.voice;
+			new_voice.pitch_envelope = new_envelope.value();
+			channel.update_voice(&ctx->inst->project(), new_voice);
+		}
+
+		y += pitch_envelope_bounds.h + spacing_base;
+	}
+	y += spacing_base;
 
 	bool delete_pressed = text_button(
 		ctx,

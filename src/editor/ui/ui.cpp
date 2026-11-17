@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include <SDL3/SDL.h>
+#include <fmt/format.h>
 
 #include "../editor.hpp"
 #include "../sdl_util.hpp"
@@ -276,7 +277,9 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 		} else {
 			int relative_mouse = ctx->mouse_pos.x - inner.x;
 			relative_mouse = std::clamp(relative_mouse, 0, inner.w - 1);
-			current = min + int((float(relative_mouse) / float(inner.w)) * float(max));
+			
+			float ratio = float(relative_mouse) / float(inner.w - 1);
+			current = min + int(ratio * float(max - min));
 		}
 	}
 
@@ -299,6 +302,9 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 	int font_height = ctx->font_height(ctx->ui_font_normal);
 
 	auto text = std::to_string(current);
+	if (min < 0 && current >= 0) {
+		text.insert(text.begin(), '+');
+	}
 	text += suffix;
 
 	int text_width = ctx->text_width(ctx->ui_font_normal, text);
