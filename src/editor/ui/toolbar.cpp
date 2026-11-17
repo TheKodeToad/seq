@@ -47,7 +47,7 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_v
 		tooltip(
 			ctx->ui,
 			bounds.x + bounds.w / 2,
-			bounds.y + bounds.h + spacing_base,
+			bounds.y + bounds.h + spacing_small,
 			tooltip_text
 		);
 	}
@@ -85,7 +85,7 @@ static bool toolbar_dropdown(ToolbarContext *ctx, ID id, bool enabled) {
 }
 
 static void toolbar_clock(ToolbarContext *ctx) {
-	ctx->x += spacing_base;
+	ctx->x += spacing_small;
 
 	std::string time = ctx->ui->inst->playhead_time();
 	SDL_Texture *texture = ctx->ui->inst->texture(ResID::icon_clock_digits);
@@ -123,11 +123,11 @@ static void toolbar_clock(ToolbarContext *ctx) {
 		ctx->x += dst_rect.w;
 	}
 
-	ctx->x += spacing_base;
+	ctx->x += spacing_small;
 }
 
 static void toolbar_waveform(ToolbarContext *ctx) {
-	ctx->x += spacing_base;
+	ctx->x += spacing_small;
 
 	int last_y = -1;
 	for (SampleInt sample : ctx->ui->inst->waveform()) {
@@ -152,25 +152,25 @@ static void toolbar_waveform(ToolbarContext *ctx) {
 		++ctx->x;
 	}
 
-	ctx->x += spacing_base;
+	ctx->x += spacing_small;
 }
 
 static void toolbar_separator(ToolbarContext *ctx) {
-	ctx->x += spacing_base;
+	ctx->x += spacing_small;
 
 	ctx->ui->draw(
 		DrawFilledRect{
 			SDL_Rect{
 				ctx->bounds.x + ctx->x,
-				ctx->bounds.y + spacing_base,
+				ctx->bounds.y + spacing_small,
 				1,
-				ctx->bounds.h - spacing_base * 2,
+				ctx->bounds.h - spacing_small * 2,
 			},
 			ctx->ui->theme->fg_faded,
 		}
 	);
 
-	ctx->x += spacing_base;
+	ctx->x += spacing_small;
 }
 
 static void recents_overlay(Context *ctx, SDL_Point pos) {
@@ -225,7 +225,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 		SDL_Rect bounds{
 			pos.x,
 			y,
-			index_col_width + filename_col_width + path_col_width + spacing_base * 4,
+			index_col_width + filename_col_width + path_col_width + spacing_small * 4,
 			button_size_normal,
 		};
 		hovering_any = hovering_any || SDL_PointInRect(&ctx->mouse_pos, &bounds);
@@ -234,7 +234,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 			ctx->ui_font_normal,
 			format_index(i),
 			SDL_Point{
-				bounds.x + spacing_base,
+				bounds.x + spacing_small,
 				bounds.y + (bounds.h - font_height) / 2,
 			},
 			ctx->theme->fg_faded
@@ -244,7 +244,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 			ctx->ui_font_normal,
 			platform::last_path_segment(path),
 			SDL_Point{
-				bounds.x + spacing_base * 2 + index_col_width,
+				bounds.x + spacing_small * 2 + index_col_width,
 				bounds.y + (bounds.h - font_height) / 2,
 			},
 			ctx->theme->fg
@@ -254,7 +254,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 			ctx->ui_font_normal,
 			path,
 			SDL_Point{
-				bounds.x + spacing_base * 3 + index_col_width + filename_col_width,
+				bounds.x + spacing_small * 3 + index_col_width + filename_col_width,
 				bounds.y + (bounds.h - font_height) / 2,
 			},
 			ctx->theme->fg_faded

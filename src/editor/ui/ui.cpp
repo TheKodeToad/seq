@@ -265,10 +265,10 @@ bool text_button(Context *ctx, ID id, SDL_Rect bounds, std::string_view text, bo
 
 int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, int step, std::string_view suffix) {
 	SDL_Rect inner{
-		bounds.x + spacing_base,
-		bounds.y + spacing_base,
-		bounds.w - spacing_base * 2,
-		bounds.h - spacing_base * 2,
+		bounds.x + spacing_small,
+		bounds.y + spacing_small,
+		bounds.w - spacing_small * 2,
+		bounds.h - spacing_small * 2,
 	};
 
 	if (ctx->state->active == id) {
@@ -349,17 +349,17 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 
 	ctx->draw(DrawTexture{
 		.texture = icon,
-		.dst_rect = {spacing_base * 2 + bounds.x, bounds.y + (bounds.h - icon_size) / 2, icon_size, icon_size},
+		.dst_rect = {spacing_medium + bounds.x, bounds.y + (bounds.h - icon_size) / 2, icon_size, icon_size},
 	});
 
-	int x_offset = spacing_base * 2 + icon_size + spacing_base * 2;
+	int x_offset = spacing_medium + icon_size + spacing_medium;
 
 	int ui_font_l_height = ctx->font_height(ctx->ui_font_large);
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,
 		title,
-		SDL_Point{bounds.x + x_offset, bounds.y + spacing_base * 2},
+		SDL_Point{bounds.x + x_offset, bounds.y + spacing_medium},
 		ctx->theme->fg
 	));
 
@@ -368,7 +368,7 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 		description,
 		SDL_Point{
 			bounds.x + x_offset,
-			bounds.y + spacing_base * 2 + ui_font_l_height,
+			bounds.y + spacing_medium + ui_font_l_height,
 		},
 		ctx->theme->fg
 	));
@@ -417,17 +417,17 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 	int font_height = ctx->font_height(ctx->ui_font_normal);
 	int text_width = ctx->text_width(ctx->ui_font_normal, text);
 
-	int tooltip_width = text_width + spacing_base * 2;
+	int tooltip_width = text_width + spacing_small * 2;
 	SDL_Rect tooltip_bounds{
 		center_x - tooltip_width / 2,
 		y,
 		tooltip_width,
-		font_height + spacing_base * 2
+		font_height + spacing_small * 2
 	};
 	tooltip_bounds.x = std::clamp(
 		tooltip_bounds.x,
-		ctx->screen_bounds.x + spacing_base,
-		ctx->screen_bounds.x + ctx->screen_bounds.w - tooltip_bounds.w - spacing_base
+		ctx->screen_bounds.x + spacing_small,
+		ctx->screen_bounds.x + ctx->screen_bounds.w - tooltip_bounds.w - spacing_small
 	);
 
 	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->theme->button_hover});
@@ -435,7 +435,7 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 	ctx->draw_on_top(ctx->make_text(
 		ctx->ui_font_normal,
 		text,
-		SDL_Point{int(tooltip_bounds.x + spacing_base), int(tooltip_bounds.y + spacing_base)},
+		SDL_Point{int(tooltip_bounds.x + spacing_small), int(tooltip_bounds.y + spacing_small)},
 		ctx->theme->fg
 	));
 }

@@ -117,7 +117,9 @@ private:
 	std::vector<SDL_Rect> _clips;
 };
 
-constexpr int spacing_base = 4;
+constexpr int spacing_small = 4;
+constexpr int spacing_medium = 8;
+constexpr int spacing_large = 12;
 constexpr int button_size_normal = 28;
 
 // Context provides a context for displaying UI elements.

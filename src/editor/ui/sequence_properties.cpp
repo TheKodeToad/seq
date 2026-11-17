@@ -19,7 +19,7 @@ void sequence_properties(Context *ctx) {
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large, 
 		"Sequence Properties",
-		SDL_Point{dialog_bounds.x + spacing_base, dialog_bounds.y + spacing_base},
+		SDL_Point{dialog_bounds.x + spacing_medium, dialog_bounds.y + spacing_medium},
 		ctx->theme->fg
 	));
 

@@ -23,7 +23,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	_animated_scroll_x = step_anim(_animated_scroll_x, _target_scroll_x, ctx->delta_time);
 
 	int scroll_x = int(_animated_scroll_x);
-	int graph_x = bounds.x + spacing_base - scroll_x;
+	int graph_x = bounds.x + spacing_small - scroll_x;
 
 	ID grip_id = UNIQUE_ID;
 	bool grip_was_active = ctx->state->active == grip_id;
@@ -33,9 +33,9 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 
 	SDL_Rect graph_bounds{
 		graph_x,
-		bounds.y + spacing_base,
+		bounds.y + spacing_small,
 		int(column_count * scale),
-		bounds.h - spacing_base * 2 - markers_height
+		bounds.h - spacing_small * 2 - markers_height
 	};
 
 	if (SDL_PointInRect(&ctx->mouse_pos, &bounds)) {
@@ -43,7 +43,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	}
 	_target_scroll_x = std::max(_target_scroll_x, 0);
 	if (ctx->state->active != grip_id) {
-		int max_scroll = std::max(graph_bounds.w + grip_width - bounds.w + spacing_base, 0);
+		int max_scroll = std::max(graph_bounds.w + grip_width - bounds.w + spacing_small, 0);
 		_target_scroll_x = std::min(_target_scroll_x, max_scroll);
 	}
 
