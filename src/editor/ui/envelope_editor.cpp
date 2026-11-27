@@ -43,7 +43,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	}
 	_target_scroll_x = std::max(_target_scroll_x, 0);
 	if (ctx->state->active != grip_id) {
-		int max_scroll = std::max(graph_bounds.w + grip_size - bounds.w + spacing_small, 0);
+		int max_scroll = std::max(graph_bounds.w + spacing_small, 0);
 		_target_scroll_x = std::min(_target_scroll_x, max_scroll);
 	}
 
