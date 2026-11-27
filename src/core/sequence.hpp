@@ -39,7 +39,7 @@ std::string_view sequence_write_error_string(SequenceWriteError err);
 struct SequenceHeader {
 	std::uint16_t version_major;
 
-	std::uint16_t bpm;
+	std::uint16_t tempo;
 
 	struct Channel {
 		Voice voice;

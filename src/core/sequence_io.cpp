@@ -67,8 +67,8 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 		return misc::err(unsupported_version);
 	}
 
-	auto bpm = misc::read_little_endian<std::uint16_t>(file);
-	if (!bpm.is_ok()) {
+	auto tempo = misc::read_little_endian<std::uint16_t>(file);
+	if (!tempo.is_ok()) {
 		return misc::err(file.eof() ? invalid_header : io);
 	}
 
@@ -148,7 +148,7 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 
 	return SequenceHeader{
 		.version_major = 0,
-		.bpm = bpm.value(),
+		.tempo = tempo.value(),
 		.channels = std::move(channels)
 	};
 }
@@ -204,7 +204,7 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 		return misc::err(io);
 	}
 
-	if (!misc::write_little_endian<std::uint16_t>(file, header.bpm)) {
+	if (!misc::write_little_endian<std::uint16_t>(file, header.tempo)) {
 		return misc::err(io);
 	}
 

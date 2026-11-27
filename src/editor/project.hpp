@@ -17,6 +17,10 @@ namespace seq::editor {
 class Project;
 class ProjectChannel;
 
+struct ProjectProperties {
+	int tempo = 480;
+};
+
 // Project represents a project's content as well as the in-editor state.
 class Project {
 public:
@@ -70,14 +74,22 @@ public:
 	// redo reapplies the last undone change to the project.
 	void redo();
 
-	int bpm = 480;
+	const ProjectProperties &props() {
+		return _props; 
+	}
+
+	ProjectProperties &props_untracked() {
+		return _props; 
+	}
+
+	void update_props(ProjectProperties props);
 
 	int samples_per_beat(int samples_per_second) const {
-		return samples_per_second * 60 / bpm;
+		return samples_per_second * 60 / _props.tempo;
 	}
 
 	int millis_per_beat() const {
-		return 60'000 / bpm;
+		return 60'000 / _props.tempo;
 	}
 
 	std::span<ProjectChannel> channels();
@@ -117,6 +129,8 @@ private:
 	std::filesystem::path _temp_path;
 	// NOTE: using this to avoid constant copies of the filename
 	std::u8string _filename;
+
+	ProjectProperties _props;
 
 	bool _pristine = true;
 	std::vector<Action> _history;

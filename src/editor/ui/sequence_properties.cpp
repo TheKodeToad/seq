@@ -1,5 +1,6 @@
 #include <cassert>
 #include <string_view>
+#include <utility>
 
 #include <SDL3/SDL.h>
 
@@ -60,11 +61,13 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 void SequencePropertiesEditor::load(Context *ctx) {
 	assert(!_loaded);
 	_loaded = true;
-	_tempo = ctx->inst->project().bpm;
+	_tempo = ctx->inst->project().props().tempo;
 }
 
 void SequencePropertiesEditor::save(Context *ctx) {
-	ctx->inst->project().bpm = _tempo;
+	ProjectProperties new_props = ctx->inst->project().props();
+	new_props.tempo = _tempo;
+	ctx->inst->project().update_props(std::move(new_props));
 }
 
 bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {
