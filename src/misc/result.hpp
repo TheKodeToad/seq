@@ -16,6 +16,7 @@ inline ErrMarker<T> err(T val) {
 
 // Result represents a success or error value.
 // Unlike std::expected, * and -> are not supported.
+// FIXME: add specialisation with void rather than using Unit
 template <typename TValue, typename TErr>
 class [[nodiscard]] Result {
 public:

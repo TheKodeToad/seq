@@ -28,14 +28,14 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	ID grip_id = UNIQUE_ID;
 	bool grip_was_active = ctx->state->active == grip_id;
 	std::size_t column_count = grip_was_active
-		? std::size_t((ctx->mouse_pos.x - graph_x) / scale)
+		? std::size_t(std::max(0, (ctx->mouse_pos.x - graph_x) / scale))
 		: envelope.values.size();
 
 	SDL_Rect graph_bounds{
 		graph_x,
 		bounds.y + spacing_small,
 		int(column_count * scale),
-		bounds.h - spacing_small * 2 - markers_height
+		bounds.h - spacing_small * 2 - markers_height,
 	};
 
 	if (SDL_PointInRect(&ctx->mouse_pos, &bounds)) {
@@ -89,7 +89,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 			graph_bounds.x + int(i) * scale,
 			graph_bounds.y,
 			scale,
-			graph_bounds.h
+			graph_bounds.h,
 		};
 
 		bool hovered = (ctx->state->hovered == graph_id || ctx->state->active == graph_id)
@@ -120,7 +120,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 		graph_bounds.x + scale * int(column_count),
 		graph_bounds.y,
 		grip_size,
-		graph_bounds.h
+		graph_bounds.h,
 	};
 
 	ctx->draw(DrawTexture{
@@ -153,7 +153,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 			|| modified.loop_point == envelope.values.size() - 1
 		) {
 			modified.loop_point = modified.values.size() - 1;
-		}	
+		}
 		result = modified;
 	}
 
@@ -170,7 +170,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 
 	std::uint8_t loop_point = envelope.loop_point;
 	if (ctx->state->active == markers_id || markers_was_active) {
-		auto new_loop_point = int((ctx->mouse_pos.x - markers_bounds.x) / scale);
+		auto new_loop_point = (ctx->mouse_pos.x - markers_bounds.x) / scale;
 		new_loop_point = std::clamp(new_loop_point, 0, int(column_count - 1));
 
 		loop_point = std::uint8_t(new_loop_point);
