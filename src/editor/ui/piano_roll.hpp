@@ -83,6 +83,7 @@ private:
 	int _target_x_scroll = _x_scroll;
 	int _target_y_scroll = _y_scroll;
 
+	bool _should_play_preview_key = false;
 	bool _playing_preview_key = false;
 	KeyIndex _preview_key{0};
 
