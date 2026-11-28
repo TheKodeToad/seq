@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cstdint>
 #include <cstring>
+#include <fmt/base.h>
 #include <fstream>
 
 #include "sequence.hpp"
@@ -13,7 +14,7 @@ namespace seq {
 constexpr auto sequence_header_magic = "seq\0"sv;
 
 constexpr std::uint16_t sequence_current_version_major = 0;
-constexpr std::uint16_t sequence_current_version_minor = 3;
+constexpr std::uint16_t sequence_current_version_minor = 4;
 
 std::string_view sequence_read_error_string(SequenceReadError err) {
 	using enum SequenceReadError;
@@ -39,6 +40,8 @@ std::string_view sequence_read_error_string(SequenceReadError err) {
 		return "invalid_event_type"sv;
 	case invalid_event_data:
 		return "invalid_event_data"sv;
+	case events_exceed_length:
+		return "events_exceed_length"sv;
 	case end_of_events:
 		return "end_of_events"sv;
 	}
@@ -52,6 +55,8 @@ std::string_view sequence_write_error_string(SequenceWriteError err) {
 	switch (err) {
 	case io:
 		return "I/O error"sv;
+	case invalid_length:
+		return "invalid_length"sv;
 	case too_few_channels:
 		return "too_few_channels"sv;
 	case too_many_channels:
@@ -104,10 +109,18 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 		return misc::err(file.eof() ? invalid_header : io);
 	}
 
-	// leave some room for some more stuff
-	file.seekg(62, std::ios::cur);
-	if (file.fail()) {
-		return misc::err(io);
+	auto length = misc::read_little_endian<std::uint32_t>(file);
+	if (!length.is_ok()) {
+		return misc::err(file.eof() ? invalid_header : io);
+	}
+
+	if (minor_version < 4) {
+		// leave some room for some more stuff
+		// (we only did this before version 4)
+		file.seekg(58, std::ios::cur);
+		if (file.fail()) {
+			return misc::err(io);
+		}
 	}
 
 	auto channel_count = misc::read_little_endian<std::uint8_t>(file);
@@ -177,6 +190,7 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 	return SequenceHeader{
 		.version_major = 0,
 		.tempo = tempo.value(),
+		.length = length.value(),
 		.channels = std::move(channels),
 	};
 }
@@ -257,11 +271,13 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 		return misc::err(io);
 	}
 
-	if (!misc::write_little_endian<std::uint16_t>(file, header.tempo)) {
+	ok = misc::write_little_endian<std::uint16_t>(file, header.tempo);
+	if (!ok) {
 		return misc::err(io);
 	}
 
-	if (!misc::write(file, std::array<const char, 62>{})) {
+	ok = misc::write_little_endian<std::uint32_t>(file, header.length);
+	if (!ok) {
 		return misc::err(io);
 	}
 
@@ -333,7 +349,7 @@ static misc::Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std
 
 		return SequenceEvent{
 			.channel_idx = 0,
-			.payload = SequenceEvent::make_payload<SequenceEvent::rest>(duration.value())
+			.payload = SequenceEvent::make_payload<SequenceEvent::rest>(duration.value()),
 		};
 	}
 	case SequenceEvent::note: {
@@ -350,7 +366,7 @@ static misc::Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std
 			.payload = SequenceEvent::make_payload<SequenceEvent::note>(
 				key.value(),
 				duration.value()
-			)
+			),
 		};
 	}
 	default:

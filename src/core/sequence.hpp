@@ -22,6 +22,8 @@ enum class SequenceReadError {
 	invalid_channel_data,
 	invalid_event_type,
 	invalid_event_data,
+	// FIXME: only used in editor Project, maybe there's a better way of handling this...
+	events_exceed_length,
 	end_of_events,
 };
 
@@ -29,6 +31,7 @@ std::string_view sequence_read_error_string(SequenceReadError err);
 
 enum class SequenceWriteError {
 	io,
+	invalid_length,
 	too_few_channels,
 	too_many_channels,
 	envelope_too_large,
@@ -40,6 +43,7 @@ struct SequenceHeader {
 	std::uint16_t version_major;
 
 	std::uint16_t tempo;
+	std::uint32_t length;
 
 	struct Channel {
 		Voice voice;

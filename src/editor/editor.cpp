@@ -800,6 +800,10 @@ void Instance::tick_playhead() {
 	if (_playhead_sub > beat_rate) {
 		++_playhead;
 		_playhead_sub = 0;
+		if (_playhead >= int(project().length())) {
+			_playhead = int(project().length()) - 1;
+			_playing = false;
+		}
 
 		play_notes_at_playhead(*this);
 	}

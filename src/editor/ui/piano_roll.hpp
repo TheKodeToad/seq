@@ -55,7 +55,7 @@ private:
 
 	SDL_Point grid_pos_cell(SDL_Point pos) const;
 
-	void clamp_selection();
+	void clamp_selection(int max_col);
 
 	template <typename T>
 	void for_each_col(SDL_Rect bounds, const T &func) const;
@@ -64,7 +64,7 @@ private:
 	void for_each_row(SDL_Rect bounds, const T &func) const;
 
 	template <typename T>
-	void for_each_note_col(SDL_Rect bounds, const T &func) const;
+	void for_each_note_col(SDL_Rect bounds, int project_length, const T &func) const;
 
 	void replace_preview_key(ChannelState &channel, KeyIndex key);
 
@@ -85,6 +85,9 @@ private:
 
 	bool _playing_preview_key = false;
 	KeyIndex _preview_key{0};
+
+	bool _resizing_grid = false;
+	int _grid_width = 0;
 
 	bool _seeking = false;
 

@@ -92,6 +92,12 @@ public:
 		return 60'000 / _props.tempo;
 	}
 
+	std::size_t length() const { 
+		return _length;
+	}
+
+	void set_length(std::size_t length);
+
 	std::span<ProjectChannel> channels();
 
 	std::span<const ProjectChannel> channels() const;
@@ -137,6 +143,7 @@ private:
 	std::size_t _next_action = 0;
 	std::size_t _last_save = 0;
 
+	std::size_t _length = 100;
 	std::vector<ProjectChannel> _channels;
 	std::size_t _active_channel_idx = 0;
 };
@@ -144,7 +151,7 @@ private:
 // ProjectChannel represents a channel in a project, as well as the in-editor state.
 class ProjectChannel {
 public:
-	ProjectChannel();
+	ProjectChannel(std::size_t length);
 
 	Voice voice{VoiceType::pulse};
 	bool muted = false;
@@ -155,11 +162,9 @@ public:
 	static constexpr int max_column_notes = 16;
 	using Column = std::array<SequenceNote, max_column_notes>;
 
-	std::size_t column_count() const;
+	const Column &notes_starting_at(std::size_t col) const;
 
-	Column notes_starting_at(std::size_t col) const;
-
-	std::vector<Column> notes_starting_in_range(std::size_t start, std::size_t count) const;
+	std::span<const Column> notes_starting_in_range(std::size_t start, std::size_t count) const;
 
 	bool create_note(Project *project, std::size_t start_col, SequenceNote note);
 
@@ -212,11 +217,13 @@ public:
 	}
 
 private:
-	void translate_region(SDL_Rect source, SDL_Point target, bool clone);
+	friend Project;
+
+	void resize(std::size_t length);
 
 	std::size_t index_within(const Project &project) const;
 
-	void trim();
+	void translate_region(SDL_Rect source, SDL_Point target, bool clone);
 
 	std::vector<Column> _grid;
 };

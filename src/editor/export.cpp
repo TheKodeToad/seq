@@ -16,13 +16,6 @@ std::vector<SampleInt> export_samples(const Project &project, int samples_per_se
 	std::vector<ChannelState> states;
 	states.resize(project.channels().size());
 
-	std::size_t max_col_count = 0;
-	for (const ProjectChannel &channel : project.channels()) {
-		if (channel.column_count() > max_col_count) {
-			max_col_count = channel.column_count();
-		}
-	}
-
 	auto play_beat = [&]() {
 		for (int sample_count = 0; sample_count < samples_per_beat; ++sample_count) {
 			SampleInt sample = 0;
@@ -36,13 +29,9 @@ std::vector<SampleInt> export_samples(const Project &project, int samples_per_se
 		}
 	};
 
-	for (std::size_t col = 0; col < max_col_count; ++col) {
+	for (std::size_t col = 0; col < project.length(); ++col) {
 		for (std::size_t channel_idx = 0; channel_idx < project.channels().size(); ++channel_idx) {
 			const ProjectChannel &channel = project.channels()[channel_idx];
-			if (col >= channel.column_count()) {
-				continue;
-			}
-
 			ChannelState &state = states[channel_idx];
 
 			for (const SequenceNote &note : channel.notes_starting_at(col)) {
