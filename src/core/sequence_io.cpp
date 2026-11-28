@@ -155,7 +155,7 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 			if (!pitch_envelope.is_ok()) {
 				return misc::err(pitch_envelope.error());
 			}
-			voice.volume_envelope = std::move(pitch_envelope.value());
+			voice.pitch_envelope = std::move(pitch_envelope.value());
 		}
 
 		if (!misc::contains(all_voice_types, type.value())) {
@@ -171,7 +171,7 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 			voice.duty_cycle = duty_cycle.value();
 		}
 
-		channels.push_back(SequenceHeader::Channel{.voice = voice});
+		channels.push_back(SequenceHeader::Channel{.voice = std::move(voice)});
 	}
 
 	return SequenceHeader{

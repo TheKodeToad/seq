@@ -309,13 +309,13 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 		return misc::err(header_result.error());
 	}
 
-	const SequenceHeader &header = header_result.value();
+	SequenceHeader &header = header_result.value();
 	result._props = ProjectProperties{
 		.tempo = header.tempo,
 	};
 
-	for (const auto &channel : header.channels) {
-		result.create_channel_untracked().voice = channel.voice;
+	for (auto &channel : header.channels) {
+		result.create_channel_untracked().voice = std::move(channel.voice);
 	}
 
 	std::size_t col = 0;
