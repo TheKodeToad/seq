@@ -555,6 +555,10 @@ SDL_Texture *Instance::texture(ResID res) const {
 }
 
 static void play_notes_at_playhead(Instance &inst) {
+	if (std::size_t(inst.playhead()) >= inst.project().length()) {
+		return;
+	}
+
 	int beat_rate = inst.project().samples_per_beat(samples_per_second);
 
 	for (ProjectChannel &channel : inst.project().channels()) {
@@ -794,16 +798,19 @@ void Instance::tick_playhead() {
 	if (!playing()) {
 		return;
 	}
+	if (_playhead >= int(project().length())) {
+		_playhead = 0;
+		_playhead_sub = 0;
+		play_notes_at_playhead(*this);
+		return;
+	}
+
 	++_playhead_sub;
 
 	int beat_rate = _project.samples_per_beat(samples_per_second);
 	if (_playhead_sub > beat_rate) {
 		++_playhead;
 		_playhead_sub = 0;
-		if (_playhead >= int(project().length())) {
-			_playhead = int(project().length()) - 1;
-			_playing = false;
-		}
 
 		play_notes_at_playhead(*this);
 	}
