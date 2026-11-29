@@ -33,6 +33,27 @@ struct UpdateProjectProps {
 	}
 };
 
+struct UpdateProjectLength {
+	std::size_t old_length;
+	std::size_t new_length;
+	std::vector<std::vector<ProjectChannel::Column>> removed_cols;
+
+	void apply(Project *project) const {
+		project->set_length_untracked(new_length);
+	}
+
+	void rollback(Project *project) const {
+		project->set_length_untracked(old_length);
+		if (old_length > new_length) {
+			assert(removed_cols.size() == project->channels().size());
+			for (std::size_t i = 0; i < removed_cols.size(); ++i) {
+				ProjectChannel &channel = project->channels()[i];
+				channel.overwrite_columns_untracked(new_length, removed_cols[i]);
+			}
+		}
+	}
+};
+
 struct CreateChannel {
 	std::size_t idx;
 
@@ -255,6 +276,7 @@ struct ClearRegion {
 
 using AnyAction = std::variant<
 	UpdateProjectProps,
+	UpdateProjectLength,
 	CreateChannel,
 	DeleteChannel,
 	CreateNote,
@@ -322,7 +344,7 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 	result._props = ProjectProperties{
 		.tempo = header.tempo,
 	};
-	result.set_length(std::max<std::uint32_t>(1, header.length));
+	result.set_length_untracked(std::max<std::uint32_t>(1, header.length));
 
 	for (auto &channel : header.channels) {
 		result.create_channel_untracked().voice = std::move(channel.voice);
@@ -347,7 +369,7 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 			if (col >= result.length()) {
 				// TODO: remove this at some point when all files are migrated (this software only exists on my PC at the time of writing)
 				if (header.length == 0) {
-					result.set_length(col + 1);
+					result.set_length_untracked(col + 1);
 				} else {
 					return misc::err(events_exceed_length);
 				}
@@ -514,6 +536,26 @@ void Project::update_props(ProjectProperties props) {
 }
 
 void Project::set_length(std::size_t length) {
+	std::size_t old_length = _length;
+	std::vector<std::vector<ProjectChannel::Column>> removed_cols;	
+	if (length < old_length) {
+		removed_cols.reserve(_channels.size());
+		for (std::size_t i = 0; i < _channels.size(); ++i) {
+			auto range = _channels[i].notes_starting_in_range(length, old_length - length);
+			removed_cols.emplace_back(range.begin(), range.end());
+		}
+	}
+
+	push_action(UpdateProjectLength{
+		.old_length = old_length,
+		.new_length = length,
+		.removed_cols = std::move(removed_cols),
+	});
+
+	set_length_untracked(length);
+}
+
+void Project::set_length_untracked(std::size_t length) {
 	for (auto &channel : _channels) {
 		channel.resize(length);
 	}
@@ -722,7 +764,7 @@ void ProjectChannel::overwrite_column_untracked(std::size_t col, Column notes) {
 	_grid[col] = notes;
 }
 
-void ProjectChannel::overwrite_columns_untracked(std::size_t start, std::span<Column> notes) {
+void ProjectChannel::overwrite_columns_untracked(std::size_t start, std::span<const Column> notes) {
 	for (std::size_t col = 0; col < notes.size(); ++col) {
 		overwrite_column_untracked(start + col, notes[col]);
 	}

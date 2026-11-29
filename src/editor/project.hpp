@@ -98,6 +98,8 @@ public:
 
 	void set_length(std::size_t length);
 
+	void set_length_untracked(std::size_t length);
+
 	std::span<ProjectChannel> channels();
 
 	std::span<const ProjectChannel> channels() const;
@@ -184,7 +186,7 @@ public:
 
 	void overwrite_column_untracked(std::size_t col, Column notes);
 
-	void overwrite_columns_untracked(std::size_t start, std::span<Column> notes);
+	void overwrite_columns_untracked(std::size_t start, std::span<const Column> notes);
 
 	void move_region(Project *project, SDL_Rect source, SDL_Point target);
 
