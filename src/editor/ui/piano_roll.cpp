@@ -214,7 +214,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 
 	if (_resizing_grid) {
 		_grid_width = (_x_scroll + (ctx->mouse_pos.x - bounds.x)) / _x_scale;
-		_grid_width = std::max(_grid_width, 0);
+		_grid_width = std::max(_grid_width, 1);
 
 		if (!ctx->button_held(SDL_BUTTON_LEFT)) {
 			_resizing_grid = false;

@@ -145,7 +145,7 @@ private:
 	std::size_t _next_action = 0;
 	std::size_t _last_save = 0;
 
-	std::size_t _length = 100;
+	std::size_t _length = 64;
 	std::vector<ProjectChannel> _channels;
 	std::size_t _active_channel_idx = 0;
 };
