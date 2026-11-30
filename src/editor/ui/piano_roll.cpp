@@ -564,22 +564,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 
 	ProjectChannel &channel = ctx->inst->project().active_channel();
 
-	int available_width = int(_x_scale * _grid_width) - _x_scroll;
-
-	// resize line
-	int resize_x = bounds.x + available_width;
-
-	SDL_Rect resize_zone = piano_roll_resize_zone(bounds, available_width);
-	bool hovering_resize_zone = SDL_PointInRect(&ctx->mouse_pos, &resize_zone) || _resizing_grid;
-	if (hovering_resize_zone) {
-		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
-	}
-
-	int resize_width = hovering_resize_zone ? 4 : 2;
-	ctx->draw(DrawFilledRect{
-		SDL_Rect{resize_x - resize_width / 2, bounds.y, resize_width, bounds.h},
-		ctx->theme->fg,
-	});
+	int available_width = _x_scale * _grid_width - _x_scroll;
 
 	// playhead line
 
@@ -608,6 +593,21 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 		line_color.a /= 2;
 		draw_playhead(float(seek_col), line_color);
 	}
+
+	// resize line
+	int resize_x = bounds.x + available_width;
+
+	SDL_Rect resize_zone = piano_roll_resize_zone(bounds, available_width);
+	bool hovering_resize_zone = SDL_PointInRect(&ctx->mouse_pos, &resize_zone) || _resizing_grid;
+	if (hovering_resize_zone) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
+	}
+
+	int resize_width = hovering_resize_zone ? 4 : 2;
+	ctx->draw(DrawFilledRect{
+		SDL_Rect{resize_x - resize_width / 2, bounds.y, resize_width, bounds.h},
+		ctx->theme->fg,
+	});
 
 	// selection
 
