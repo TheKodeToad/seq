@@ -17,6 +17,7 @@
 namespace seq::editor::ui {
 constexpr int piano_roll_keys_width = 40;
 constexpr int piano_roll_header_height = button_size_small;
+constexpr SDL_Color piano_roll_note_color{80, 80, 255, 255};
 
 static SDL_Rect piano_roll_header_bounds(SDL_Rect bounds) {
 	return SDL_Rect{
@@ -487,6 +488,8 @@ void PianoRoll::render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds
 	ctx->push_clip(bounds);
 	misc::ScopeGuard auto_pop_clip{[&] { ctx->pop_clip(); }};
 
+	ProjectChannel &channel = ctx->inst->project().active_channel();
+
 	for_each_row(bounds, [&](int y, int row) {
 		if (!valid_key_index(row)) {
 			return;
@@ -518,6 +521,19 @@ void PianoRoll::render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds
 
 		bool hovered = (SDL_PointInRect(&ctx->mouse_pos, &outer_bounds) || _playing_preview_key)
 			&& ctx->mouse_pos.y >= key_rect.y && ctx->mouse_pos.y < key_rect.y + key_rect.h;
+
+		if (channel.state.key_playing(key_idx)) {
+			SDL_Color faded_note_color{
+				piano_roll_note_color.r,
+				piano_roll_note_color.g,
+				piano_roll_note_color.b,
+				std::uint8_t(piano_roll_note_color.a * 0.7),
+			};
+			ctx->draw(DrawFilledRect{
+				key_rect,
+				faded_note_color,
+			});
+		}
 
 		SDL_Color key_bg_color;
 		if (key.is_sharp()) {
@@ -822,7 +838,6 @@ void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active,
 	bounds.w -= 1;
 	bounds.h -= 1;
 
-	constexpr SDL_Color note_color{80, 80, 255, 255};
 	constexpr SDL_Color handle_color{50, 50, 255, 255};
 	constexpr SDL_Color active_color{255, 255, 255, 255};
 
@@ -868,7 +883,7 @@ void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active,
 	if (active) {
 		ctx->draw(DrawStrokedRect{bounds, active_color});
 	}
-	ctx->draw(DrawFilledRect{bounds, note_color});
+	ctx->draw(DrawFilledRect{bounds, piano_roll_note_color});
 }
 
 SDL_Rect PianoRoll::note_bounds(SDL_Rect grid_bounds, int col, int row, int width) const {

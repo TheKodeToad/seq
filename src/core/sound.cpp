@@ -162,6 +162,15 @@ bool ChannelState::any_playing() const {
 
 	return false;
 }
+bool ChannelState::key_playing(KeyIndex key) const {
+	for (std::size_t i = 0; i < _key_state_count; ++i) {
+		if (_key_states[i].key == key) {
+			return should_play(_key_states[i]);
+		}
+	}
+
+	return false;
+}
 
 bool ChannelState::should_play(const KeyState &state) const {
 	if (state.duration == 0) {

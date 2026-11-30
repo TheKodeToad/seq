@@ -801,6 +801,9 @@ void Instance::tick_playhead() {
 	if (_playhead >= int(project().length())) {
 		_playhead = 0;
 		_playhead_sub = 0;
+		for (ProjectChannel &channel : _project.channels()) {
+			channel.state.release_all();
+		}
 		play_notes_at_playhead(*this);
 		return;
 	}

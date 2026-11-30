@@ -59,6 +59,8 @@ public:
 
 	bool any_playing() const;
 
+	bool key_playing(KeyIndex key) const;
+
 private:
 	struct KeyState {
 		KeyIndex key;
