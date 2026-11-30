@@ -55,7 +55,14 @@ static bool envelope_toggle(Context *ctx, ID id, SDL_Rect bounds, bool active) {
 constexpr int envelope_editor_height = 160;
 
 void SidePane::show(Context *ctx, SDL_Rect bounds) {
-	int y = bounds.y + spacing_medium;
+	SDL_Rect inner_bounds{
+		bounds.x + spacing_medium,
+		bounds.y + spacing_medium,
+		bounds.w - spacing_medium * 2,
+		bounds.h - spacing_medium * 2,
+	};
+
+	int y = 0;
 
 	int project_label_height = std::max(ctx->font_height(ctx->ui_font_large), button_size_medium);
 
@@ -64,16 +71,16 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		ctx->ui_font_large,
 		project_name,
 		SDL_Point{
-			bounds.x + spacing_medium, 
-			y + (project_label_height - ctx->font_height(ctx->ui_font_large)) / 2,
+			inner_bounds.x,
+			inner_bounds.y + y + (project_label_height - ctx->font_height(ctx->ui_font_large)) / 2,
 		},
 		ctx->theme->fg
 	));
 	int project_name_width = ctx->text_width(ctx->ui_font_large, project_name);
 
 	SDL_Rect properties_bounds{
-		bounds.x + spacing_medium + project_name_width + spacing_small,
-		y + (project_label_height - button_size_medium) / 2,
+		inner_bounds.x + project_name_width + spacing_small,
+		inner_bounds.y + y + (project_label_height - button_size_medium) / 2,
 		button_size_medium,
 		button_size_medium,
 	};
@@ -87,13 +94,13 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	bool properties_clicked = button(ctx, properties_id, properties_bounds);
 	if (properties_clicked) {
 		ctx->state->modal_dialog = SequencePropertiesEditor{
-			bounds.x + spacing_medium, 
+			inner_bounds.x,
 			y + project_label_height
 		};
 	}
 	if (should_show_tooltip(*ctx->state, properties_id)) {
 		tooltip(
-			ctx, 
+			ctx,
 			properties_bounds.x + properties_bounds.w / 2,
 			properties_bounds.y + properties_bounds.h + spacing_small,
 			"Properties"
@@ -104,9 +111,9 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	ctx->draw(DrawFilledRect{
 		.rect = SDL_Rect{
-			bounds.x + spacing_medium,
-			y,
-			bounds.w - spacing_medium * 2,
+			inner_bounds.x,
+			inner_bounds.y + y,
+			inner_bounds.w,
 			1,
 		},
 		.color = ctx->theme->fg_faded,
@@ -117,7 +124,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,
 		"Channels",
-		SDL_Point{bounds.x + spacing_medium, y},
+		SDL_Point{inner_bounds.x, inner_bounds.y + y},
 		ctx->theme->fg
 	));
 
@@ -128,9 +135,9 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	for (std::size_t i = 0; i < project.channels().size(); ++i) {
 		SDL_Rect channel_bounds{
-			bounds.x + spacing_medium,
-			y,
-			bounds.w - spacing_medium * 2,
+			inner_bounds.x,
+			inner_bounds.y + y,
+			inner_bounds.w,
 			button_size_large,
 		};
 
@@ -159,8 +166,8 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		SDL_Rect mute_bounds{
 			channel_bounds.x + channel_bounds.w - button_size_medium - mute_offset,
 			channel_bounds.y + mute_offset,
-			button_size_medium ,
-			button_size_medium ,
+			button_size_medium,
+			button_size_medium,
 		};
 
 		SDL_Texture *mute_icon = ctx->inst->texture(
@@ -195,7 +202,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			std::move(text),
 			SDL_Point{
 				channel_bounds.x + channel_bounds.h + spacing_small,
-				y + (channel_bounds.h - ui_font_height) / 2,
+				inner_bounds.y + y + (channel_bounds.h - ui_font_height) / 2,
 			},
 			ctx->theme->fg
 		));
@@ -223,9 +230,9 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		ctx,
 		UNIQUE_ID,
 		SDL_Rect{
-			bounds.x + spacing_medium,
-			y,
-			bounds.w - spacing_medium * 2,
+			inner_bounds.x,
+			inner_bounds.y + y,
+			inner_bounds.w,
 			button_size_medium,
 		},
 		"New Channel",
@@ -241,9 +248,9 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	ctx->draw(DrawFilledRect{
 		.rect = SDL_Rect{
-			bounds.x + spacing_medium,
-			y,
-			bounds.w - spacing_medium * 2,
+			inner_bounds.x,
+			inner_bounds.y + y,
+			inner_bounds.w,
 			1,
 		},
 		.color = ctx->theme->fg_faded,
@@ -254,7 +261,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,
 		"Selected Channel",
-		SDL_Point{bounds.x + spacing_medium, y},
+		SDL_Point{inner_bounds.x, inner_bounds.y + y},
 		ctx->theme->fg
 	));
 
@@ -265,18 +272,23 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
 		"Voice:",
-		SDL_Point{bounds.x + spacing_medium, y},
+		SDL_Point{inner_bounds.x, inner_bounds.y + y},
 		ctx->theme->fg
 	));
 
 	y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
 
-	int voice_button_x = bounds.x + spacing_medium;
+	int voice_button_x = 0;
 	for (VoiceType type : all_voice_types) {
 		ID id = UNIQUE_ID;
 		id.discrim = int(type);
 
-		SDL_Rect button_bounds{voice_button_x, y, button_size_large, button_size_large};
+		SDL_Rect button_bounds{
+			inner_bounds.x + voice_button_x,
+			inner_bounds.y + y,
+			button_size_large,
+			button_size_large,
+		};
 
 		if (channel.voice.type == type) {
 			ctx->draw(DrawStrokedRect{
@@ -315,7 +327,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
 		"Volume:",
-		SDL_Point{int(bounds.x + spacing_medium), y},
+		SDL_Point{inner_bounds.x, inner_bounds.y + y},
 		ctx->theme->fg
 	));
 
@@ -323,9 +335,9 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	ID volume_slider_id = UNIQUE_ID;
 	SDL_Rect volume_bounds{
-		bounds.x + spacing_medium,
-		y,
-		bounds.w - button_size_medium - spacing_medium * 2 - spacing_small,
+		inner_bounds.x,
+		inner_bounds.y + y,
+		inner_bounds.w - button_size_medium - spacing_small,
 		button_size_medium,
 	};
 
@@ -338,9 +350,9 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	SDL_Rect volume_envelope_toggle_bounds{
 		volume_bounds.x + volume_bounds.w + spacing_small,
-		y + (volume_bounds.h - button_size_medium) / 2,
+		inner_bounds.y + y + (volume_bounds.h - button_size_medium) / 2,
 		button_size_medium,
-		button_size_medium
+		button_size_medium,
 	};
 	bool volume_envelope_toggle_pressed = envelope_toggle(ctx, UNIQUE_ID, volume_envelope_toggle_bounds, _active_editor == ActiveEditor::volume_envelope);
 	if (volume_envelope_toggle_pressed) {
@@ -350,7 +362,12 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	y += button_size_medium + spacing_small;
 
 	if (_active_editor == ActiveEditor::volume_envelope) {
-		SDL_Rect volume_envelope_bounds{bounds.x + spacing_medium, y, bounds.w - spacing_medium * 2, envelope_editor_height};
+		SDL_Rect volume_envelope_bounds{
+			inner_bounds.x,
+			inner_bounds.y + y,
+			inner_bounds.w,
+			envelope_editor_height,
+		};
 		auto new_envelope = _envelope.show(ctx, volume_envelope_bounds, channel.voice.volume_envelope);
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
@@ -366,14 +383,19 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		ctx->draw(ctx->make_text(
 			ctx->ui_font_normal,
 			"Duty Cycle:",
-			SDL_Point{bounds.x + spacing_medium, y},
+			SDL_Point{inner_bounds.x, inner_bounds.y + y},
 			ctx->theme->fg
 		));
 
 		y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
 
 		ID duty_cycle_slider_id = UNIQUE_ID;
-		SDL_Rect duty_cycle_bounds{bounds.x + spacing_medium, y, bounds.w - spacing_medium * 2, button_size_medium};
+		SDL_Rect duty_cycle_bounds{
+			inner_bounds.x,
+			inner_bounds.y + y,
+			inner_bounds.w,
+			button_size_medium,
+		};
 		int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, 5, "%");
 
 		// HACK: apply on release
@@ -389,38 +411,43 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
 		"Absolute Pitch:",
-		SDL_Point{bounds.x + spacing_medium, y},
+		SDL_Point{inner_bounds.x, inner_bounds.y + y},
 		ctx->theme->fg
 	));
 
 	y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
 
 	ID pitch_slider_id = UNIQUE_ID;
-	SDL_Rect pitch_bounds{bounds.x + spacing_medium, y, bounds.w - button_size_medium - spacing_medium * 2, button_size_medium};
+	SDL_Rect pitch_bounds{
+		inner_bounds.x,
+		inner_bounds.y + y,
+		inner_bounds.w - button_size_medium - spacing_small,
+		button_size_medium,
+	};
 	using PitchLimits = std::numeric_limits<decltype(channel.voice.pitch_shift)>;
 	int pitch = slider(
-		ctx, 
-		pitch_slider_id, 
-		pitch_bounds, 
-		channel.voice.pitch_shift, 
-		PitchLimits::min(), 
-		PitchLimits::max(), 
-		5, 
+		ctx,
+		pitch_slider_id,
+		pitch_bounds,
+		channel.voice.pitch_shift,
+		PitchLimits::min(),
+		PitchLimits::max(),
+		5,
 		"hz"
 	);
 
 	// HACK: apply on release
 	if (ctx->state->active != pitch_slider_id && pitch != channel.voice.pitch_shift) {
 		Voice new_voice = channel.voice;
-		new_voice.pitch_shift = std::uint8_t(pitch);
+		new_voice.pitch_shift = std::int8_t(pitch);
 		channel.update_voice(&ctx->inst->project(), new_voice);
 	}
 
 	SDL_Rect pitch_envelope_toggle_bounds{
 		pitch_bounds.x + pitch_bounds.w + spacing_small,
-		y + (pitch_bounds.h - button_size_medium) / 2,
+		inner_bounds.y + y + (pitch_bounds.h - button_size_medium) / 2,
 		button_size_medium,
-		button_size_medium
+		button_size_medium,
 	};
 	bool pitch_envelope_toggle_pressed = envelope_toggle(ctx, UNIQUE_ID, pitch_envelope_toggle_bounds, _active_editor == ActiveEditor::pitch_envelope);
 	if (pitch_envelope_toggle_pressed) {
@@ -430,7 +457,12 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	y += button_size_medium + spacing_medium;
 
 	if (_active_editor == ActiveEditor::pitch_envelope) {
-		SDL_Rect pitch_envelope_bounds{bounds.x + spacing_medium, y, bounds.w - spacing_medium * 2, envelope_editor_height};
+		SDL_Rect pitch_envelope_bounds{
+			inner_bounds.x,
+			inner_bounds.y + y,
+			inner_bounds.w,
+			envelope_editor_height,
+		};
 		auto new_envelope = _envelope.show(ctx, pitch_envelope_bounds, channel.voice.pitch_envelope);
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
@@ -447,8 +479,8 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		ctx,
 		UNIQUE_ID,
 		SDL_Rect{
-			bounds.x + spacing_medium,
-			y,
+			inner_bounds.x,
+			inner_bounds.y + y,
 			text_button_width(ctx, delete_text),
 			button_size_medium,
 		},
