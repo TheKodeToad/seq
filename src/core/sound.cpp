@@ -54,7 +54,7 @@ std::uint8_t Envelope::sample(int samples_per_sec, int pressed_time, std::uint8_
 		return def;
 	}
 
-	int counter = pressed_time / (samples_per_sec / 20);
+	int counter = pressed_time / (samples_per_sec / 60);
 	if (counter >= int(values.size())) {
 		if (loop_point >= values.size() - 1) {
 			return values[loop_point];
