@@ -34,7 +34,7 @@ static ResID voice_type_icon(VoiceType type) {
 static bool envelope_toggle(Context *ctx, ID id, SDL_Rect bounds, bool active) {
 	ResID icon = active ? ResID::icon_set_envelope_done : ResID::icon_set_envelope;
 	ctx->draw(DrawTexture{
-		.texture = ctx->inst->texture(icon),
+		.texture = ctx->prg->texture(icon),
 		.src_rect = {},
 		.dst_rect = bounds,
 	});
@@ -66,7 +66,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	int project_label_height = std::max(ctx->font_height(ctx->ui_font_large), button_size_medium);
 
-	std::string_view project_name = ctx->inst->project().display_filename_without_extension();
+	std::string_view project_name = ctx->prg->project().display_filename_without_extension();
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,
 		project_name,
@@ -86,7 +86,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	};
 
 	ctx->draw(DrawTexture{
-		.texture = ctx->inst->texture(ResID::icon_properties),
+		.texture = ctx->prg->texture(ResID::icon_properties),
 		.dst_rect = properties_bounds,
 	});
 
@@ -130,7 +130,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	y += ctx->font_height(ctx->ui_font_large) + spacing_small;
 
-	Project &project = ctx->inst->project();
+	Project &project = ctx->prg->project();
 	int ui_font_height = ctx->font_height(ctx->ui_font_normal);
 
 	for (std::size_t i = 0; i < project.channels().size(); ++i) {
@@ -150,7 +150,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			});
 		}
 
-		SDL_Texture *channel_icon = ctx->inst->texture(voice_type_icon(channel.voice.type));
+		SDL_Texture *channel_icon = ctx->prg->texture(voice_type_icon(channel.voice.type));
 		ctx->draw(DrawTexture{
 			.texture = channel_icon,
 			.dst_rect = SDL_Rect{
@@ -170,7 +170,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			button_size_medium,
 		};
 
-		SDL_Texture *mute_icon = ctx->inst->texture(
+		SDL_Texture *mute_icon = ctx->prg->texture(
 			channel.muted
 				? ResID::icon_channel_muted
 				: ResID::icon_channel_unmuted
@@ -267,7 +267,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	y += ctx->font_height(ctx->ui_font_large) + spacing_small;
 
-	ProjectChannel &channel = ctx->inst->project().active_channel();
+	ProjectChannel &channel = ctx->prg->project().active_channel();
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
@@ -297,7 +297,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			});
 		}
 
-		SDL_Texture *texture = ctx->inst->texture(voice_type_icon(type));
+		SDL_Texture *texture = ctx->prg->texture(voice_type_icon(type));
 		ctx->draw(DrawTexture{
 			.texture = texture,
 			.dst_rect = button_bounds,
@@ -308,7 +308,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (pressed && channel.voice.type != type) {
 			Voice new_voice = channel.voice;
 			new_voice.type = type;
-			channel.update_voice(&ctx->inst->project(), new_voice);
+			channel.update_voice(&ctx->prg->project(), new_voice);
 		}
 		if (should_show_tooltip(*ctx->state, id)) {
 			tooltip(
@@ -345,7 +345,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	if (ctx->state->active != volume_slider_id && volume != channel.voice.volume) {
 		Voice new_voice = channel.voice;
 		new_voice.volume = std::uint8_t(volume);
-		channel.update_voice(&ctx->inst->project(), new_voice);
+		channel.update_voice(&ctx->prg->project(), new_voice);
 	}
 
 	SDL_Rect volume_envelope_toggle_bounds{
@@ -372,7 +372,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
 			new_voice.volume_envelope = new_envelope.value();
-			channel.update_voice(&ctx->inst->project(), new_voice);
+			channel.update_voice(&ctx->prg->project(), new_voice);
 		}
 
 		y += volume_envelope_bounds.h + spacing_small;
@@ -402,7 +402,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (ctx->state->active != duty_cycle_slider_id && duty_cycle != channel.voice.duty_cycle) {
 			Voice new_voice = channel.voice;
 			new_voice.duty_cycle = std::uint8_t(duty_cycle);
-			channel.update_voice(&ctx->inst->project(), new_voice);
+			channel.update_voice(&ctx->prg->project(), new_voice);
 		}
 
 		y += button_size_medium + spacing_medium;
@@ -440,7 +440,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	if (ctx->state->active != pitch_slider_id && pitch != channel.voice.pitch_shift) {
 		Voice new_voice = channel.voice;
 		new_voice.pitch_shift = std::int8_t(pitch);
-		channel.update_voice(&ctx->inst->project(), new_voice);
+		channel.update_voice(&ctx->prg->project(), new_voice);
 	}
 
 	SDL_Rect pitch_envelope_toggle_bounds{
@@ -467,7 +467,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
 			new_voice.pitch_envelope = new_envelope.value();
-			channel.update_voice(&ctx->inst->project(), new_voice);
+			channel.update_voice(&ctx->prg->project(), new_voice);
 		}
 
 		y += pitch_envelope_bounds.h + spacing_small;
@@ -489,7 +489,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		ButtonPalette::danger(*ctx->theme)
 	);
 	if (delete_pressed) {
-		ctx->inst->project().delete_channel(project.active_channel_index());
+		ctx->prg->project().delete_channel(project.active_channel_index());
 	}
 
 	ctx->draw(DrawFilledRect{

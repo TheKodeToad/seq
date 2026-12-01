@@ -124,7 +124,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	};
 
 	ctx->draw(DrawTexture{
-		.texture = ctx->inst->texture(ResID::icon_resize_horizontal),
+		.texture = ctx->prg->texture(ResID::icon_resize_horizontal),
 		.src_rect = {},
 		.dst_rect = {
 			grip_bounds.x,
@@ -177,7 +177,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	}
 
 	ctx->draw(DrawTexture{
-		.texture = ctx->inst->texture(ResID::icon_envelope_restart_point),
+		.texture = ctx->prg->texture(ResID::icon_envelope_restart_point),
 		.src_rect = {},
 		.dst_rect = SDL_Rect{
 			markers_bounds.x + loop_point * scale + (scale - markers_height) / 2,

@@ -61,13 +61,13 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 void SequencePropertiesEditor::load(Context *ctx) {
 	assert(!_loaded);
 	_loaded = true;
-	_tempo = ctx->inst->project().props().tempo;
+	_tempo = ctx->prg->project().props().tempo;
 }
 
 void SequencePropertiesEditor::save(Context *ctx) {
-	ProjectProperties new_props = ctx->inst->project().props();
+	ProjectProperties new_props = ctx->prg->project().props();
 	new_props.tempo = _tempo;
-	ctx->inst->project().update_props(std::move(new_props));
+	ctx->prg->project().update_props(std::move(new_props));
 }
 
 bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {

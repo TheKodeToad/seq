@@ -39,12 +39,6 @@ public:
 
 	int exec(int argc, char **argv);
 
-	misc::Result<Instance *, std::string> spawn_instance();
-
-	// try_spawn_instance attemps to spawn an instance of the program, and returns it if successful.
-	// Otherwise, nullptr is returned and a message box is shown.
-	Instance *try_spawn_instance();
-
 	const ui::Theme &theme() const {
 		return _theme;
 	}
@@ -60,41 +54,6 @@ public:
 	SDL_Cursor *system_cursor(SDL_SystemCursor cursor) {
 		return _system_cursors[cursor].get();
 	}
-
-private:
-	std::pair<Instance *, bool> find_instance(std::uint64_t id);
-
-	std::vector<std::unique_ptr<Instance>> _instances;
-	ui::Theme _theme;
-	Config _config;
-	std::filesystem::path _config_path;
-	bool _config_dirty = false;
-	std::uint64_t _last_config_change = 0;
-	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> _system_cursors;
-	std::vector<TTF_Font *> _ui_font_by_size;
-};
-
-// Instance represents an instance (i.e. window) of the editor program.
-class Instance {
-public:
-	Instance() = default;
-
-	Instance(const Instance &) = delete;
-
-	Instance(Instance &&) = delete;
-
-	Instance &operator=(const Instance &);
-
-	Instance &operator=(Instance &&) noexcept;
-
-	misc::Result<misc::Unit, std::string> init(const Program &prg);
-
-	void save_state(Program *prg) const;
-
-	// render processes the frame, and returns false if the instance should be closed.
-	bool render(Program *prg);
-
-	void handle_event(Program *prg, SDL_Event event);
 
 	SDL_Window *window() const {
 		return _window.get();
@@ -146,7 +105,7 @@ public:
 
 	void replace_project(Project project);
 
-	void open_project(Program *prg, std::filesystem::path file_path);
+	void open_project(std::filesystem::path file_path);
 
 	ChannelState preview_channel;
 
@@ -161,6 +120,16 @@ public:
 	void trigger_export();
 
 private:
+	enum class FilePickerAction {
+		open_project,
+		save_project,
+		export_project,
+	};
+
+	bool render();
+
+	void handle_event(SDL_Event event);
+
 	void show_ui(ui::Context *ctx);
 
 	void handle_shortcuts(ui::Context *ctx);
@@ -173,19 +142,23 @@ private:
 
 	void handle_save();
 
-	void handle_load(Program *prg, std::filesystem::path path);
-
-	enum class FilePickerAction {
-		open_project,
-		save_project,
-		export_project,
-	};
+	void handle_load(std::filesystem::path path);
 
 	void show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save);
 
-	void handle_file_picker(Program *prg);
+	void handle_file_picker();
+
+	void save_state();
 
 	void update_title() const;
+
+	ui::Theme _theme;
+	Config _config;
+	std::filesystem::path _config_path;
+	bool _config_dirty = false;
+	std::uint64_t _last_config_change = 0;
+	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> _system_cursors;
+	std::vector<TTF_Font *> _ui_font_by_size;
 
 	UniqueSDLPtr<SDL_Window> _window;
 	UniqueSDLPtr<SDL_Renderer> _renderer;

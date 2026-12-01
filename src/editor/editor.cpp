@@ -22,6 +22,9 @@
 #include "ui/ui.hpp"
 
 namespace seq::editor {
+constexpr int samples_per_second = 44'100;
+constexpr int buffer_size = samples_per_second / 10;
+
 static void report_internal_error(std::string_view message) {
 	std::string formatted_msg = fmt::format("An internal error occured:\n{}", message);
 	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Oh Dear", formatted_msg.c_str(), nullptr);
@@ -72,8 +75,6 @@ static int main_impl(int argc, char **argv) {
 }
 
 misc::Result<misc::Unit, std::string> Program::init() {
-	_instances.reserve(128);
-
 	auto config_base = seq::platform::config_base();
 	if (!config_base.has_value()) {
 		return misc::err(fmt::format("could not find application data folder"));
@@ -104,158 +105,18 @@ misc::Result<misc::Unit, std::string> Program::init() {
 		_system_cursors[i].reset(cursor);
 	}
 
-	auto instance_result = spawn_instance();
-	if (!instance_result.is_ok()) {
-		return misc::err(fmt::format("failed to spawn initial instance: {}", instance_result.error()));
-	}
-
-	return misc::Unit{};
-}
-
-int Program::exec(int, char **) {
-	auto auto_config_save = [this] {
-		_config_dirty = false;
-		if (!_config.save(_config_path)) {
-			report_internal_error("Automatic config save failed");
-		}
-	};
-
-	while (!_instances.empty()) {
-		if (_config_dirty && SDL_GetTicks() >= _last_config_change + 1000) {
-			fmt::println("Automatically saving config from timer");
-			auto_config_save();
-		}
-
-		SDL_Event event;
-		while (SDL_PollEvent(&event)) {
-			switch (event.type) {
-			// global
-			case SDL_EVENT_QUIT:
-				for (auto &inst : _instances) {
-					inst->handle_event(this, event);
-				}
-				break;
-			// per-window
-			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-			case SDL_EVENT_MOUSE_MOTION:
-			case SDL_EVENT_MOUSE_WHEEL:
-			case SDL_EVENT_MOUSE_BUTTON_UP:
-			case SDL_EVENT_MOUSE_BUTTON_DOWN:
-			case SDL_EVENT_KEY_DOWN:
-			case SDL_EVENT_KEY_UP:
-			case SDL_EVENT_DROP_FILE: {
-				auto [inst, found_inst] = find_instance(event.window.windowID);
-				if (found_inst) {
-					inst->handle_event(this, event);
-				}
-				break;
-			}
-			default:
-				break;
-			}
-		}
-
-		for (std::size_t i = _instances.size(); i-- > 0;) {
-			auto &inst = _instances[i];
-			bool keep = inst->render(this);
-			if (!keep) {
-				// swap and pop removal
-				if (_instances.size() == 1) {
-					inst->save_state(this);
-				}
-				inst = std::move(_instances.back());
-				_instances.pop_back();
-			}
-		}
-	}
-
-	if (_config_dirty) {
-		fmt::println("Automatically saving config from quit");
-		auto_config_save();
-	}
-
-	return EXIT_SUCCESS;
-}
-
-misc::Result<Instance *, std::string> Program::spawn_instance() {
-	auto inst = std::make_unique<Instance>();
-
-	auto init_result = inst->init(*this);
-	if (!init_result.is_ok()) {
-		return misc::err(init_result.error());
-	}
-
-	return _instances.emplace_back(std::move(inst)).get();
-}
-
-Instance *Program::try_spawn_instance() {
-	auto result = spawn_instance();
-	if (!result.is_ok()) {
-		auto message = fmt::format("An internal error occured whilst creating a new window: {}", result.error());
-		report_internal_error(message);
-		return nullptr;
-	}
-
-	return result.value();
-}
-
-std::pair<Instance *, bool> Program::find_instance(std::uint64_t id) {
-	for (auto &inst : _instances) {
-		if (SDL_GetWindowID(inst->window()) == id) {
-			return {inst.get(), true};
-		}
-	}
-
-	return {nullptr, false};
-}
-
-Config &Program::update_config() {
-	_config_dirty = true;
-	_last_config_change = SDL_GetTicks();
-	return _config;
-}
-
-misc::Result<TTF_Font *, std::string> Program::ui_font(int size) {
-	if (size == 0) {
-		return misc::err(std::string{"invalid size: 0"});
-	}
-
-	if (_ui_font_by_size.size() < std::size_t(size)) {
-		_ui_font_by_size.resize(size);
-	}
-
-	auto &entry = _ui_font_by_size[std::size_t(size) - 1];
-	if (entry != nullptr) {
-		return entry;
-	}
-
-	auto font_content = ResData::get(ResID::font_ui).content;
-	TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, float(size));
-	if (font == nullptr) {
-		return misc::err(std::string{SDL_GetError()});
-	}
-
-	entry = font;
-	return font;
-}
-
-constexpr int samples_per_second = 44'100;
-constexpr int buffer_size = samples_per_second / 10;
-
-misc::Result<misc::Unit, std::string> Instance::init(const Program &prg) {
 	SDL_Window *window = nullptr;
 	SDL_Renderer *renderer = nullptr;
 
 	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-	if (prg.config().window_maximized) {
+	if (_config.window_maximized) {
 		flags |= SDL_WINDOW_MAXIMIZED;
 	}
 
 	bool ok = SDL_CreateWindowAndRenderer(
 		"seq",
-		prg.config().window_width,
-		prg.config().window_height,
+		_config.window_width,
+		_config.window_height,
 		flags,
 		&window,
 		&renderer
@@ -314,32 +175,71 @@ misc::Result<misc::Unit, std::string> Instance::init(const Program &prg) {
 	return misc::Unit{};
 }
 
-void Instance::save_state(Program *prg) const {
-	bool maximized = (SDL_GetWindowFlags(window()) & SDL_WINDOW_MAXIMIZED) != 0;
-	if (maximized) {
-		if (!prg->config().window_maximized) {
-			prg->update_config().window_maximized = true;
+int Program::exec(int, char **) {
+	auto auto_config_save = [this] {
+		_config_dirty = false;
+		if (!_config.save(_config_path)) {
+			report_internal_error("Automatic config save failed");
 		}
-	} else {
-		int w{}, h{};
-		SDL_GetWindowSize(window(), &w, &h);
+	};
 
-		if (
-			prg->config().window_maximized
-			|| prg->config().window_width != w
-			|| prg->config().window_height != h
-		) {
-			auto &conf = prg->update_config();
-			conf.window_maximized = false;
-			conf.window_width = w;
-			conf.window_height = h;
+	while (true) {
+		if (_config_dirty && SDL_GetTicks() >= _last_config_change + 1000) {
+			fmt::println("Automatically saving config from timer");
+			auto_config_save();
+		}
+
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			handle_event(event);
+		}
+
+		if (!render()) {
+			break;
 		}
 	}
+
+	if (_config_dirty) {
+		fmt::println("Automatically saving config from quit");
+		auto_config_save();
+	}
+
+	return EXIT_SUCCESS;
+}
+
+Config &Program::update_config() {
+	_config_dirty = true;
+	_last_config_change = SDL_GetTicks();
+	return _config;
+}
+
+misc::Result<TTF_Font *, std::string> Program::ui_font(int size) {
+	if (size == 0) {
+		return misc::err(std::string{"invalid size: 0"});
+	}
+
+	if (_ui_font_by_size.size() < std::size_t(size)) {
+		_ui_font_by_size.resize(size);
+	}
+
+	auto &entry = _ui_font_by_size[std::size_t(size) - 1];
+	if (entry != nullptr) {
+		return entry;
+	}
+
+	auto font_content = ResData::get(ResID::font_ui).content;
+	TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, float(size));
+	if (font == nullptr) {
+		return misc::err(std::string{SDL_GetError()});
+	}
+
+	entry = font;
+	return font;
 }
 
 static void unsaved_modal(ui::Context *ctx) {
-	if (!ctx->inst->project().has_unsaved_changes()) {
-		ctx->inst->request_close();
+	if (!ctx->prg->project().has_unsaved_changes()) {
+		ctx->prg->request_close();
 		return;
 	}
 
@@ -355,7 +255,7 @@ static void unsaved_modal(ui::Context *ctx) {
 		"Unsaved Changes",
 		"The current sequence has unsaved changes.\nWould you like to save them before closing?",
 		{"Cancel", "Don't Save", "Save"},
-		ctx->inst->texture(ResID::icon_message_box_warning)
+		ctx->prg->texture(ResID::icon_message_box_warning)
 	);
 	switch (selected) {
 	default:
@@ -365,16 +265,16 @@ static void unsaved_modal(ui::Context *ctx) {
 		ctx->state->modal_dialog = nullptr;
 		break;
 	case 2:
-		ctx->inst->replace_project(Project{});
-		ctx->inst->request_close();
+		ctx->prg->replace_project(Project{});
+		ctx->prg->request_close();
 		break;
 	case 3:
-		ctx->inst->trigger_save();
+		ctx->prg->trigger_save();
 		break;
 	}
 }
 
-bool Instance::render(Program *prg) {
+bool Program::render() {
 	if (_close_requested) {
 		if (_project.has_unsaved_changes()) {
 			_close_requested = false;
@@ -393,7 +293,7 @@ bool Instance::render(Program *prg) {
 	_last_timestamp = pre_frame_ns;
 
 	update_sound();
-	handle_file_picker(prg);
+	handle_file_picker();
 
 	SDL_Point mouse_pos = _mouse_pos;
 	if (_mouse_left) {
@@ -404,12 +304,12 @@ bool Instance::render(Program *prg) {
 
 	float scale = SDL_GetWindowDisplayScale(window());
 
-	auto ui_font_normal = prg->ui_font(int(11 * scale));
+	auto ui_font_normal = ui_font(int(11 * scale));
 	if (!ui_font_normal.is_ok()) {
 		throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
 	}
 
-	auto ui_font_large = prg->ui_font(int(14 * scale));
+	auto ui_font_large = ui_font(int(14 * scale));
 	if (!ui_font_normal.is_ok()) {
 		throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
 	}
@@ -420,8 +320,7 @@ bool Instance::render(Program *prg) {
 
 	ui::Context ctx{
 		.state = &_ui_state,
-		.prg = prg,
-		.inst = this,
+		.prg = this,
 		.draw_buf = &_ui_draw_buf,
 		.delta_time = delta_time,
 		.held_buttons = _held_buttons,
@@ -433,7 +332,7 @@ bool Instance::render(Program *prg) {
 		.mouse_wheel_motion = _mouse_wheel_motion,
 		.scale = scale,
 		.screen_bounds = SDL_Rect{0, 0, int(float(screen_w) / scale), int(float(screen_h) / scale)},
-		.theme = &prg->theme(),
+		.theme = &theme(),
 		.ui_font_normal = ui_font_normal.value(),
 		.ui_font_large = ui_font_large.value(),
 		.cursor_out = &chosen_cursor,
@@ -450,7 +349,7 @@ bool Instance::render(Program *prg) {
 	_ui_draw_buf.present(renderer(), scale);
 
 	if ((SDL_GetWindowFlags(window()) & SDL_WINDOW_MOUSE_FOCUS) != 0) {
-		SDL_SetCursor(prg->system_cursor(chosen_cursor));
+		SDL_SetCursor(system_cursor(chosen_cursor));
 	}
 
 	SDL_SetRenderDrawColor(renderer(), 255, 255, 255, 255);
@@ -492,7 +391,7 @@ bool Instance::render(Program *prg) {
 	return true;
 }
 
-void Instance::handle_event(Program *prg, SDL_Event event) {
+void Program::handle_event(SDL_Event event) {
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
 	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -530,17 +429,7 @@ void Instance::handle_event(Program *prg, SDL_Event event) {
 		std::string_view data_view = event.drop.data;
 		std::filesystem::path path{misc::char_to_u8_string_view(data_view)};
 
-		if (!project().pristine()) {
-			Instance *new_instance = prg->try_spawn_instance();
-			if (new_instance == nullptr) {
-				// NOTE: we've already shown an error, there's nothing good we can do
-				return;
-			}
-
-			new_instance->handle_load(prg, std::move(path));
-		} else {
-			handle_load(prg, std::move(path));
-		}
+		handle_load(std::move(path));
 		break;
 	}
 	default:
@@ -548,21 +437,21 @@ void Instance::handle_event(Program *prg, SDL_Event event) {
 	}
 }
 
-SDL_Texture *Instance::texture(ResID res) const {
+SDL_Texture *Program::texture(ResID res) const {
 	SDL_Texture *result = _textures[std::size_t(res)].get();
 	assert(result != nullptr);
 	return result;
 }
 
-static void play_notes_at_playhead(Instance &inst) {
-	if (std::size_t(inst.playhead()) >= inst.project().length()) {
+static void play_notes_at_playhead(Program *prg) {
+	if (std::size_t(prg->playhead()) >= prg->project().length()) {
 		return;
 	}
 
-	int beat_rate = inst.project().samples_per_beat(samples_per_second);
+	int beat_rate = prg->project().samples_per_beat(samples_per_second);
 
-	for (ProjectChannel &channel : inst.project().channels()) {
-		for (auto note : channel.notes_starting_at(inst.playhead())) {
+	for (ProjectChannel &channel : prg->project().channels()) {
+		for (auto note : channel.notes_starting_at(prg->playhead())) {
 			if (note.duration == 0) {
 				continue;
 			}
@@ -572,12 +461,12 @@ static void play_notes_at_playhead(Instance &inst) {
 	}
 }
 
-void Instance::play() {
+void Program::play() {
 	_playing = true;
-	play_notes_at_playhead(*this);
+	play_notes_at_playhead(this);
 }
 
-void Instance::pause() {
+void Program::pause() {
 	_playing = false;
 	_playhead = _playhead_start;
 	_playhead_sub = 0;
@@ -587,12 +476,12 @@ void Instance::pause() {
 	}
 }
 
-float Instance::playhead_fractional() const {
+float Program::playhead_fractional() const {
 	float sub = float(_playhead_sub) / float(_project.samples_per_beat(samples_per_second));
 	return float(_playhead) + sub;
 }
 
-std::string Instance::playhead_time() const {
+std::string Program::playhead_time() const {
 	int time_millis = _playhead * _project.millis_per_beat();
 	time_millis += _playhead_sub * 1000 / samples_per_second;
 
@@ -605,7 +494,7 @@ std::string Instance::playhead_time() const {
 	return fmt::format("{:02}:{:02}:{:03}", mins, secs, millis);
 }
 
-void Instance::seek(int pos) {
+void Program::seek(int pos) {
 	_playhead = pos;
 	_playhead = std::max(_playhead, 0);
 	_playhead_start = _playhead;
@@ -615,11 +504,11 @@ void Instance::seek(int pos) {
 		for (ProjectChannel &channel : _project.channels()) {
 			channel.state.release_all();
 		}
-		play_notes_at_playhead(*this);
+		play_notes_at_playhead(this);
 	}
 }
 
-void Instance::replace_project(Project project) {
+void Program::replace_project(Project project) {
 	_project = std::move(project);
 	_project_was_unsaved = false;
 	update_title();
@@ -630,25 +519,15 @@ void Instance::replace_project(Project project) {
 	_playhead_sub = 0;
 }
 
-void Instance::open_project(Program *prg, std::filesystem::path file_path) {
-	if (!_project.pristine()) {
-		Instance *new_instance = prg->try_spawn_instance();
-		if (new_instance == nullptr) {
-			// NOTE: we've already shown an error, there's nothing good we can do
-			return;
-		}
-
-		new_instance->handle_load(prg, std::move(file_path));
-	} else {
-		handle_load(prg, std::move(file_path));
-	}
+void Program::open_project(std::filesystem::path file_path) {
+	handle_load(std::move(file_path));
 }
 
-void Instance::request_close() {
+void Program::request_close() {
 	_close_requested = true;
 }
 
-void Instance::trigger_open() {
+void Program::trigger_open() {
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({
 		{"seq Sequence File", "seq"},
 		{"All Files", "*"},
@@ -656,7 +535,7 @@ void Instance::trigger_open() {
 	show_file_picker(FilePickerAction::open_project, filters, false);
 }
 
-void Instance::trigger_save() {
+void Program::trigger_save() {
 	if (_project.path().empty()) {
 		trigger_save_as();
 	} else {
@@ -664,12 +543,12 @@ void Instance::trigger_save() {
 	}
 }
 
-void Instance::trigger_save_as() {
+void Program::trigger_save_as() {
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({{"seq Sequence File", "seq"}});
 	show_file_picker(FilePickerAction::save_project, filters, true);
 }
 
-void Instance::trigger_export() {
+void Program::trigger_export() {
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({
 		{"WAV Audio", "wav"},
 		{"All Files", "*"},
@@ -677,7 +556,7 @@ void Instance::trigger_export() {
 	show_file_picker(FilePickerAction::export_project, filters, true);
 }
 
-void Instance::show_ui(ui::Context *ctx) {
+void Program::show_ui(ui::Context *ctx) {
 	SDL_Rect bounds = ctx->screen_bounds;
 	_ui_state.hovered = ui::ID::null;
 
@@ -692,13 +571,13 @@ void Instance::show_ui(ui::Context *ctx) {
 		content_bounds.x,
 		content_bounds.y,
 		side_pane_width,
-		content_bounds.h
+		content_bounds.h,
 	};
 	SDL_Rect piano_roll_bounds{
 		content_bounds.x + side_pane_width,
 		content_bounds.y,
 		content_bounds.w - side_pane_width,
-		content_bounds.h
+		content_bounds.h,
 	};
 
 	ui::toolbar(ctx, toolbar_bounds);
@@ -713,7 +592,7 @@ void Instance::show_ui(ui::Context *ctx) {
 	}
 }
 
-void Instance::handle_shortcuts(ui::Context *ctx) {
+void Program::handle_shortcuts(ui::Context *ctx) {
 	if (ctx->key_pressed(SDL_SCANCODE_SPACE)) {
 		if (playing()) {
 			pause();
@@ -745,7 +624,7 @@ void Instance::handle_shortcuts(ui::Context *ctx) {
 	}
 }
 
-void Instance::update_sound() {
+void Program::update_sound() {
 	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
 	if (queued < 0) {
 		// FIXME: don't just ignore it you berk
@@ -794,7 +673,7 @@ void Instance::update_sound() {
 	}
 }
 
-void Instance::tick_playhead() {
+void Program::tick_playhead() {
 	if (!playing()) {
 		return;
 	}
@@ -804,7 +683,7 @@ void Instance::tick_playhead() {
 		for (ProjectChannel &channel : _project.channels()) {
 			channel.state.release_all();
 		}
-		play_notes_at_playhead(*this);
+		play_notes_at_playhead(this);
 		return;
 	}
 
@@ -815,11 +694,11 @@ void Instance::tick_playhead() {
 		++_playhead;
 		_playhead_sub = 0;
 
-		play_notes_at_playhead(*this);
+		play_notes_at_playhead(this);
 	}
 }
 
-void Instance::handle_save() {
+void Program::handle_save() {
 	auto result = _project.save();
 	_project_was_unsaved = false;
 	update_title();
@@ -831,7 +710,7 @@ void Instance::handle_save() {
 	}
 }
 
-void Instance::handle_load(Program *prg, std::filesystem::path path) {
+void Program::handle_load(std::filesystem::path path) {
 	auto result = Project::load(std::move(path));
 	if (!result.is_ok()) {
 		_ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
@@ -847,7 +726,7 @@ void Instance::handle_load(Program *prg, std::filesystem::path path) {
 				"Loading Failed",
 				fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
 				{"OK"},
-				ctx->inst->texture(ResID::icon_message_box_error)
+				ctx->prg->texture(ResID::icon_message_box_error)
 			);
 			if (button != 0) {
 				ctx->state->modal_dialog = nullptr;
@@ -856,11 +735,11 @@ void Instance::handle_load(Program *prg, std::filesystem::path path) {
 		return;
 	}
 
-	prg->update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
+	update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
 	replace_project(std::move(result.value()));
 }
 
-void Instance::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save) {
+void Program::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save) {
 	if (_file_picker_result != nullptr) {
 		return;
 	}
@@ -909,7 +788,7 @@ void Instance::show_file_picker(FilePickerAction action, std::span<const SDL_Dia
 	}
 }
 
-void Instance::handle_file_picker(Program *prg) {
+void Program::handle_file_picker() {
 	if (_file_picker_result == nullptr) {
 		return;
 	}
@@ -926,7 +805,7 @@ void Instance::handle_file_picker(Program *prg) {
 	auto result = std::move(_file_picker_result);
 	switch (result->action) {
 	case FilePickerAction::open_project:
-		open_project(prg, std::move(result->path.value()));
+		open_project(std::move(result->path.value()));
 		break;
 	case FilePickerAction::save_project: {
 		std::filesystem::path path = std::move(result->path.value());
@@ -954,7 +833,30 @@ void Instance::handle_file_picker(Program *prg) {
 	}
 }
 
-void Instance::update_title() const {
+void Program::save_state() {
+	bool maximized = (SDL_GetWindowFlags(window()) & SDL_WINDOW_MAXIMIZED) != 0;
+	if (maximized) {
+		if (!_config.window_maximized) {
+			_config.window_maximized = true;
+		}
+	} else {
+		int w{}, h{};
+		SDL_GetWindowSize(window(), &w, &h);
+
+		if (
+			_config.window_maximized
+			|| _config.window_width != w
+			|| _config.window_height != h
+		) {
+			auto &conf = update_config();
+			conf.window_maximized = false;
+			conf.window_width = w;
+			conf.window_height = h;
+		}
+	}
+}
+
+void Program::update_title() const {
 	fmt::memory_buffer title;
 	if (_project.has_unsaved_changes()) {
 		fmt::format_to(std::back_inserter(title), "{} * - seq", _project.display_filename());

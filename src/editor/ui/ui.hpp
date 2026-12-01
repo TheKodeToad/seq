@@ -129,7 +129,6 @@ constexpr int button_size_large = 32;
 struct Context {
 	State *state = nullptr;
 	Program *prg = nullptr;
-	Instance *inst = nullptr;
 	DrawCommandBuffer *draw_buf = nullptr;
 
 	double delta_time = 0;

@@ -73,9 +73,9 @@ void PianoRoll::show(Context *ctx, SDL_Rect bounds) {
 		? screen_pos_cell(ctx->mouse_pos, bounds).y
 		: _floating_note_row;
 	if (_should_play_preview_key && valid_key_index(hovered_row)) {
-		replace_preview_key(ctx->inst->preview_channel, KeyIndex(hovered_row));
+		replace_preview_key(ctx->prg->preview_channel, KeyIndex(hovered_row));
 	} else {
-		clear_preview_key(ctx->inst->preview_channel);
+		clear_preview_key(ctx->prg->preview_channel);
 	}
 }
 
@@ -85,15 +85,15 @@ void PianoRoll::update_header(Context *ctx, SDL_Rect bounds, int playhead_offset
 
 	if (!ctx->button_held(SDL_BUTTON_LEFT)) {
 		if (_seeking) {
-			ctx->inst->seek(seek_col);
+			ctx->prg->seek(seek_col);
 		}
 		_seeking = false;
 	} else if (ctx->button_pressed(SDL_BUTTON_LEFT) && SDL_PointInRect(&ctx->mouse_pos, &bounds)) {
 		_seeking = true;
 	}
 
-	if (_seeking && !ctx->inst->playing()) {
-		ctx->inst->seek(seek_col);
+	if (_seeking && !ctx->prg->playing()) {
+		ctx->prg->seek(seek_col);
 	}
 }
 
@@ -151,7 +151,7 @@ void PianoRoll::update_scroll(Context *ctx, SDL_Rect bounds, SDL_Rect grid_bound
 	}
 
 	// NOTE: the animated value can go out of bounds too if animation is bypassed (like with middle-click-and-drag)
-	auto max_x_scroll = int(_x_scale * ctx->inst->project().length());
+	auto max_x_scroll = int(_x_scale * ctx->prg->project().length());
 	if (_resizing_grid) {
 		_target_x_scroll = std::max(_target_x_scroll, 0);
 		_x_scroll_anim = std::max(_x_scroll_anim, 0.0);
@@ -211,7 +211,7 @@ static SDL_Rect piano_roll_note_resize_zone_right(SDL_Rect note_bounds) {
 }
 
 void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
-	ProjectChannel &channel = ctx->inst->project().active_channel();
+	ProjectChannel &channel = ctx->prg->project().active_channel();
 
 	if (_resizing_grid) {
 		_grid_width = (_x_scroll + (ctx->mouse_pos.x - bounds.x)) / _x_scale;
@@ -219,13 +219,13 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 
 		if (!ctx->button_held(SDL_BUTTON_LEFT)) {
 			_resizing_grid = false;
-			ctx->inst->project().set_length(_grid_width);
+			ctx->prg->project().set_length(_grid_width);
 		} else {
 			return;
 		}
 	}
 
-	_grid_width = int(ctx->inst->project().length());
+	_grid_width = int(ctx->prg->project().length());
 	int available_width = _grid_width * _x_scale - _x_scroll;
 
 	SDL_Rect resize_zone = piano_roll_resize_zone(bounds, available_width);
@@ -275,7 +275,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 	}
 
 	if (ctx->key_pressed(SDL_SCANCODE_DELETE)) {
-		channel.clear_region(&ctx->inst->project(), _selection);
+		channel.clear_region(&ctx->prg->project(), _selection);
 		_selection = SDL_Rect{};
 	}
 
@@ -298,7 +298,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 			note_hit = true;
 
 			if (ctx->button_held(SDL_BUTTON_RIGHT)) {
-				channel.delete_note(&ctx->inst->project(), col, note.key);
+				channel.delete_note(&ctx->prg->project(), col, note.key);
 				continue;
 			}
 
@@ -432,16 +432,16 @@ void PianoRoll::commit_floating_note(Context *ctx) {
 			.duration = SequenceNote::Duration(abs_floating_note_extent + 1)
 		};
 
-		ProjectChannel &channel = ctx->inst->project().active_channel();
+		ProjectChannel &channel = ctx->prg->project().active_channel();
 		if (_floating_note_type == FloatingNoteType::create) {
 			channel.create_note(
-				&ctx->inst->project(),
+				&ctx->prg->project(),
 				note_start_col,
 				note
 			);
 		} else {
 			channel.update_note(
-				&ctx->inst->project(),
+				&ctx->prg->project(),
 				_floating_note_source_col,
 				_floating_note_source_key,
 				note_start_col,
@@ -454,7 +454,7 @@ void PianoRoll::commit_floating_note(Context *ctx) {
 }
 
 void PianoRoll::commit_dragged_selection(Context *ctx) {
-	ProjectChannel &channel = ctx->inst->project().active_channel();
+	ProjectChannel &channel = ctx->prg->project().active_channel();
 
 	switch (_selection_drag_mode) {
 	case SelectionDragMode::none:
@@ -466,19 +466,19 @@ void PianoRoll::commit_dragged_selection(Context *ctx) {
 			_selection.y + _selection_drag_offset.y,
 		};
 		if (_selection_drag_mode == SelectionDragMode::clone) {
-			channel.clone_region(&ctx->inst->project(), _selection, target);
+			channel.clone_region(&ctx->prg->project(), _selection, target);
 		} else {
-			channel.move_region(&ctx->inst->project(), _selection, target);
+			channel.move_region(&ctx->prg->project(), _selection, target);
 		}
 
 		_selection.x += _selection_drag_offset.x;
 		_selection.y += _selection_drag_offset.y;
 
-		clamp_selection(int(ctx->inst->project().length()) - 1);
+		clamp_selection(int(ctx->prg->project().length()) - 1);
 		break;
 	}
 	case SelectionDragMode::resize:
-		channel.adjust_region_duration(&ctx->inst->project(), _selection, _selection_drag_offset.x);
+		channel.adjust_region_duration(&ctx->prg->project(), _selection, _selection_drag_offset.x);
 		break;
 	}
 	_selection_drag_mode = SelectionDragMode::none;
@@ -488,7 +488,7 @@ void PianoRoll::render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds
 	ctx->push_clip(bounds);
 	misc::ScopeGuard auto_pop_clip{[&] { ctx->pop_clip(); }};
 
-	ProjectChannel &channel = ctx->inst->project().active_channel();
+	ProjectChannel &channel = ctx->prg->project().active_channel();
 
 	for_each_row(bounds, [&](int y, int row) {
 		if (!valid_key_index(row)) {
@@ -560,11 +560,11 @@ void PianoRoll::render_header(Context *ctx, SDL_Rect bounds, int playhead_offset
 	int seek_col = screen_pos_cell(SDL_Point{ctx->mouse_pos.x - playhead_offset, 0}, bounds).x;
 	seek_col = std::clamp(seek_col, 0, _grid_width);
 
-	float playhead_pos = _seeking ? float(seek_col) : ctx->inst->playhead_fractional();
+	float playhead_pos = _seeking ? float(seek_col) : ctx->prg->playhead_fractional();
 
 	int playhead_x = playhead_offset + this->playhead_x(playhead_pos);
 
-	SDL_Texture *stem = ctx->inst->texture(ResID::icon_playhead_stem);
+	SDL_Texture *stem = ctx->prg->texture(ResID::icon_playhead_stem);
 	ctx->draw(DrawTexture{
 		.texture = stem,
 		.dst_rect = SDL_Rect{bounds.x + playhead_x - bounds.h / 2, bounds.y, bounds.h, bounds.h},
@@ -578,7 +578,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 	ctx->push_clip(bounds);
 	misc::ScopeGuard auto_pop_clip{[&] { ctx->pop_clip(); }};
 
-	ProjectChannel &channel = ctx->inst->project().active_channel();
+	ProjectChannel &channel = ctx->prg->project().active_channel();
 
 	int available_width = _x_scale * _grid_width - _x_scroll;
 
@@ -599,9 +599,9 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 		}
 	};
 
-	draw_playhead(ctx->inst->playhead_fractional(), ctx->theme->playhead);
+	draw_playhead(ctx->prg->playhead_fractional(), ctx->theme->playhead);
 
-	if (_seeking && ctx->inst->playing()) {
+	if (_seeking && ctx->prg->playing()) {
 		int seek_col = screen_pos_cell(ctx->mouse_pos, bounds).x;
 		seek_col = std::clamp(seek_col, 0, _grid_width);
 
@@ -731,7 +731,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 	}
 
 	bool note_hit = false;
-	for_each_note_col(bounds, ctx->inst->project().length(), [&](int col) {
+	for_each_note_col(bounds, ctx->prg->project().length(), [&](int col) {
 		ProjectChannel::Column notes = channel.notes_starting_at(col);
 
 		for (const SequenceNote &note : notes) {
@@ -1005,7 +1005,7 @@ TTF_Text *PianoRoll::make_key_text(Context *ctx, KeyIndex idx, const Key &key) {
 	if (entry == nullptr) {
 		std::string display_name = key.display_name();
 		TTF_Text *result = TTF_CreateText(
-			ctx->inst->text_engine(),
+			ctx->prg->text_engine(),
 			font,
 			display_name.data(),
 			display_name.size()
