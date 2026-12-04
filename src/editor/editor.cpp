@@ -100,9 +100,26 @@ void Tab::show_ui(ui::Context *ctx, SDL_Rect bounds) {
 		content_bounds.h,
 	};
 
-	ui::toolbar(ctx, toolbar_bounds);
+	_toolbar.show(ctx, toolbar_bounds);
 	_side_pane.show(ctx, side_pane_bounds);
 	_piano_roll.show(ctx, piano_roll_bounds);
+}
+
+void Tab::fill_sample_buffer(std::span<SampleInt> samples) {
+	for (SampleInt &sample : samples) {
+		for (ProjectChannel &channel : _project.channels()) {
+			SampleInt next = channel.state.next_sample(samples_per_second, channel.voice);
+			if (channel.muted) {
+				continue;
+			}
+
+			sample = misc::add_saturating(sample, next);
+		}
+
+		tick_playhead();
+	}
+
+	_toolbar.consume_samples(samples);
 }
 
 misc::Result<Program, std::string> Program::init() {
@@ -684,41 +701,20 @@ void Program::update_sound() {
 		static std::array<SampleInt, buffer_size> samples;
 		samples.fill(0);
 
-		for (int i = 0; i < sample_count; ++i) {
-			for (Tab &tab : _tabs) {
-				for (ProjectChannel &channel : tab.project().channels()) {
-					SampleInt next = channel.state.next_sample(samples_per_second, channel.voice);
-					if (channel.muted) {
-						continue;
-					}
+		for (Tab &tab : _tabs) {
+			static std::array<SampleInt, buffer_size> tab_samples;
+			tab_samples.fill(0);
+			tab.fill_sample_buffer({tab_samples.begin(), std::size_t(sample_count)});
 
-					samples[i] = misc::add_saturating(samples[i], next);
-				}
-
-				tab.tick_playhead();
+			for (int i = 0; i < sample_count; ++i) {
+				samples[i] = misc::add_saturating(samples[i], tab_samples[i]);
 			}
-			const ProjectChannel &active_channel = active_project().active_channel();
-			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(samples_per_second, active_channel.voice));
 		}
 
-		// if (std::size_t(sample_count) < _waveform.size()) {
-		// 	std::shift_left(
-		// 		_waveform.begin(),
-		// 		_waveform.end(),
-		// 		sample_count
-		// 	);
-		// 	std::copy(
-		// 		samples.begin(),
-		// 		samples.begin() + sample_count,
-		// 		_waveform.begin() + _waveform.size() - sample_count
-		// 	);
-		// } else {
-		// 	std::copy(
-		// 		samples.begin() + sample_count - _waveform.size(),
-		// 		samples.begin() + sample_count,
-		// 		_waveform.begin()
-		// 	);
-		// }
+		for (int i = 0; i < sample_count; ++i) {
+			SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().active_channel().voice);
+			samples[i] = misc::add_saturating(samples[i], preview_next);
+		}
 
 		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(sample_count * sizeof(std::int16_t)));
 	}

@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <cstddef>
 #include <limits>
+#include <span>
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -15,37 +17,36 @@
 namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
-struct ToolbarContext {
-	Context *ui;
+struct Toolbar::Layout {
 	SDL_Rect bounds;
 	int x = 0;
 };
 
-static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_view tooltip_text = "", bool enabled = true) {
+static bool toolbar_button(Context *ctx, Toolbar::Layout *layout, ID id, ResID icon, std::string_view tooltip_text = "", bool enabled = true) {
 	SDL_Rect bounds{
-		ctx->bounds.x + ctx->x,
-		ctx->bounds.y,
-		ctx->bounds.h,
-		ctx->bounds.h,
+		layout->bounds.x + layout->x,
+		layout->bounds.y,
+		layout->bounds.h,
+		layout->bounds.h,
 	};
-	ctx->x += bounds.w;
+	layout->x += bounds.w;
 
 	SDL_Color tint{255, 255, 255, 255};
 	if (!enabled) {
 		tint.a = 100;
 	}
 
-	ctx->ui->draw(DrawTexture{
-		.texture = ctx->ui->prg->texture(icon),
+	ctx->draw(DrawTexture{
+		.texture = ctx->prg->texture(icon),
 		.dst_rect = bounds,
 		.tint = tint,
 	});
 
-	bool triggered = button(ctx->ui, id, bounds, enabled);
+	bool triggered = button(ctx, id, bounds, enabled);
 
-	if (!tooltip_text.empty() && should_show_tooltip(*ctx->ui->state, id)) {
+	if (!tooltip_text.empty() && should_show_tooltip(*ctx->state, id)) {
 		tooltip(
-			ctx->ui,
+			ctx,
 			bounds.x + bounds.w / 2,
 			bounds.y + bounds.h + spacing_small,
 			tooltip_text
@@ -55,23 +56,23 @@ static bool toolbar_button(ToolbarContext *ctx, ID id, ResID icon, std::string_v
 	return triggered;
 }
 
-static bool toolbar_dropdown(ToolbarContext *ctx, ID id, bool enabled) {
+static bool toolbar_dropdown(Context *ctx, Toolbar::Layout *layout, ID id, bool enabled) {
 	constexpr int icon_size = 16;
 	SDL_Rect bounds{
-		ctx->bounds.x + ctx->x,
-		ctx->bounds.y,
+		layout->bounds.x + layout->x,
+		layout->bounds.y,
 		icon_size,
-		ctx->bounds.h,
+		layout->bounds.h,
 	};
-	ctx->x += bounds.w;
+	layout->x += bounds.w;
 
-	SDL_Color tint = ctx->ui->theme->fg;
+	SDL_Color tint = ctx->theme->fg;
 	if (!enabled) {
 		tint.a = 100;
 	}
 
-	ctx->ui->draw(DrawTexture{
-		.texture = ctx->ui->prg->texture(ResID::icon_dropdown),
+	ctx->draw(DrawTexture{
+		.texture = ctx->prg->texture(ResID::icon_dropdown),
 		.dst_rect = SDL_Rect{
 			bounds.x,
 			bounds.y + (bounds.h - icon_size) / 2,
@@ -81,14 +82,14 @@ static bool toolbar_dropdown(ToolbarContext *ctx, ID id, bool enabled) {
 		.tint = tint,
 	});
 
-	return button(ctx->ui, id, bounds, enabled);
+	return button(ctx, id, bounds, enabled);
 }
 
-static void toolbar_clock(ToolbarContext *ctx) {
-	ctx->x += spacing_small;
+static void toolbar_clock(Context *ctx, Toolbar::Layout *layout) {
+	layout->x += spacing_small;
 
-	std::string time = ctx->ui->prg->active_tab().playhead_time();
-	SDL_Texture *texture = ctx->ui->prg->texture(ResID::icon_clock_digits);
+	std::string time = ctx->prg->active_tab().playhead_time();
+	SDL_Texture *texture = ctx->prg->texture(ResID::icon_clock_digits);
 
 	for (char ch : time) {
 		int ch_idx;
@@ -107,34 +108,34 @@ static void toolbar_clock(ToolbarContext *ctx) {
 		}
 
 		SDL_Rect dst_rect{
-			ctx->bounds.x + ctx->x,
-			ctx->bounds.y + ctx->bounds.h / 2 - texture->h,
+			layout->bounds.x + layout->x,
+			layout->bounds.y + layout->bounds.h / 2 - texture->h,
 			src_rect.w * 2,
 			src_rect.h * 2,
 		};
 
-		ctx->ui->draw(DrawTexture{
+		ctx->draw(DrawTexture{
 			.texture = texture,
 			.src_rect = src_rect,
 			.dst_rect = dst_rect,
-			.tint = ctx->ui->theme->fg,
+			.tint = ctx->theme->fg,
 		});
 
-		ctx->x += dst_rect.w;
+		layout->x += dst_rect.w;
 	}
 
-	ctx->x += spacing_small;
+	layout->x += spacing_small;
 }
 
-static void toolbar_waveform(ToolbarContext *ctx) {
-	ctx->x += spacing_small;
+static void toolbar_waveform(Context *ctx, Toolbar::Layout *layout, std::span<SampleInt> samples) {
+	layout->x += spacing_small;
 
 	int last_y = -1;
-	for (SampleInt sample : ctx->ui->prg->active_tab().waveform()) {
+	for (SampleInt sample : samples) {
 		auto relative_y = float(sample) / float(std::numeric_limits<SampleInt>::max()) / 2.0F + 0.5F;
-		int next_y = ctx->bounds.y + int(relative_y * float(ctx->bounds.h));
+		int next_y = layout->bounds.y + int(relative_y * float(layout->bounds.h));
 		SDL_Rect rect{};
-		rect.x = ctx->bounds.x + ctx->x;
+		rect.x = layout->bounds.x + layout->x;
 		rect.w = 1;
 		if (last_y == -1) {
 			rect.y = next_y;
@@ -146,31 +147,31 @@ static void toolbar_waveform(ToolbarContext *ctx) {
 			rect.y = next_y;
 			rect.h = last_y - next_y + 1;
 		}
-		ctx->ui->draw(DrawFilledRect{rect, ctx->ui->theme->fg});
+		ctx->draw(DrawFilledRect{rect, ctx->theme->fg});
 		last_y = next_y;
 
-		++ctx->x;
+		++layout->x;
 	}
 
-	ctx->x += spacing_small;
+	layout->x += spacing_small;
 }
 
-static void toolbar_separator(ToolbarContext *ctx) {
-	ctx->x += spacing_small;
+static void toolbar_separator(Context *ctx, Toolbar::Layout *layout) {
+	layout->x += spacing_small;
 
-	ctx->ui->draw(
+	ctx->draw(
 		DrawFilledRect{
 			SDL_Rect{
-				ctx->bounds.x + ctx->x,
-				ctx->bounds.y + spacing_small,
+				layout->bounds.x + layout->x,
+				layout->bounds.y + spacing_small,
 				1,
-				ctx->bounds.h - spacing_small * 2,
+				layout->bounds.h - spacing_small * 2,
 			},
-			ctx->ui->theme->fg_faded,
+			ctx->theme->fg_faded,
 		}
 	);
 
-	ctx->x += spacing_small;
+	layout->x += spacing_small;
 }
 
 static void recents_overlay(Context *ctx, SDL_Point pos) {
@@ -277,28 +278,30 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 	}
 }
 
-static void toolbar(ToolbarContext ctx) {
-	bool new_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_new, "New");
+void Toolbar::show(Context *ctx, SDL_Rect bounds) {
+	Toolbar::Layout layout{bounds};
+
+	bool new_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, ResID::icon_file_new, "New");
 	if (new_pressed) {
-		ctx.ui->prg->new_tab();
+		ctx->prg->new_tab();
 	}
 
-	int open_x = ctx.x;
-	bool open_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_open, "Open...");
+	int open_x = layout.x;
+	bool open_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, ResID::icon_file_open, "Open...");
 	if (open_pressed) {
-		ctx.ui->prg->trigger_open();
+		ctx->prg->trigger_open();
 	}
 
-	if (!ctx.ui->prg->config().recent_files[0].empty()) {
-		bool open_dropdown = toolbar_dropdown(&ctx, UNIQUE_ID, true);
+	if (!ctx->prg->config().recent_files[0].empty()) {
+		bool open_dropdown = toolbar_dropdown(ctx, &layout, UNIQUE_ID, true);
 		if (open_dropdown) {
-			SDL_Point pos{open_x, ctx.bounds.y + ctx.bounds.h};
-			ctx.ui->state->modal_overlay = [pos](Context *ctx) { recents_overlay(ctx, pos); };
+			SDL_Point pos{open_x, layout.bounds.y + layout.bounds.h};
+			ctx->state->modal_overlay = [pos](Context *ctx) { recents_overlay(ctx, pos); };
 		}
 	}
 
-	bool unsaved = ctx.ui->prg->active_project().has_unsaved_changes();
-	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
+	bool unsaved = ctx->prg->active_project().has_unsaved_changes();
+	bool save_as = ctx->key_held(SDL_SCANCODE_LSHIFT);
 	ResID save_icon = save_as ? ResID::icon_file_save_as : ResID::icon_file_save;
 	std::string_view save_text = save_as ? "Save As..." : "Save";
 	if (save_as) {
@@ -306,79 +309,96 @@ static void toolbar(ToolbarContext ctx) {
 	} else {
 		save_text = unsaved ? "Save" : "(Already Saved)";
 	}
-	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, unsaved || save_as);
+	bool save_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, save_icon, save_text, unsaved || save_as);
 	if (save_pressed) {
 		if (save_as) {
-			ctx.ui->prg->trigger_save_as();
+			ctx->prg->trigger_save_as();
 		} else {
-			ctx.ui->prg->trigger_save();
+			ctx->prg->trigger_save();
 		}
 	}
 
-	bool export_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_export, "Export...");
+	bool export_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, ResID::icon_file_export, "Export...");
 	if (export_pressed) {
-		ctx.ui->prg->trigger_export();
+		ctx->prg->trigger_export();
 	}
 
 	bool undo_pressed = toolbar_button(
-		&ctx,
+		ctx, &layout,
 		UNIQUE_ID,
 		ResID::icon_undo,
-		ctx.ui->prg->active_project().can_undo() ? "Undo" : "(Nothing to Undo)",
-		ctx.ui->prg->active_project().can_undo()
+		ctx->prg->active_project().can_undo() ? "Undo" : "(Nothing to Undo)",
+		ctx->prg->active_project().can_undo()
 	);
 	if (undo_pressed) {
-		ctx.ui->prg->active_project().undo();
+		ctx->prg->active_project().undo();
 	}
 
 	bool redo_pressed = toolbar_button(
-		&ctx,
+		ctx, &layout,
 		UNIQUE_ID,
 		ResID::icon_redo,
-		ctx.ui->prg->active_project().can_redo() ? "Redo" : "(Nothing to Redo)",
-		ctx.ui->prg->active_project().can_redo()
+		ctx->prg->active_project().can_redo() ? "Redo" : "(Nothing to Redo)",
+		ctx->prg->active_project().can_redo()
 	);
 	if (redo_pressed) {
-		ctx.ui->prg->active_project().redo();
+		ctx->prg->active_project().redo();
 	}
 
-	toolbar_separator(&ctx);
+	toolbar_separator(ctx, &layout);
 
-	ResID play_pause_icon = ctx.ui->prg->active_tab().playing() ? ResID::icon_pause : ResID::icon_play;
-	std::string_view play_pause_text = ctx.ui->prg->active_tab().playing() ? "Pause" : "Play";
-	bool play_pause_pressed = toolbar_button(&ctx, UNIQUE_ID, play_pause_icon, play_pause_text);
+	ResID play_pause_icon = ctx->prg->active_tab().playing() ? ResID::icon_pause : ResID::icon_play;
+	std::string_view play_pause_text = ctx->prg->active_tab().playing() ? "Pause" : "Play";
+	bool play_pause_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, play_pause_icon, play_pause_text);
 	if (play_pause_pressed) {
-		if (ctx.ui->prg->active_tab().playing()) {
-			ctx.ui->prg->active_tab().pause();
+		if (ctx->prg->active_tab().playing()) {
+			ctx->prg->active_tab().pause();
 		} else {
-			ctx.ui->prg->active_tab().play();
+			ctx->prg->active_tab().play();
 		}
 	}
 
-	bool can_rewind = ctx.ui->prg->active_tab().playing() || ctx.ui->prg->active_tab().playhead_fractional() != 0;
+	bool can_rewind = ctx->prg->active_tab().playing() || ctx->prg->active_tab().playhead_fractional() != 0;
 	bool rewind_pressed = toolbar_button(
-		&ctx,
+		ctx, &layout,
 		UNIQUE_ID,
 		ResID::icon_rewind,
 		can_rewind ? "Rewind" : "(Already Rewound)",
 		can_rewind
 	);
 	if (rewind_pressed) {
-		ctx.ui->prg->active_tab().pause();
-		ctx.ui->prg->active_tab().seek(0);
+		ctx->prg->active_tab().pause();
+		ctx->prg->active_tab().seek(0);
 	}
 
-	toolbar_clock(&ctx);
+	toolbar_clock(ctx, &layout);
 
-	toolbar_waveform(&ctx);
+	toolbar_waveform(ctx, &layout, _sample_scope);
 
-	ctx.ui->draw(DrawFilledRect{
-		ctx.bounds,
-		ctx.ui->theme->bg,
+	ctx->draw(DrawFilledRect{
+		layout.bounds,
+		ctx->theme->bg,
 	});
 }
 
-void toolbar(Context *ctx, SDL_Rect bounds) {
-	toolbar(ToolbarContext{ctx, bounds});
+void Toolbar::consume_samples(std::span<SampleInt> samples) {
+	if (samples.size() < _sample_scope.size()) {
+		std::shift_left(
+			_sample_scope.begin(),
+			_sample_scope.end(),
+			samples.size()
+		);
+		std::copy(
+			samples.begin(),
+			samples.end(),
+			_sample_scope.begin() + _sample_scope.size() - samples.size()
+		);
+	} else {
+		std::copy(
+			samples.begin() + samples.size() - _sample_scope.size(),
+			samples.begin() + samples.size(),
+			_sample_scope.begin()
+		);
+	}
 }
 } // namespace seq::editor::ui

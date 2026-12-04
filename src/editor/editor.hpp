@@ -24,6 +24,7 @@
 #include "ui/side_pane.hpp"
 #include "ui/tab_strip.hpp"
 #include "ui/theme.hpp"
+#include "ui/toolbar.hpp"
 #include "ui/ui.hpp"
 
 union SDL_Event;
@@ -56,10 +57,6 @@ public:
 
 	void seek(int pos);
 
-	std::span<const SampleInt> waveform() const {
-		return _waveform;
-	}
-
 	Project &project() {
 		return _project;
 	}
@@ -82,14 +79,17 @@ public:
 		return _close_requested;
 	}
 
+	void fill_sample_buffer(std::span<SampleInt> samples);
+
 private:
 	bool _playing = false;
 	int _playhead = 0;
 	int _playhead_start = 0;
 	int _playhead_sub = 0;
-	std::array<SampleInt, 150> _waveform{};
 
 	Project _project;
+
+	ui::Toolbar _toolbar;
 	ui::PianoRoll _piano_roll;
 	ui::SidePane _side_pane;
 
