@@ -43,14 +43,12 @@ static misc::Result<int, std::string> exec(int argc, char **argv) {
 	}
 	misc::ScopeGuard auto_ttf_quit{TTF_Quit};
 
-	Program prg;
-
-	auto init_result = prg.init();
-	if (!init_result.is_ok()) {
-		return misc::err(fmt::format("Program::init failed: {}", init_result.error()));
+	auto prg_result = Program::init();
+	if (!prg_result.is_ok()) {
+		return misc::err(fmt::format("Program::init failed: {}", prg_result.error()));
 	}
 
-	return prg.exec(argc, argv);
+	return prg_result.value().exec(argc, argv);
 }
 
 constexpr const char *program_name = "seq";
@@ -74,7 +72,44 @@ static int main_impl(int argc, char **argv) {
 	return result.value();
 }
 
-misc::Result<misc::Unit, std::string> Program::init() {
+void Tab::show_ui(ui::Context *ctx, SDL_Rect bounds) {
+	SDL_Rect toolbar_bounds{
+		bounds.x,
+		bounds.y,
+		bounds.w,
+		ui::button_size_large,
+	};
+
+	constexpr int side_pane_width = 200;
+	SDL_Rect content_bounds{
+		bounds.x,
+		bounds.y + toolbar_bounds.h,
+		bounds.w,
+		bounds.h - toolbar_bounds.h,
+	};
+	SDL_Rect side_pane_bounds{
+		content_bounds.x,
+		content_bounds.y,
+		side_pane_width,
+		content_bounds.h,
+	};
+	SDL_Rect piano_roll_bounds{
+		content_bounds.x + side_pane_width,
+		content_bounds.y,
+		content_bounds.w - side_pane_width,
+		content_bounds.h,
+	};
+
+	ui::toolbar(ctx, toolbar_bounds);
+	_side_pane.show(ctx, side_pane_bounds);
+	_piano_roll.show(ctx, piano_roll_bounds);
+}
+
+misc::Result<Program, std::string> Program::init() {
+	Program result;
+
+	result._tabs.emplace_back();
+
 	auto config_base = seq::platform::config_base();
 	if (!config_base.has_value()) {
 		return misc::err(fmt::format("could not find application data folder"));
@@ -82,16 +117,16 @@ misc::Result<misc::Unit, std::string> Program::init() {
 
 	std::filesystem::path app_data_dir = config_base.value() / program_name;
 
-	_config_path = app_data_dir / "config.ini";
+	result._config_path = app_data_dir / "config.ini";
 
-	auto config = Config::load(_config_path);
+	auto config = Config::load(result._config_path);
 	if (!config.is_ok()) {
 		return misc::err(fmt::format("failed to load config: {}", config.error()));
 	}
-	_config = std::move(config.value());
+	result._config = std::move(config.value());
 
 	auto dark_theme = ResData::get(ResID::theme_dark);
-	auto dark_theme_result = _theme.parse(dark_theme.content);
+	auto dark_theme_result = result._theme.parse(dark_theme.content);
 	if (!dark_theme_result.is_ok()) {
 		return misc::err(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
 	}
@@ -102,21 +137,21 @@ misc::Result<misc::Unit, std::string> Program::init() {
 			return misc::err(fmt::format("failed to load system cursor {}: {}", i, SDL_GetError()));
 		}
 
-		_system_cursors[i].reset(cursor);
+		result._system_cursors[i].reset(cursor);
 	}
 
 	SDL_Window *window = nullptr;
 	SDL_Renderer *renderer = nullptr;
 
 	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-	if (_config.window_maximized) {
+	if (result._config.window_maximized) {
 		flags |= SDL_WINDOW_MAXIMIZED;
 	}
 
 	bool ok = SDL_CreateWindowAndRenderer(
 		"seq",
-		_config.window_width,
-		_config.window_height,
+		result._config.window_width,
+		result._config.window_height,
 		flags,
 		&window,
 		&renderer
@@ -125,8 +160,8 @@ misc::Result<misc::Unit, std::string> Program::init() {
 		return misc::err(fmt::format("failed to create window: {}", SDL_GetError()));
 	}
 
-	_window.reset(window);
-	_renderer.reset(renderer);
+	result._window.reset(window);
+	result._renderer.reset(renderer);
 
 	SDL_SetRenderVSync(renderer, 1);
 
@@ -134,7 +169,7 @@ misc::Result<misc::Unit, std::string> Program::init() {
 	if (text_engine == nullptr) {
 		return misc::err(fmt::format("failed to create text engine: {}", SDL_GetError()));
 	}
-	_text_engine.reset(text_engine);
+	result._text_engine.reset(text_engine);
 
 	SDL_AudioSpec spec{
 		.format = SDL_AUDIO_S16,
@@ -150,7 +185,7 @@ misc::Result<misc::Unit, std::string> Program::init() {
 	if (audio_stream == nullptr) {
 		return misc::err(fmt::format("failed to create audio stream: {}", SDL_GetError()));
 	}
-	_audio_stream.reset(audio_stream);
+	result._audio_stream.reset(audio_stream);
 
 	SDL_ResumeAudioStreamDevice(audio_stream);
 
@@ -167,12 +202,12 @@ misc::Result<misc::Unit, std::string> Program::init() {
 
 		SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 
-		_textures[i].reset(texture);
+		result._textures[i].reset(texture);
 	}
 
-	update_title();
+	result.update_title();
 
-	return misc::Unit{};
+	return result;
 }
 
 int Program::exec(int, char **) {
@@ -183,7 +218,7 @@ int Program::exec(int, char **) {
 		}
 	};
 
-	while (true) {
+	while (!_tabs.empty()) {
 		if (_config_dirty && SDL_GetTicks() >= _last_config_change + 1000) {
 			fmt::println("Automatically saving config from timer");
 			auto_config_save();
@@ -194,9 +229,7 @@ int Program::exec(int, char **) {
 			handle_event(event);
 		}
 
-		if (!render()) {
-			break;
-		}
+		render();
 	}
 
 	if (_config_dirty) {
@@ -238,8 +271,8 @@ misc::Result<TTF_Font *, std::string> Program::ui_font(int size) {
 }
 
 static void unsaved_modal(ui::Context *ctx) {
-	if (!ctx->prg->project().has_unsaved_changes()) {
-		ctx->prg->request_close();
+	if (!ctx->prg->active_project().has_unsaved_changes()) {
+		ctx->prg->active_tab().request_close();
 		return;
 	}
 
@@ -253,7 +286,7 @@ static void unsaved_modal(ui::Context *ctx) {
 		UNIQUE_SEQ_EDITOR_UI_ID,
 		bounds,
 		"Unsaved Changes",
-		"The current sequence has unsaved changes.\nWould you like to save them before closing?",
+		"You are closing a tab with unsaved changes.\nWould you like to save them before closing?",
 		{"Cancel", "Don't Save", "Save"},
 		ctx->prg->texture(ResID::icon_message_box_warning)
 	);
@@ -262,27 +295,61 @@ static void unsaved_modal(ui::Context *ctx) {
 		assert(selected == 0);
 		break;
 	case 1:
+		for (Tab &tab : ctx->prg->tabs()) {
+			tab.cancel_close();
+		}
 		ctx->state->modal_dialog = nullptr;
 		break;
 	case 2:
-		ctx->prg->replace_project(Project{});
-		ctx->prg->request_close();
+		ctx->prg->active_tab().project() = Project{};
+		ctx->state->modal_dialog = nullptr;
 		break;
 	case 3:
 		ctx->prg->trigger_save();
+		ctx->state->modal_dialog = nullptr;
 		break;
 	}
 }
 
-bool Program::render() {
-	if (_close_requested) {
-		if (_project.has_unsaved_changes()) {
-			_close_requested = false;
-			SDL_RaiseWindow(window());
-			_ui_state.modal_dialog = unsaved_modal;
-		} else {
-			return false;
+void Program::render() {
+	for (auto tab = _tabs.begin(); tab != _tabs.end();) {
+		if (!tab->close_requested()) {
+			++tab;
+			continue;
 		}
+
+		std::size_t tab_idx = std::distance(_tabs.begin(), tab);
+
+		if (tab->project().has_unsaved_changes()) {
+			if (_ui_state.modal_dialog == nullptr) {
+				_active_tab = tab_idx;
+				_ui_state.modal_dialog = unsaved_modal;
+			}
+			++tab;
+			continue;
+		}
+
+		if (_active_tab >= tab_idx) {
+			if (_active_tab > 0) {
+				--_active_tab;
+			} else {
+				// HACK: force title update
+				_title_memo.active_tab = std::numeric_limits<std::size_t>::max();
+			}
+		}
+		tab = _tabs.erase(tab);
+	}
+
+	if (_queued_new_tabs > 0) {
+		while (_queued_new_tabs > 0) {
+			_tabs.emplace_back();
+			--_queued_new_tabs;
+		}
+		_active_tab = _tabs.size() - 1;
+	}
+
+	if (_tabs.empty()) {
+		return;
 	}
 
 	std::uint64_t pre_frame_ns = SDL_GetTicksNS();
@@ -346,6 +413,8 @@ bool Program::render() {
 
 	show_ui(&ctx);
 
+	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
+	SDL_RenderClear(renderer());
 	_ui_draw_buf.present(renderer(), scale);
 
 	if ((SDL_GetWindowFlags(window()) & SDL_WINDOW_MOUSE_FOCUS) != 0) {
@@ -355,15 +424,19 @@ bool Program::render() {
 	SDL_SetRenderDrawColor(renderer(), 255, 255, 255, 255);
 	SDL_RenderPresent(renderer());
 
-	if (_project_was_unsaved != _project.has_unsaved_changes()) {
-		_project_was_unsaved = _project.has_unsaved_changes();
+	TitleMemo title_memo{
+		.was_unsaved = active_project().has_unsaved_changes(),
+		.active_tab = _active_tab,
+	};
+	if (title_memo != _title_memo) {
+		_title_memo = title_memo;
 		update_title();
 	}
 
 	for (std::size_t i = 0; i < 9; ++i) {
 		auto key = SDL_Scancode(SDL_SCANCODE_1 + i);
-		if (ctx.key_pressed(key) && i < _project.channels().size()) {
-			_project.set_active_channel(i);
+		if (ctx.key_pressed(key) && i < active_project().channels().size()) {
+			active_project().set_active_channel(i);
 		}
 	}
 
@@ -388,14 +461,15 @@ bool Program::render() {
 		_fps = _fps_counter;
 		_fps_counter = 0;
 	}
-	return true;
 }
 
 void Program::handle_event(SDL_Event event) {
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
 	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-		_close_requested = true;
+		for (Tab &tab : _tabs) {
+			tab.request_close();
+		}
 		break;
 	case SDL_EVENT_WINDOW_MOUSE_LEAVE:
 		_mouse_pos = SDL_Point{-1, -1};
@@ -443,15 +517,15 @@ SDL_Texture *Program::texture(ResID res) const {
 	return result;
 }
 
-static void play_notes_at_playhead(Program *prg) {
-	if (std::size_t(prg->playhead()) >= prg->project().length()) {
+static void play_notes_at_playhead(Tab *tab) {
+	if (std::size_t(tab->playhead()) >= tab->project().length()) {
 		return;
 	}
 
-	int beat_rate = prg->project().samples_per_beat(samples_per_second);
+	int beat_rate = tab->project().samples_per_beat(samples_per_second);
 
-	for (ProjectChannel &channel : prg->project().channels()) {
-		for (auto note : channel.notes_starting_at(prg->playhead())) {
+	for (ProjectChannel &channel : tab->project().channels()) {
+		for (auto note : channel.notes_starting_at(tab->playhead())) {
 			if (note.duration == 0) {
 				continue;
 			}
@@ -461,12 +535,12 @@ static void play_notes_at_playhead(Program *prg) {
 	}
 }
 
-void Program::play() {
+void Tab::play() {
 	_playing = true;
 	play_notes_at_playhead(this);
 }
 
-void Program::pause() {
+void Tab::pause() {
 	_playing = false;
 	_playhead = _playhead_start;
 	_playhead_sub = 0;
@@ -476,12 +550,12 @@ void Program::pause() {
 	}
 }
 
-float Program::playhead_fractional() const {
+float Tab::playhead_fractional() const {
 	float sub = float(_playhead_sub) / float(_project.samples_per_beat(samples_per_second));
 	return float(_playhead) + sub;
 }
 
-std::string Program::playhead_time() const {
+std::string Tab::playhead_time() const {
 	int time_millis = _playhead * _project.millis_per_beat();
 	time_millis += _playhead_sub * 1000 / samples_per_second;
 
@@ -494,7 +568,7 @@ std::string Program::playhead_time() const {
 	return fmt::format("{:02}:{:02}:{:03}", mins, secs, millis);
 }
 
-void Program::seek(int pos) {
+void Tab::seek(int pos) {
 	_playhead = pos;
 	_playhead = std::max(_playhead, 0);
 	_playhead_start = _playhead;
@@ -508,23 +582,8 @@ void Program::seek(int pos) {
 	}
 }
 
-void Program::replace_project(Project project) {
-	_project = std::move(project);
-	_project_was_unsaved = false;
-	update_title();
-
-	_playing = false;
-	_playhead = 0;
-	_playhead_start = 0;
-	_playhead_sub = 0;
-}
-
 void Program::open_project(std::filesystem::path file_path) {
 	handle_load(std::move(file_path));
-}
-
-void Program::request_close() {
-	_close_requested = true;
 }
 
 void Program::trigger_open() {
@@ -536,7 +595,7 @@ void Program::trigger_open() {
 }
 
 void Program::trigger_save() {
-	if (_project.path().empty()) {
+	if (active_project().path().empty()) {
 		trigger_save_as();
 	} else {
 		handle_save();
@@ -557,35 +616,25 @@ void Program::trigger_export() {
 }
 
 void Program::show_ui(ui::Context *ctx) {
-	SDL_Rect bounds = ctx->screen_bounds;
 	_ui_state.hovered = ui::ID::null;
 
 	ui::show_modals(ctx);
 
-	constexpr int toolbar_height = 32;
-	SDL_Rect toolbar_bounds{0, 0, bounds.w, toolbar_height};
-
-	constexpr int side_pane_width = 200;
-	SDL_Rect content_bounds{0, toolbar_height, bounds.w, bounds.h - toolbar_height};
-	SDL_Rect side_pane_bounds{
-		content_bounds.x,
-		content_bounds.y,
-		side_pane_width,
-		content_bounds.h,
+	SDL_Rect tab_strip_bounds{
+		0,
+		0,
+		ctx->screen_bounds.w,
+		ui::button_size_large,
 	};
-	SDL_Rect piano_roll_bounds{
-		content_bounds.x + side_pane_width,
-		content_bounds.y,
-		content_bounds.w - side_pane_width,
-		content_bounds.h,
+	_tab_strip.show(ctx, tab_strip_bounds);
+
+	SDL_Rect tab_bounds{
+		0,
+		ui::button_size_large,
+		ctx->screen_bounds.w,
+		ctx->screen_bounds.h - ui::button_size_large,
 	};
-
-	ui::toolbar(ctx, toolbar_bounds);
-	_side_pane.show(ctx, side_pane_bounds);
-	_piano_roll.show(ctx, piano_roll_bounds);
-
-	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
-	SDL_RenderClear(renderer());
+	active_tab().show_ui(ctx, tab_bounds);
 
 	if ((_held_buttons & SDL_BUTTON_LEFT) == 0) {
 		_ui_state.active = ui::ID::null;
@@ -594,22 +643,22 @@ void Program::show_ui(ui::Context *ctx) {
 
 void Program::handle_shortcuts(ui::Context *ctx) {
 	if (ctx->key_pressed(SDL_SCANCODE_SPACE)) {
-		if (playing()) {
-			pause();
+		if (active_tab().playing()) {
+			active_tab().pause();
 		} else {
-			play();
+			active_tab().play();
 		}
 	}
 
 	if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
 		if (ctx->key_pressed(SDL_SCANCODE_Z)) {
 			if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
-				if (_project.can_redo()) {
-					_project.redo();
+				if (active_project().can_redo()) {
+					active_project().redo();
 				}
 			} else {
-				if (_project.can_undo()) {
-					_project.undo();
+				if (active_project().can_undo()) {
+					active_project().undo();
 				}
 			}
 		} else if (ctx->key_pressed(SDL_SCANCODE_S)) {
@@ -636,44 +685,46 @@ void Program::update_sound() {
 		samples.fill(0);
 
 		for (int i = 0; i < sample_count; ++i) {
-			for (ProjectChannel &channel : _project.channels()) {
-				SampleInt next = channel.state.next_sample(samples_per_second, channel.voice);
-				if (channel.muted) {
-					continue;
+			for (Tab &tab : _tabs) {
+				for (ProjectChannel &channel : tab.project().channels()) {
+					SampleInt next = channel.state.next_sample(samples_per_second, channel.voice);
+					if (channel.muted) {
+						continue;
+					}
+
+					samples[i] = misc::add_saturating(samples[i], next);
 				}
 
-				samples[i] = misc::add_saturating(samples[i], next);
+				tab.tick_playhead();
 			}
-			const ProjectChannel &active_channel = _project.active_channel();
+			const ProjectChannel &active_channel = active_project().active_channel();
 			samples[i] = misc::add_saturating(samples[i], preview_channel.next_sample(samples_per_second, active_channel.voice));
-
-			tick_playhead();
 		}
 
-		if (std::size_t(sample_count) < _waveform.size()) {
-			std::shift_left(
-				_waveform.begin(),
-				_waveform.end(),
-				sample_count
-			);
-			std::copy(
-				samples.begin(),
-				samples.begin() + sample_count,
-				_waveform.begin() + _waveform.size() - sample_count
-			);
-		} else {
-			std::copy(
-				samples.begin() + sample_count - _waveform.size(),
-				samples.begin() + sample_count,
-				_waveform.begin()
-			);
-		}
+		// if (std::size_t(sample_count) < _waveform.size()) {
+		// 	std::shift_left(
+		// 		_waveform.begin(),
+		// 		_waveform.end(),
+		// 		sample_count
+		// 	);
+		// 	std::copy(
+		// 		samples.begin(),
+		// 		samples.begin() + sample_count,
+		// 		_waveform.begin() + _waveform.size() - sample_count
+		// 	);
+		// } else {
+		// 	std::copy(
+		// 		samples.begin() + sample_count - _waveform.size(),
+		// 		samples.begin() + sample_count,
+		// 		_waveform.begin()
+		// 	);
+		// }
 
 		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(sample_count * sizeof(std::int16_t)));
 	}
 }
 
-void Program::tick_playhead() {
+void Tab::tick_playhead() {
 	if (!playing()) {
 		return;
 	}
@@ -699,8 +750,7 @@ void Program::tick_playhead() {
 }
 
 void Program::handle_save() {
-	auto result = _project.save();
-	_project_was_unsaved = false;
+	auto result = active_project().save();
 	update_title();
 
 	if (!result.is_ok()) {
@@ -736,7 +786,8 @@ void Program::handle_load(std::filesystem::path path) {
 	}
 
 	update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
-	replace_project(std::move(result.value()));
+	_active_tab = _tabs.size();
+	_tabs.emplace_back().project() = std::move(result.value());
 }
 
 void Program::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save) {
@@ -813,14 +864,14 @@ void Program::handle_file_picker() {
 			path += u8".seq";
 		}
 
-		project().set_path(std::move(path));
+		active_project().set_path(std::move(path));
 		handle_save();
 		break;
 	}
 	case FilePickerAction::export_project:
 		std::ofstream out{std::move(result->path.value()), std::ios::binary};
 
-		if (!export_wav(out, project(), samples_per_second)) {
+		if (!export_wav(out, active_project(), samples_per_second)) {
 			fmt::println("failed to export wav file");
 			return;
 		}
@@ -858,10 +909,10 @@ void Program::save_state() {
 
 void Program::update_title() const {
 	fmt::memory_buffer title;
-	if (_project.has_unsaved_changes()) {
-		fmt::format_to(std::back_inserter(title), "{} * - seq", _project.display_filename());
+	if (active_project().has_unsaved_changes()) {
+		fmt::format_to(std::back_inserter(title), "{} * - seq", active_project().display_filename());
 	} else {
-		fmt::format_to(std::back_inserter(title), "{} - seq", _project.display_filename());
+		fmt::format_to(std::back_inserter(title), "{} - seq", active_project().display_filename());
 	}
 	title.push_back('\0');
 

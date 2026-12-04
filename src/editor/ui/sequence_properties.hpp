@@ -1,5 +1,7 @@
 #pragma once
 
+struct SDL_Point;
+
 namespace seq::editor::ui {
 class Context;
 
@@ -11,7 +13,7 @@ public:
 private:
 	void load(Context *ctx);
 
-	void save(Context *ctx);
+	void save(Context *ctx) const;
 
 	bool buttons(Context *ctx, SDL_Point start);
 

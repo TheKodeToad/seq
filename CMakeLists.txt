@@ -27,7 +27,6 @@ set(EDITOR_RESOURCES
 	icon_file_open.png
 	icon_file_save.png
 	icon_file_save_as.png
-	icon_file_save_pending.png
 	icon_message_box_error.png
 	icon_message_box_warning.png
 	icon_pause.png
@@ -42,6 +41,11 @@ set(EDITOR_RESOURCES
 	icon_selection_move.png
 	icon_set_envelope.png
 	icon_set_envelope_done.png
+	icon_tab_close.png
+	icon_tab_close_unsaved.png
+	icon_tab_left.png
+	icon_tab_playing.png
+	icon_tab_right.png
 	icon_undo.png
 	icon_wave_pulse.png
 	icon_wave_saw.png
@@ -88,6 +92,8 @@ add_executable(seq
 	src/editor/ui/sequence_properties.hpp
 	src/editor/ui/side_pane.cpp
 	src/editor/ui/side_pane.hpp
+	src/editor/ui/tab_strip.cpp
+	src/editor/ui/tab_strip.hpp
 	src/editor/ui/theme.cpp
 	src/editor/ui/theme.hpp
 	src/editor/ui/toolbar.cpp

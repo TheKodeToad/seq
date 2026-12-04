@@ -87,7 +87,7 @@ static bool toolbar_dropdown(ToolbarContext *ctx, ID id, bool enabled) {
 static void toolbar_clock(ToolbarContext *ctx) {
 	ctx->x += spacing_small;
 
-	std::string time = ctx->ui->prg->playhead_time();
+	std::string time = ctx->ui->prg->active_tab().playhead_time();
 	SDL_Texture *texture = ctx->ui->prg->texture(ResID::icon_clock_digits);
 
 	for (char ch : time) {
@@ -110,7 +110,7 @@ static void toolbar_clock(ToolbarContext *ctx) {
 			ctx->bounds.x + ctx->x,
 			ctx->bounds.y + ctx->bounds.h / 2 - texture->h,
 			src_rect.w * 2,
-			src_rect.h * 2
+			src_rect.h * 2,
 		};
 
 		ctx->ui->draw(DrawTexture{
@@ -130,7 +130,7 @@ static void toolbar_waveform(ToolbarContext *ctx) {
 	ctx->x += spacing_small;
 
 	int last_y = -1;
-	for (SampleInt sample : ctx->ui->prg->waveform()) {
+	for (SampleInt sample : ctx->ui->prg->active_tab().waveform()) {
 		auto relative_y = float(sample) / float(std::numeric_limits<SampleInt>::max()) / 2.0F + 0.5F;
 		int next_y = ctx->bounds.y + int(relative_y * float(ctx->bounds.h));
 		SDL_Rect rect{};
@@ -280,8 +280,7 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 static void toolbar(ToolbarContext ctx) {
 	bool new_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_file_new, "New");
 	if (new_pressed) {
-		// FIXME: work
-		// ctx.ui->prg->try_spawn_instance();
+		ctx.ui->prg->new_tab();
 	}
 
 	int open_x = ctx.x;
@@ -298,16 +297,15 @@ static void toolbar(ToolbarContext ctx) {
 		}
 	}
 
-	bool unsaved = ctx.ui->prg->project().has_unsaved_changes();
+	bool unsaved = ctx.ui->prg->active_project().has_unsaved_changes();
 	bool save_as = ctx.ui->key_held(SDL_SCANCODE_LSHIFT);
-	ResID save_icon{};
-	if (save_as) {
-		save_icon = ResID::icon_file_save_as;
-	} else {
-		save_icon = unsaved ? ResID::icon_file_save_pending : ResID::icon_file_save;
-	}
-
+	ResID save_icon = save_as ? ResID::icon_file_save_as : ResID::icon_file_save;
 	std::string_view save_text = save_as ? "Save As..." : "Save";
+	if (save_as) {
+		save_text = "Save As...";
+	} else {
+		save_text = unsaved ? "Save" : "(Already Saved)";
+	}
 	bool save_pressed = toolbar_button(&ctx, UNIQUE_ID, save_icon, save_text, unsaved || save_as);
 	if (save_pressed) {
 		if (save_as) {
@@ -322,33 +320,52 @@ static void toolbar(ToolbarContext ctx) {
 		ctx.ui->prg->trigger_export();
 	}
 
-	bool undo_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_undo, "Undo", ctx.ui->prg->project().can_undo());
+	bool undo_pressed = toolbar_button(
+		&ctx,
+		UNIQUE_ID,
+		ResID::icon_undo,
+		ctx.ui->prg->active_project().can_undo() ? "Undo" : "(Nothing to Undo)",
+		ctx.ui->prg->active_project().can_undo()
+	);
 	if (undo_pressed) {
-		ctx.ui->prg->project().undo();
+		ctx.ui->prg->active_project().undo();
 	}
 
-	bool redo_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_redo, "Redo", ctx.ui->prg->project().can_redo());
+	bool redo_pressed = toolbar_button(
+		&ctx,
+		UNIQUE_ID,
+		ResID::icon_redo,
+		ctx.ui->prg->active_project().can_redo() ? "Redo" : "(Nothing to Redo)",
+		ctx.ui->prg->active_project().can_redo()
+	);
 	if (redo_pressed) {
-		ctx.ui->prg->project().redo();
+		ctx.ui->prg->active_project().redo();
 	}
 
 	toolbar_separator(&ctx);
 
-	ResID play_pause_icon = ctx.ui->prg->playing() ? ResID::icon_pause : ResID::icon_play;
-	std::string_view play_pause_text = ctx.ui->prg->playing() ? "Pause" : "Play";
+	ResID play_pause_icon = ctx.ui->prg->active_tab().playing() ? ResID::icon_pause : ResID::icon_play;
+	std::string_view play_pause_text = ctx.ui->prg->active_tab().playing() ? "Pause" : "Play";
 	bool play_pause_pressed = toolbar_button(&ctx, UNIQUE_ID, play_pause_icon, play_pause_text);
 	if (play_pause_pressed) {
-		if (ctx.ui->prg->playing()) {
-			ctx.ui->prg->pause();
+		if (ctx.ui->prg->active_tab().playing()) {
+			ctx.ui->prg->active_tab().pause();
 		} else {
-			ctx.ui->prg->play();
+			ctx.ui->prg->active_tab().play();
 		}
 	}
 
-	bool rewind_pressed = toolbar_button(&ctx, UNIQUE_ID, ResID::icon_rewind, "Rewind", ctx.ui->prg->playing() || ctx.ui->prg->playhead_fractional() != 0);
+	bool can_rewind = ctx.ui->prg->active_tab().playing() || ctx.ui->prg->active_tab().playhead_fractional() != 0;
+	bool rewind_pressed = toolbar_button(
+		&ctx,
+		UNIQUE_ID,
+		ResID::icon_rewind,
+		can_rewind ? "Rewind" : "(Already Rewound)",
+		can_rewind
+	);
 	if (rewind_pressed) {
-		ctx.ui->prg->pause();
-		ctx.ui->prg->seek(0);
+		ctx.ui->prg->active_tab().pause();
+		ctx.ui->prg->active_tab().seek(0);
 	}
 
 	toolbar_clock(&ctx);

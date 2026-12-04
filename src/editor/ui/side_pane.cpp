@@ -66,7 +66,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	int project_label_height = std::max(ctx->font_height(ctx->ui_font_large), button_size_medium);
 
-	std::string_view project_name = ctx->prg->project().display_filename_without_extension();
+	std::string_view project_name = ctx->prg->active_project().display_filename_without_extension();
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,
 		project_name,
@@ -95,7 +95,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	if (properties_clicked) {
 		ctx->state->modal_dialog = SequencePropertiesEditor{
 			inner_bounds.x,
-			y + project_label_height
+			bounds.y + y + project_label_height
 		};
 	}
 	if (should_show_tooltip(*ctx->state, properties_id)) {
@@ -130,7 +130,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	y += ctx->font_height(ctx->ui_font_large) + spacing_small;
 
-	Project &project = ctx->prg->project();
+	Project &project = ctx->prg->active_project();
 	int ui_font_height = ctx->font_height(ctx->ui_font_normal);
 
 	for (std::size_t i = 0; i < project.channels().size(); ++i) {
@@ -267,7 +267,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	y += ctx->font_height(ctx->ui_font_large) + spacing_small;
 
-	ProjectChannel &channel = ctx->prg->project().active_channel();
+	ProjectChannel &channel = ctx->prg->active_project().active_channel();
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
@@ -308,7 +308,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (pressed && channel.voice.type != type) {
 			Voice new_voice = channel.voice;
 			new_voice.type = type;
-			channel.update_voice(&ctx->prg->project(), new_voice);
+			channel.update_voice(&ctx->prg->active_project(), new_voice);
 		}
 		if (should_show_tooltip(*ctx->state, id)) {
 			tooltip(
@@ -345,7 +345,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	if (ctx->state->active != volume_slider_id && volume != channel.voice.volume) {
 		Voice new_voice = channel.voice;
 		new_voice.volume = std::uint8_t(volume);
-		channel.update_voice(&ctx->prg->project(), new_voice);
+		channel.update_voice(&ctx->prg->active_project(), new_voice);
 	}
 
 	SDL_Rect volume_envelope_toggle_bounds{
@@ -372,7 +372,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
 			new_voice.volume_envelope = new_envelope.value();
-			channel.update_voice(&ctx->prg->project(), new_voice);
+			channel.update_voice(&ctx->prg->active_project(), new_voice);
 		}
 
 		y += volume_envelope_bounds.h + spacing_small;
@@ -402,7 +402,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (ctx->state->active != duty_cycle_slider_id && duty_cycle != channel.voice.duty_cycle) {
 			Voice new_voice = channel.voice;
 			new_voice.duty_cycle = std::uint8_t(duty_cycle);
-			channel.update_voice(&ctx->prg->project(), new_voice);
+			channel.update_voice(&ctx->prg->active_project(), new_voice);
 		}
 
 		y += button_size_medium + spacing_medium;
@@ -440,7 +440,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	if (ctx->state->active != pitch_slider_id && pitch != channel.voice.pitch_shift) {
 		Voice new_voice = channel.voice;
 		new_voice.pitch_shift = std::int8_t(pitch);
-		channel.update_voice(&ctx->prg->project(), new_voice);
+		channel.update_voice(&ctx->prg->active_project(), new_voice);
 	}
 
 	SDL_Rect pitch_envelope_toggle_bounds{
@@ -467,7 +467,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
 			new_voice.pitch_envelope = new_envelope.value();
-			channel.update_voice(&ctx->prg->project(), new_voice);
+			channel.update_voice(&ctx->prg->active_project(), new_voice);
 		}
 
 		y += pitch_envelope_bounds.h + spacing_small;
@@ -489,7 +489,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		ButtonPalette::danger(*ctx->theme)
 	);
 	if (delete_pressed) {
-		ctx->prg->project().delete_channel(project.active_channel_index());
+		ctx->prg->active_project().delete_channel(project.active_channel_index());
 	}
 
 	ctx->draw(DrawFilledRect{

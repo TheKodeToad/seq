@@ -38,12 +38,12 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 	int y = bounds.y;
 
 	ctx->draw(ctx->make_text(
-		ctx->ui_font_large, 
+		ctx->ui_font_large,
 		"Sequence Properties",
 		SDL_Point{bounds.x, y},
 		ctx->theme->fg
 	));
-	y += ctx->font_height(ctx->ui_font_large) + spacing_medium; 
+	y += ctx->font_height(ctx->ui_font_large) + spacing_medium;
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
@@ -61,13 +61,13 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 void SequencePropertiesEditor::load(Context *ctx) {
 	assert(!_loaded);
 	_loaded = true;
-	_tempo = ctx->prg->project().props().tempo;
+	_tempo = ctx->prg->active_project().props().tempo;
 }
 
-void SequencePropertiesEditor::save(Context *ctx) {
-	ProjectProperties new_props = ctx->prg->project().props();
+void SequencePropertiesEditor::save(Context *ctx) const {
+	ProjectProperties new_props = ctx->prg->active_project().props();
 	new_props.tempo = _tempo;
-	ctx->prg->project().update_props(std::move(new_props));
+	ctx->prg->active_project().update_props(std::move(new_props));
 }
 
 bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {
@@ -79,7 +79,7 @@ bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {
 
 	bool done_pressed = text_button(
 		ctx,
-		UNIQUE_ID, 
+		UNIQUE_ID,
 		SDL_Rect{
 			x,
 			start.y - button_size_medium,
@@ -101,7 +101,7 @@ bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {
 
 	bool cancel_pressed = text_button(
 		ctx,
-		UNIQUE_ID, 
+		UNIQUE_ID,
 		SDL_Rect{
 			x,
 			start.y - button_size_medium,

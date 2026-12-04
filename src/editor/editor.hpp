@@ -22,6 +22,7 @@
 #include "src/misc/result.hpp"
 #include "ui/piano_roll.hpp"
 #include "ui/side_pane.hpp"
+#include "ui/tab_strip.hpp"
 #include "ui/theme.hpp"
 #include "ui/ui.hpp"
 
@@ -33,9 +34,71 @@ struct TTF_TextEngine;
 namespace seq::editor {
 class Instance;
 
+class Tab {
+public:
+	bool playing() const {
+		return _playing;
+	}
+
+	void play();
+
+	void pause();
+
+	int playhead() const {
+		return _playhead;
+	}
+
+	void tick_playhead();
+
+	float playhead_fractional() const;
+
+	std::string playhead_time() const;
+
+	void seek(int pos);
+
+	std::span<const SampleInt> waveform() const {
+		return _waveform;
+	}
+
+	Project &project() {
+		return _project;
+	}
+
+	const Project &project() const {
+		return _project;
+	}
+
+	void show_ui(ui::Context *ctx, SDL_Rect bounds);
+
+	void request_close() {
+		_close_requested = true;
+	}
+
+	void cancel_close() {
+		_close_requested = false;
+	}
+
+	bool close_requested() const {
+		return _close_requested;
+	}
+
+private:
+	bool _playing = false;
+	int _playhead = 0;
+	int _playhead_start = 0;
+	int _playhead_sub = 0;
+	std::array<SampleInt, 150> _waveform{};
+
+	Project _project;
+	ui::PianoRoll _piano_roll;
+	ui::SidePane _side_pane;
+
+	bool _close_requested = false;
+};
+
 class Program {
 public:
-	misc::Result<misc::Unit, std::string> init();
+	static misc::Result<Program, std::string> init();
 
 	int exec(int argc, char **argv);
 
@@ -73,43 +136,46 @@ public:
 		return _fps;
 	}
 
-	bool playing() const {
-		return _playing;
+	Tab &active_tab() {
+		return _tabs[_active_tab];
 	}
 
-	void play();
-
-	void pause();
-
-	int playhead() const {
-		return _playhead;
+	std::size_t active_tab_index() const {
+		return _active_tab;
 	}
 
-	float playhead_fractional() const;
-
-	std::string playhead_time() const;
-
-	void seek(int pos);
-
-	std::span<const SampleInt> waveform() const {
-		return _waveform;
+	const Tab &active_tab() const {
+		return _tabs[_active_tab];
 	}
 
-	Project &project() {
-		return _project;
+	void set_active_tab(std::size_t idx) {
+		assert(idx < _tabs.size());
+		_active_tab = idx;
 	}
 
-	const Project &project() const {
-		return _project;
+	void new_tab() {
+		++_queued_new_tabs;
 	}
 
-	void replace_project(Project project);
+	std::span<Tab> tabs() {
+		return _tabs;
+	}
+
+	std::span<const Tab> tabs() const {
+		return _tabs;
+	}
+
+	Project &active_project() {
+		return active_tab().project();
+	}
+
+	const Project &active_project() const {
+		return active_tab().project();
+	}
 
 	void open_project(std::filesystem::path file_path);
 
 	ChannelState preview_channel;
-
-	void request_close();
 
 	void trigger_open();
 
@@ -120,13 +186,15 @@ public:
 	void trigger_export();
 
 private:
+	Program() = default;
+
 	enum class FilePickerAction {
 		open_project,
 		save_project,
 		export_project,
 	};
 
-	bool render();
+	void render();
 
 	void handle_event(SDL_Event event);
 
@@ -135,8 +203,6 @@ private:
 	void handle_shortcuts(ui::Context *ctx);
 
 	void update_sound();
-
-	void tick_playhead();
 
 	void release_all();
 
@@ -152,27 +218,31 @@ private:
 
 	void update_title() const;
 
-	ui::Theme _theme;
+	std::vector<Tab> _tabs;
+	int _queued_new_tabs = 0;
+	std::size_t _active_tab = 0;
+	ui::TabStrip _tab_strip;
+
 	Config _config;
 	std::filesystem::path _config_path;
 	bool _config_dirty = false;
 	std::uint64_t _last_config_change = 0;
+
+	ui::Theme _theme;
 	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> _system_cursors;
 	std::vector<TTF_Font *> _ui_font_by_size;
+	std::array<UniqueSDLPtr<SDL_Texture>, ResData::count> _textures;
 
 	UniqueSDLPtr<SDL_Window> _window;
 	UniqueSDLPtr<SDL_Renderer> _renderer;
 	UniqueSDLPtr<TTF_TextEngine> _text_engine;
 	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
 
-	std::array<UniqueSDLPtr<SDL_Texture>, ResData::count> _textures;
-
 	std::uint64_t _last_timestamp = 0;
 	int _fps = 0;
 	int _fps_counter = 0;
 	std::uint64_t _last_fps_sample = 0;
 
-	bool _close_requested = false;
 	std::bitset<SDL_SCANCODE_COUNT> _held_keys;
 	std::bitset<SDL_SCANCODE_COUNT> _last_held_keys;
 	SDL_MouseButtonFlags _held_buttons = 0;
@@ -182,21 +252,15 @@ private:
 	SDL_Point _last_mouse_pos{};
 	SDL_Point _mouse_wheel_motion{};
 
-	bool _playing = false;
-	int _playhead = 0;
-	int _playhead_start = 0;
-	int _playhead_sub = 0;
-	std::array<SampleInt, 150> _waveform{};
-
-	Project _project;
-
 	ui::State _ui_state;
 	ui::DrawCommandBuffer _ui_draw_buf;
-	ui::PianoRoll _piano_roll;
-	ui::SidePane _side_pane;
 
-	// _project_was_unsaved tracks whether the project had unsaved changes on the last frame in order to keep the title up-to-date.
-	bool _project_was_unsaved = false;
+	struct TitleMemo {
+		bool was_unsaved = false;
+		std::size_t active_tab = 0;
+
+		bool operator==(const TitleMemo &other) const = default;
+	} _title_memo;
 
 	struct FilePickerResult {
 		FilePickerAction action;
