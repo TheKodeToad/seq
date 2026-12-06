@@ -24,15 +24,6 @@ static SDL_FRect scale_floor_rect(SDL_Rect rect, float scale) {
 	};
 }
 
-static SDL_FRect scale_rect(SDL_Rect rect, float scale) {
-	return SDL_FRect{
-		float(rect.x) * scale,
-		float(rect.y) * scale,
-		float(rect.w) * scale,
-		float(rect.h) * scale,
-	};
-}
-
 static void draw_cmd(SDL_Renderer *renderer, float scale, const DrawFilledRect &cmd) {
 	SDL_SetRenderDrawColor(renderer, cmd.color);
 
