@@ -63,11 +63,14 @@ std::string_view sequence_write_error_string(SequenceWriteError err) {
 		return "too_many_channels"sv;
 	case envelope_too_large:
 		return "envelope_too_large"sv;
+	case envelope_value_out_of_range:
+		return "envelope_value_out_of_range"sv;
 	}
 
 	assert(false && "invalid SequenceWriteError encountered");
 }
 
+template <typename TValue>
 static misc::Result<Envelope, SequenceReadError> read_sequence_envelope_v0(std::ifstream &file) {
 	using enum SequenceReadError;
 
@@ -79,8 +82,8 @@ static misc::Result<Envelope, SequenceReadError> read_sequence_envelope_v0(std::
 	Envelope result;
 	result.values.reserve(count.value());
 
-	for (std::uint8_t i = 0; i < count.value(); ++i) {
-		auto val = misc::read_little_endian<std::uint8_t>(file);
+	for (std::size_t i = 0; i < count.value(); ++i) {
+		auto val = misc::read_little_endian<TValue>(file);
 		if (!val.is_ok()) {
 			return misc::err(file.eof() ? invalid_channel_data : io);
 		}
@@ -150,7 +153,7 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 		}
 
 		if (minor_version >= 2) {
-			auto vol_envelope = read_sequence_envelope_v0(file);
+			auto vol_envelope = read_sequence_envelope_v0<std::uint8_t>(file);
 			if (!vol_envelope.is_ok()) {
 				return misc::err(vol_envelope.error());
 			}
@@ -164,7 +167,7 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 			}
 			voice.pitch_shift = pitch_shift.value();
 
-			auto pitch_envelope = read_sequence_envelope_v0(file);
+			auto pitch_envelope = read_sequence_envelope_v0<std::int8_t>(file);
 			if (!pitch_envelope.is_ok()) {
 				return misc::err(pitch_envelope.error());
 			}
@@ -177,7 +180,7 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 
 		if (voice.type == VoiceType::pulse) {
 			if (minor_version >= 5) {
-				auto duty_cycle_envelope = read_sequence_envelope_v0(file);
+				auto duty_cycle_envelope = read_sequence_envelope_v0<std::uint8_t>(file);
 				if (!duty_cycle_envelope.is_ok()) {
 					return misc::err(duty_cycle_envelope.error());
 				}
@@ -233,6 +236,7 @@ misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstre
 	}
 }
 
+template <typename TValue>
 static misc::Result<misc::Unit, SequenceWriteError> write_sequence_envelope(Envelope envelope, std::ostream &file) {
 	using enum SequenceWriteError;
 
@@ -245,14 +249,19 @@ static misc::Result<misc::Unit, SequenceWriteError> write_sequence_envelope(Enve
 	}
 
 	// FIXME: should be possible to write in one go?
-	for (std::uint8_t val : envelope.values) {
-		ok = misc::write_little_endian(file, val);
+	for (int val : envelope.values) {
+		if (val < std::numeric_limits<TValue>::min() || val > std::numeric_limits<TValue>::max()) {
+			return misc::err(envelope_value_out_of_range);
+		}
+
+		ok = misc::write_little_endian<TValue>(file, val);
 		if (!ok) {
 			return misc::err(io);
 		}
 	}
 
-	ok = misc::write_little_endian(file, envelope.loop_point);
+	// FIXME: should error if the envelope is out of range
+	ok = misc::write_little_endian<std::uint8_t>(file, envelope.loop_point);
 	if (!ok) {
 		return misc::err(io);
 	}
@@ -313,23 +322,23 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 			return misc::err(io);
 		}
 
-		auto volume_envelope_result = write_sequence_envelope(voice.volume_envelope, file);
+		auto volume_envelope_result = write_sequence_envelope<std::uint8_t>(voice.volume_envelope, file);
 		if (!volume_envelope_result.is_ok()) {
 			return misc::err(volume_envelope_result.error());
 		}
 
-		ok = misc::write_little_endian(file, voice.pitch_shift);
+		ok = misc::write_little_endian<std::int8_t>(file, voice.pitch_shift);
 		if (!ok) {
 			return misc::err(io);
 		}
 
-		auto pitch_envelope_result = write_sequence_envelope(voice.pitch_envelope, file);
+		auto pitch_envelope_result = write_sequence_envelope<std::int8_t>(voice.pitch_envelope, file);
 		if (!pitch_envelope_result.is_ok()) {
 			return misc::err(pitch_envelope_result.error());
 		}
 
 		if (channel.voice.type == VoiceType::pulse) {
-			auto duty_cycle_envelope_result = write_sequence_envelope(channel.voice.duty_cycle_envelope, file);
+			auto duty_cycle_envelope_result = write_sequence_envelope<std::uint8_t>(channel.voice.duty_cycle_envelope, file);
 			if (!duty_cycle_envelope_result.is_ok()) {
 				return misc::err(io);
 			}
