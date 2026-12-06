@@ -69,17 +69,18 @@ std::uint8_t Envelope::sample(int samples_per_sec, int pressed_time, std::uint8_
 
 SampleInt Voice::sample(float freq, int samples_per_sec, int pressed_time) const {
 	freq += float(pitch_shift);
-	freq += pitch_envelope.sample(samples_per_sec, pressed_time, 0);
+	freq += float(pitch_envelope.sample(samples_per_sec, pressed_time, 0));
 
 	float period = float(samples_per_sec) / freq;
 
 	auto amp = SampleInt(std::numeric_limits<SampleInt>::max() * (float(volume) / 1000.0));
-	amp *= float(volume_envelope.sample(samples_per_sec, pressed_time, 100)) / 100.0F;
+	amp = SampleInt(float(amp) * float(volume_envelope.sample(samples_per_sec, pressed_time, 100)) / 100.0F);
 	
-
 	switch (type) {
-	case VoiceType::pulse:
+	case VoiceType::pulse: {
+		double duty_cycle = duty_cycle_envelope.sample(samples_per_sec, pressed_time, 50);
 		return pulse_wave(amp, period, duty_cycle / 100.0, pressed_time);
+	}
 	case VoiceType::sine:
 		return sine_wave(amp, period, pressed_time);
 	case VoiceType::sawtooth:

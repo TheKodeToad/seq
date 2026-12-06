@@ -14,7 +14,7 @@ namespace seq {
 constexpr auto sequence_header_magic = "seq\0"sv;
 
 constexpr std::uint16_t sequence_current_version_major = 0;
-constexpr std::uint16_t sequence_current_version_minor = 4;
+constexpr std::uint16_t sequence_current_version_minor = 5;
 
 std::string_view sequence_read_error_string(SequenceReadError err) {
 	using enum SequenceReadError;
@@ -176,12 +176,19 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 		}
 
 		if (voice.type == VoiceType::pulse) {
-			auto duty_cycle = misc::read_little_endian<std::uint8_t>(file);
-			if (!duty_cycle.is_ok()) {
-				return misc::err(file.eof() ? invalid_channel_data : io);
+			if (minor_version >= 5) {
+				auto duty_cycle_envelope = read_sequence_envelope_v0(file);
+				if (!duty_cycle_envelope.is_ok()) {
+					return misc::err(duty_cycle_envelope.error());
+				}
+				voice.duty_cycle_envelope = std::move(duty_cycle_envelope.value());
+			} else {
+				auto duty_cycle = misc::read_little_endian<std::uint8_t>(file);
+				if (!duty_cycle.is_ok()) {
+					return misc::err(file.eof() ? invalid_channel_data : io);
+				}
+				voice.duty_cycle_envelope.values = {duty_cycle.value()};
 			}
-
-			voice.duty_cycle = duty_cycle.value();
 		}
 
 		channels.push_back(SequenceHeader::Channel{.voice = std::move(voice)});
@@ -322,8 +329,8 @@ misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const Sequenc
 		}
 
 		if (channel.voice.type == VoiceType::pulse) {
-			bool ok = misc::write_little_endian(file, channel.voice.duty_cycle);
-			if (!ok) {
+			auto duty_cycle_envelope_result = write_sequence_envelope(channel.voice.duty_cycle_envelope, file);
+			if (!duty_cycle_envelope_result.is_ok()) {
 				return misc::err(io);
 			}
 		}

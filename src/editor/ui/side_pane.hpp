@@ -15,6 +15,7 @@ private:
 	enum class ActiveEditor {
 		none,
 		volume_envelope,
+		duty_cycle_envelope,
 		pitch_envelope,
 	};
 

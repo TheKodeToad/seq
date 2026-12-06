@@ -380,6 +380,8 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	y += spacing_small;
 
 	if (channel.voice.type == VoiceType::pulse) {
+		auto &duty_cycle_envelope = channel.voice.duty_cycle_envelope;
+
 		ctx->draw(ctx->make_text(
 			ctx->ui_font_normal,
 			"Duty Cycle:",
@@ -389,23 +391,63 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 		y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
 
-		ID duty_cycle_slider_id = UNIQUE_ID;
 		SDL_Rect duty_cycle_bounds{
 			inner_bounds.x,
 			inner_bounds.y + y,
-			inner_bounds.w,
+			inner_bounds.w - spacing_small - button_size_medium,
 			button_size_medium,
 		};
-		int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, channel.voice.duty_cycle, 1, 50, 5, "%");
+		if (duty_cycle_envelope.values.size() == 1) {
+			ID duty_cycle_slider_id = UNIQUE_ID;
+			int duty_cycle = slider(ctx, duty_cycle_slider_id, duty_cycle_bounds, duty_cycle_envelope.values[0], 1, 50, 5, "%");
 
-		// HACK: apply on release
-		if (ctx->state->active != duty_cycle_slider_id && duty_cycle != channel.voice.duty_cycle) {
-			Voice new_voice = channel.voice;
-			new_voice.duty_cycle = std::uint8_t(duty_cycle);
-			channel.update_voice(&ctx->prg->active_project(), new_voice);
+			// HACK: apply on release
+			if (ctx->state->active != duty_cycle_slider_id && duty_cycle != duty_cycle_envelope.values[0]) {
+				Voice new_voice = channel.voice;
+				new_voice.duty_cycle_envelope.values = {std::uint8_t(duty_cycle)};
+				channel.update_voice(&ctx->prg->active_project(), new_voice);
+			}
+		} else {
+			ctx->draw(ctx->make_text(
+				ctx->ui_font_normal,
+				"(set by envelope)",
+				SDL_Point{
+					duty_cycle_bounds.x,
+					duty_cycle_bounds.y + (duty_cycle_bounds.h - ctx->font_height(ctx->ui_font_normal)) / 2,
+				},
+				ctx->theme->fg
+			));
+		}
+
+		SDL_Rect duty_cycle_envelope_toggle_bounds{
+			inner_bounds.x + inner_bounds.w - button_size_medium,
+			inner_bounds.y + y,
+			button_size_medium,
+			button_size_medium,
+		};
+		bool duty_cycle_envelope_toggle_pressed = envelope_toggle(ctx, UNIQUE_ID, duty_cycle_envelope_toggle_bounds, _active_editor == ActiveEditor::duty_cycle_envelope);
+		if (duty_cycle_envelope_toggle_pressed) {
+			toggle_active_editor(ActiveEditor::duty_cycle_envelope);
 		}
 
 		y += button_size_medium + spacing_medium;
+
+		if (_active_editor == ActiveEditor::duty_cycle_envelope) {
+			SDL_Rect duty_cycle_envelope_bounds{
+				inner_bounds.x,
+				inner_bounds.y + y,
+				inner_bounds.w,
+				envelope_editor_height,
+			};
+			auto new_envelope = _envelope.show(ctx, duty_cycle_envelope_bounds, channel.voice.duty_cycle_envelope);
+			if (new_envelope.has_value()) {
+				Voice new_voice = channel.voice;
+				new_voice.duty_cycle_envelope = new_envelope.value();
+				channel.update_voice(&ctx->prg->active_project(), new_voice);
+			}
+
+			y += duty_cycle_envelope_bounds.h + spacing_small;
+		}
 	}
 
 	ctx->draw(ctx->make_text(
