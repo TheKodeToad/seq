@@ -4,9 +4,7 @@
 #include <string_view>
 
 #include <SDL3/SDL_pixels.h>
-
-#include "src/misc/misc.hpp"
-#include "src/misc/result.hpp"
+#include <tl/expected.hpp>
 
 namespace seq::editor::ui {
 struct Theme {
@@ -33,6 +31,6 @@ struct Theme {
 	SDL_Color piano_roll_header{};
 	SDL_Color selection{};
 
-	misc::Result<misc::Unit, std::string> parse(std::string_view content);
+	tl::expected<void, std::string> parse(std::string_view content);
 };
 } // namespace seq::editor::ui

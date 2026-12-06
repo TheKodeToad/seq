@@ -5,6 +5,7 @@
 #include "../editor.hpp"
 #include "envelope_editor.hpp"
 #include "src/core/sound.hpp"
+#include "src/misc/misc.hpp"
 #include "theme.hpp"
 #include "ui.hpp"
 

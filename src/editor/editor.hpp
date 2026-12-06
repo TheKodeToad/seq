@@ -14,12 +14,12 @@
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_scancode.h>
+#include <tl/expected.hpp>
 
 #include "config.hpp"
 #include "project.hpp"
 #include "resources.hpp"
 #include "sdl_util.hpp"
-#include "src/misc/result.hpp"
 #include "ui/piano_roll.hpp"
 #include "ui/side_pane.hpp"
 #include "ui/tab_strip.hpp"
@@ -98,7 +98,7 @@ private:
 
 class Program {
 public:
-	static misc::Result<Program, std::string> init();
+	static tl::expected<Program, std::string> init();
 
 	int exec(int argc, char **argv);
 
@@ -112,7 +112,7 @@ public:
 
 	Config &update_config();
 
-	misc::Result<TTF_Font *, std::string> ui_font(int size);
+	tl::expected<TTF_Font *, std::string> ui_font(int size);
 
 	SDL_Cursor *system_cursor(SDL_SystemCursor cursor) {
 		return _system_cursors[cursor].get();

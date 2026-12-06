@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-#include "result.hpp"
+#include <tl/expected.hpp>
 
 namespace seq::misc {
 struct INIReader {
@@ -34,16 +34,16 @@ struct INIReader {
 
 	static std::string_view error_msg(Error err);
 
-	Result<Entry, Error> next();
+	tl::expected<Entry, Error> next();
 
 private:
 	bool skip_whitespace();
 
 	bool skip_comment();
 
-	Result<bool, Error> process_section();
+	tl::expected<bool, Error> process_section();
 
-	Result<std::string, Error> read_quoted_string();
+	tl::expected<std::string, Error> read_quoted_string();
 
 	bool at_end() const;
 };

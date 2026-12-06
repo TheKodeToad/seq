@@ -48,7 +48,7 @@ void Config::add_recent_file(std::string path) {
 	recent_files[0] = std::move(path);
 }
 
-misc::Result<Config, std::string> Config::load(const std::filesystem::path &path) {
+tl::expected<Config, std::string> Config::load(const std::filesystem::path &path) {
 	std::stringstream str;
 	std::ifstream stream{path};
 	stream >> str.rdbuf();
@@ -58,11 +58,11 @@ misc::Result<Config, std::string> Config::load(const std::filesystem::path &path
 	misc::INIReader reader{str.view()};
 	while (true) {
 		auto next = reader.next();
-		if (!next.is_ok()) {
+		if (!next.has_value()) {
 			if (next.error() == misc::INIReader::Error::eof) {
 				break;
 			}
-			return misc::err(fmt::format("at {}: {}", reader.cursor, misc::INIReader::error_msg(next.error())));
+			return tl::unexpected(fmt::format("at {}: {}", reader.cursor, misc::INIReader::error_msg(next.error())));
 		}
 		auto entry = next.value();
 

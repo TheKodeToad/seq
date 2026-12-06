@@ -5,8 +5,6 @@
 #include <vector>
 
 namespace seq::misc {
-struct Unit {};
-
 template <typename T>
 class ScopeGuard {
 public:

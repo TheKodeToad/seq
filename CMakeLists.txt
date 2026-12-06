@@ -11,6 +11,7 @@ find_package(SDL3 REQUIRED)
 find_package(SDL3_ttf REQUIRED)
 find_package(SDL3_image REQUIRED)
 find_package(fmt REQUIRED)
+find_package(tl-expected REQUIRED)
 
 add_subdirectory(tools)
 
@@ -111,7 +112,7 @@ add_executable(seq
 
 	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
 )
-target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt)
+target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt tl::expected)
 
 if(MSVC)
 	target_compile_options(seq PRIVATE /W4 /permissive-)

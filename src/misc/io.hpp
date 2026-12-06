@@ -2,40 +2,42 @@
 
 #include <bit>
 #include <istream>
+#include <optional>
 #include <ostream>
 #include <span>
 
+#include <tl/expected.hpp>
+
 #include "misc.hpp"
-#include "result.hpp"
 
 namespace seq::misc {
 template <std::streamsize N>
 [[nodiscard]]
-static Result<std::array<char, N>, Unit> read_n(std::istream &in) {
+static std::optional<std::array<char, N>> read_n(std::istream &in) {
 	std::array<char, N> result{};
 	in.read(result.data(), result.size());
 	if (in.fail()) {
-		return misc::err(misc::Unit{});
+		return std::nullopt;
 	}
 	return result;
 }
 
 template <typename T>
 [[nodiscard]]
-static misc::Result<T, misc::Unit> read_little_endian(std::istream &in) {
+static std::optional<T> read_little_endian(std::istream &in) {
 	if constexpr (std::endian::native == std::endian::little) {
 		// TODO: check whether this is actually safe
 		T result;
 		in.read(reinterpret_cast<char *>(&result), sizeof result);
 		if (in.fail()) {
-			return misc::err(misc::Unit{});
+			return std::nullopt;
 		}
 		return result;
 
 	} else {
 		auto read = read_n<sizeof(T)>(in);
-		if (!read.is_ok()) {
-			return misc::err(misc::Unit{});
+		if (!read.has_value()) {
+			return std::nullopt;
 		}
 
 		T result = 0;

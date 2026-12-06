@@ -34,7 +34,7 @@ std::string_view INIReader::error_msg(Error err) {
 	assert(false && "invalid Error encountered");
 }
 
-Result<INIReader::Entry, INIReader::Error> INIReader::next() {
+tl::expected<INIReader::Entry, INIReader::Error> INIReader::next() {
 	using enum Error;
 
 	while (true) {
@@ -45,8 +45,8 @@ Result<INIReader::Entry, INIReader::Error> INIReader::next() {
 			continue;
 		}
 		auto section_result = process_section();
-		if (!section_result.is_ok()) {
-			return err(section_result.error());
+		if (!section_result.has_value()) {
+			return tl::unexpected(section_result.error());
 		}
 		if (section_result.value()) {
 			continue;
@@ -55,20 +55,20 @@ Result<INIReader::Entry, INIReader::Error> INIReader::next() {
 	}
 
 	if (at_end()) {
-		return err(eof);
+		return tl::unexpected(eof);
 	}
 
 	std::size_t entry_sep = src.find('=', cursor);
 	if (entry_sep == std::string_view::npos) {
-		return err(entry_missing_value);
+		return tl::unexpected(entry_missing_value);
 	}
 
 	std::string_view key{src.begin() + cursor, src.begin() + entry_sep};
 	if (key.empty()) {
-		return err(empty_key);
+		return tl::unexpected(empty_key);
 	}
 	if (key.find('\n') != std::string_view::npos) {
-		return err(entry_missing_value);
+		return tl::unexpected(entry_missing_value);
 	}
 
 	cursor = entry_sep + 1;
@@ -82,8 +82,8 @@ Result<INIReader::Entry, INIReader::Error> INIReader::next() {
 		++cursor;
 
 		auto str_result = read_quoted_string();
-		if (!str_result.is_ok()) {
-			return err(str_result.error());
+		if (!str_result.has_value()) {
+			return tl::unexpected(str_result.error());
 		}
 		return Entry{key, str_result.value()};
 	} else {
@@ -140,7 +140,7 @@ bool INIReader::skip_comment() {
 	return true;
 }
 
-Result<bool, INIReader::Error> INIReader::process_section() {
+tl::expected<bool, INIReader::Error> INIReader::process_section() {
 	using enum Error;
 
 	if (at_end() || src[cursor] != '[') {
@@ -150,14 +150,14 @@ Result<bool, INIReader::Error> INIReader::process_section() {
 	// parse section header
 	std::size_t end = src.find(']', cursor + 1);
 	if (end == std::string_view::npos) {
-		return err(unclosed_section_header);
+		return tl::unexpected(unclosed_section_header);
 	}
 	std::string_view section_name = std::string_view{src.begin() + cursor + 1, src.begin() + end};
 	if (section_name.empty()) {
-		return err(empty_section_name);
+		return tl::unexpected(empty_section_name);
 	}
 	if (section_name.find('\n') != std::string_view::npos) {
-		return err(section_name_contains_newline);
+		return tl::unexpected(section_name_contains_newline);
 	}
 	current_section = section_name;
 
@@ -186,17 +186,17 @@ const auto escapes = std::to_array<Escape>({
 	{'t', '\t', true},
 });
 
-Result<std::string, INIReader::Error> INIReader::read_quoted_string() {
+tl::expected<std::string, INIReader::Error> INIReader::read_quoted_string() {
 	using enum Error;
 
 	if (at_end()) {
-		return err(missing_end_quote);
+		return tl::unexpected(missing_end_quote);
 	}
 
 	std::string result;
 	while (!at_end() && src[cursor] != '"') {
 		if (src[cursor] == '\n') {
-			return err(quoted_value_contains_newline);
+			return tl::unexpected(quoted_value_contains_newline);
 		} else if (src[cursor] != '\\') {
 			result += src[cursor];
 			++cursor;
@@ -205,7 +205,7 @@ Result<std::string, INIReader::Error> INIReader::read_quoted_string() {
 
 		++cursor;
 		if (at_end()) {
-			return err(invalid_escape_sequence);
+			return tl::unexpected(invalid_escape_sequence);
 		}
 
 		bool found_mapping = false;
@@ -217,12 +217,12 @@ Result<std::string, INIReader::Error> INIReader::read_quoted_string() {
 			}
 		}
 		if (!found_mapping) {
-			return err(invalid_escape_sequence);
+			return tl::unexpected(invalid_escape_sequence);
 		}
 		++cursor;
 	}
 	if (at_end()) {
-		return err(missing_end_quote);
+		return tl::unexpected(missing_end_quote);
 	}
 	++cursor;
 

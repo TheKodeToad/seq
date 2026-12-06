@@ -16,7 +16,7 @@
 #include "editor.hpp"
 #include "export.hpp"
 #include "resources.hpp"
-#include "src/misc/result.hpp"
+#include "src/misc/misc.hpp"
 #include "src/platform/platform.hpp"
 #include "ui/toolbar.hpp"
 #include "ui/ui.hpp"
@@ -30,22 +30,22 @@ static void report_internal_error(std::string_view message) {
 	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Oh Dear", formatted_msg.c_str(), nullptr);
 }
 
-static misc::Result<int, std::string> exec(int argc, char **argv) {
+static tl::expected<int, std::string> exec(int argc, char **argv) {
 	bool ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO);
 	if (!ok) {
-		return misc::err(fmt::format("SDL_Init failed: {}", SDL_GetError()));
+		return tl::unexpected(fmt::format("SDL_Init failed: {}", SDL_GetError()));
 	}
 	misc::ScopeGuard auto_sdl_quit{SDL_Quit};
 
 	ok = TTF_Init();
 	if (!ok) {
-		return misc::err(fmt::format("TTF_Init failed: {}", SDL_GetError()));
+		return tl::unexpected(fmt::format("TTF_Init failed: {}", SDL_GetError()));
 	}
 	misc::ScopeGuard auto_ttf_quit{TTF_Quit};
 
 	auto prg_result = Program::init();
-	if (!prg_result.is_ok()) {
-		return misc::err(fmt::format("Program::init failed: {}", prg_result.error()));
+	if (!prg_result.has_value()) {
+		return tl::unexpected(fmt::format("Program::init failed: {}", prg_result.error()));
 	}
 
 	return prg_result.value().exec(argc, argv);
@@ -63,7 +63,7 @@ static int main_impl(int argc, char **argv) {
 	SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
 
 	auto result = exec(argc, argv);
-	if (!result.is_ok()) {
+	if (!result.has_value()) {
 		report_internal_error(result.error());
 		fmt::println("{}", result.error());
 		return EXIT_FAILURE;
@@ -122,14 +122,14 @@ void Tab::fill_sample_buffer(std::span<SampleInt> samples) {
 	_toolbar.consume_samples(samples);
 }
 
-misc::Result<Program, std::string> Program::init() {
+tl::expected<Program, std::string> Program::init() {
 	Program result;
 
 	result._tabs.emplace_back();
 
 	auto config_base = seq::platform::config_base();
 	if (!config_base.has_value()) {
-		return misc::err(fmt::format("could not find application data folder"));
+		return tl::unexpected(fmt::format("could not find application data folder"));
 	}
 
 	std::filesystem::path app_data_dir = config_base.value() / program_name;
@@ -137,21 +137,21 @@ misc::Result<Program, std::string> Program::init() {
 	result._config_path = app_data_dir / "config.ini";
 
 	auto config = Config::load(result._config_path);
-	if (!config.is_ok()) {
-		return misc::err(fmt::format("failed to load config: {}", config.error()));
+	if (!config.has_value()) {
+		return tl::unexpected(fmt::format("failed to load config: {}", config.error()));
 	}
 	result._config = std::move(config.value());
 
 	auto dark_theme = ResData::get(ResID::theme_dark);
 	auto dark_theme_result = result._theme.parse(dark_theme.content);
-	if (!dark_theme_result.is_ok()) {
-		return misc::err(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
+	if (!dark_theme_result.has_value()) {
+		return tl::unexpected(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
 	}
 
 	for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i) {
 		SDL_Cursor *cursor = SDL_CreateSystemCursor(SDL_SystemCursor(i));
 		if (cursor == nullptr) {
-			return misc::err(fmt::format("failed to load system cursor {}: {}", i, SDL_GetError()));
+			return tl::unexpected(fmt::format("failed to load system cursor {}: {}", i, SDL_GetError()));
 		}
 
 		result._system_cursors[i].reset(cursor);
@@ -174,7 +174,7 @@ misc::Result<Program, std::string> Program::init() {
 		&renderer
 	);
 	if (!ok) {
-		return misc::err(fmt::format("failed to create window: {}", SDL_GetError()));
+		return tl::unexpected(fmt::format("failed to create window: {}", SDL_GetError()));
 	}
 
 	result._window.reset(window);
@@ -184,7 +184,7 @@ misc::Result<Program, std::string> Program::init() {
 
 	TTF_TextEngine *text_engine = TTF_CreateRendererTextEngine(renderer);
 	if (text_engine == nullptr) {
-		return misc::err(fmt::format("failed to create text engine: {}", SDL_GetError()));
+		return tl::unexpected(fmt::format("failed to create text engine: {}", SDL_GetError()));
 	}
 	result._text_engine.reset(text_engine);
 
@@ -195,12 +195,12 @@ misc::Result<Program, std::string> Program::init() {
 	};
 	SDL_AudioDeviceID audio_device_id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
 	if (audio_device_id == 0) {
-		return misc::err(fmt::format("failed to create audio device: {}", SDL_GetError()));
+		return tl::unexpected(fmt::format("failed to create audio device: {}", SDL_GetError()));
 	}
 
 	SDL_AudioStream *audio_stream = SDL_OpenAudioDeviceStream(audio_device_id, &spec, nullptr, nullptr);
 	if (audio_stream == nullptr) {
-		return misc::err(fmt::format("failed to create audio stream: {}", SDL_GetError()));
+		return tl::unexpected(fmt::format("failed to create audio stream: {}", SDL_GetError()));
 	}
 	result._audio_stream.reset(audio_stream);
 
@@ -214,7 +214,7 @@ misc::Result<Program, std::string> Program::init() {
 
 		SDL_Texture *texture = IMG_LoadTexture_IO(renderer, SDL_IOFromConstMem(res.content), true);
 		if (texture == nullptr) {
-			return misc::err(fmt::format("failed to load texture from resource {}: {}", res.filename, SDL_GetError()));
+			return tl::unexpected(fmt::format("failed to load texture from resource {}: {}", res.filename, SDL_GetError()));
 		}
 
 		SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
@@ -263,9 +263,9 @@ Config &Program::update_config() {
 	return _config;
 }
 
-misc::Result<TTF_Font *, std::string> Program::ui_font(int size) {
+tl::expected<TTF_Font *, std::string> Program::ui_font(int size) {
 	if (size == 0) {
-		return misc::err(std::string{"invalid size: 0"});
+		return tl::unexpected(std::string{"invalid size: 0"});
 	}
 
 	if (_ui_font_by_size.size() < std::size_t(size)) {
@@ -280,7 +280,7 @@ misc::Result<TTF_Font *, std::string> Program::ui_font(int size) {
 	auto font_content = ResData::get(ResID::font_ui).content;
 	TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, float(size));
 	if (font == nullptr) {
-		return misc::err(std::string{SDL_GetError()});
+		return tl::unexpected(std::string{SDL_GetError()});
 	}
 
 	entry = font;
@@ -389,12 +389,12 @@ void Program::render() {
 	float scale = SDL_GetWindowDisplayScale(window());
 
 	auto ui_font_normal = ui_font(int(11 * scale));
-	if (!ui_font_normal.is_ok()) {
+	if (!ui_font_normal.has_value()) {
 		throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
 	}
 
 	auto ui_font_large = ui_font(int(14 * scale));
-	if (!ui_font_normal.is_ok()) {
+	if (!ui_font_normal.has_value()) {
 		throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
 	}
 
@@ -754,7 +754,7 @@ void Program::handle_save() {
 	auto result = active_project().save();
 	update_title();
 
-	if (!result.is_ok()) {
+	if (!result.has_value()) {
 		// FIXME: this should be a dialog box instead of just printing to the console
 		fmt::println(stderr, "failed to save - err code: {}", int(result.error()));
 		return;
@@ -763,7 +763,7 @@ void Program::handle_save() {
 
 void Program::handle_load(std::filesystem::path path) {
 	auto result = Project::load(std::move(path));
-	if (!result.is_ok()) {
+	if (!result.has_value()) {
 		_ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
 			SDL_Rect outer_bounds = ctx->screen_bounds;
 			constexpr int message_width = 400;

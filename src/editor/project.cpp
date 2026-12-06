@@ -9,6 +9,7 @@
 #include <fmt/base.h>
 
 #include "project.hpp"
+#include "src/misc/misc.hpp"
 
 namespace seq::editor {
 namespace {
@@ -321,7 +322,7 @@ void Project::set_path(std::filesystem::path path) {
 	_filename = _path.filename().u8string();
 }
 
-misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path path) {
+tl::expected<Project, SequenceReadError> Project::load(std::filesystem::path path) {
 	using enum SequenceReadError;
 
 	Project result;
@@ -332,12 +333,12 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 
 	std::ifstream file{result._path, std::ios::binary};
 	if (!file.is_open()) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	auto header_result = read_sequence_header(file);
-	if (!header_result.is_ok()) {
-		return misc::err(header_result.error());
+	if (!header_result.has_value()) {
+		return tl::unexpected(header_result.error());
 	}
 
 	SequenceHeader &header = header_result.value();
@@ -353,12 +354,12 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 	std::size_t col = 0;
 	while (true) {
 		auto event_result = read_sequence_event(file, header.version_major);
-		if (!event_result.is_ok()) {
+		if (!event_result.has_value()) {
 			if (event_result.error() == SequenceReadError::end_of_events) {
 				break;
 			}
 
-			return misc::err(event_result.error());
+			return tl::unexpected(event_result.error());
 		}
 
 		const SequenceEvent &event = event_result.value();
@@ -371,7 +372,7 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 				if (header.length == 0) {
 					result.set_length_untracked(col + 1);
 				} else {
-					return misc::err(events_exceed_length);
+					return tl::unexpected(events_exceed_length);
 				}
 			}
 			break;
@@ -379,7 +380,7 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 			const SequenceNote &note = event.get<SequenceEvent::note>();
 
 			if (event.channel_idx > result._channels.size()) {
-				return misc::err(invalid_event_data);
+				return tl::unexpected(invalid_event_data);
 			}
 
 			result._channels[event.channel_idx].create_note_untracked(col, note);
@@ -397,7 +398,7 @@ misc::Result<Project, SequenceReadError> Project::load(std::filesystem::path pat
 
 	file.close();
 	if (file.fail()) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	return result;
@@ -420,7 +421,7 @@ std::string_view Project::display_filename_without_extension() const {
 	return filename;
 }
 
-misc::Result<misc::Unit, SequenceWriteError> Project::save() {
+tl::expected<void, SequenceWriteError> Project::save() {
 	using enum SequenceWriteError;
 
 	assert(!_path.empty());
@@ -430,7 +431,7 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 
 	std::ofstream file{tmp_path, std::ios::binary};
 	if (!file.is_open()) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	std::vector<SequenceHeader::Channel> channels;
@@ -449,8 +450,8 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 		},
 		file
 	);
-	if (!write_result.is_ok()) {
-		return misc::err(write_result.error());
+	if (!write_result.has_value()) {
+		return tl::unexpected(write_result.error());
 	}
 
 	std::uint16_t rest_duration = 0;
@@ -468,14 +469,14 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 				if (rest_duration != 0) {
 					bool ok = write_sequence_rest_event(file, rest_duration);
 					if (!ok) {
-						return misc::err(io);
+						return tl::unexpected(io);
 					}
 				}
 				rest_duration = 0;
 
 				bool ok = write_sequence_note_event(file, channel_idx, note);
 				if (!ok) {
-					return misc::err(io);
+					return tl::unexpected(io);
 				}
 			}
 		}
@@ -485,7 +486,7 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 
 	file.close();
 	if (file.fail()) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	_last_save = _next_action;
@@ -493,11 +494,11 @@ misc::Result<misc::Unit, SequenceWriteError> Project::save() {
 	std::error_code err_code;
 	std::filesystem::rename(tmp_path, _path, err_code);
 	if (err_code.value() != 0) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	_pristine = false;
-	return misc::Unit{};
+	return {};
 }
 
 bool Project::has_unsaved_changes() const {
@@ -537,7 +538,7 @@ void Project::update_props(ProjectProperties props) {
 
 void Project::set_length(std::size_t length) {
 	std::size_t old_length = _length;
-	std::vector<std::vector<ProjectChannel::Column>> removed_cols;	
+	std::vector<std::vector<ProjectChannel::Column>> removed_cols;
 	if (length < old_length) {
 		removed_cols.reserve(_channels.size());
 		for (std::size_t i = 0; i < _channels.size(); ++i) {

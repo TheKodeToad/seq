@@ -71,16 +71,16 @@ static std::optional<SDL_Color> parse_color(std::string_view val) {
 	}
 }
 	
-misc::Result<misc::Unit, std::string> Theme::parse(std::string_view content) {
+tl::expected<void, std::string> Theme::parse(std::string_view content) {
 	misc::INIReader reader{content};
 
 	while (true) {
 		auto next = reader.next();
-		if (!next.is_ok()) {
+		if (!next.has_value()) {
 			if (next.error() == misc::INIReader::Error::eof) {
 				break;
 			}
-			return misc::err(fmt::format("at {}: {}", reader.cursor, misc::INIReader::error_msg(next.error())));
+			return tl::unexpected(fmt::format("at {}: {}", reader.cursor, misc::INIReader::error_msg(next.error())));
 		}
 		
 		auto entry = next.value();
@@ -92,7 +92,7 @@ misc::Result<misc::Unit, std::string> Theme::parse(std::string_view content) {
 		} else if (reader.current_section == "colors") {
 			auto color_result = parse_color(entry.value);
 			if (!color_result.has_value()) {
-				return misc::err(fmt::format("could not parse color for '{}'", entry.key));
+				return tl::unexpected(fmt::format("could not parse color for '{}'", entry.key));
 			}
 			
 			auto color = color_result.value();
@@ -122,6 +122,6 @@ misc::Result<misc::Unit, std::string> Theme::parse(std::string_view content) {
 		}
 	}
 
-	return misc::Unit{};
+	return {};
 }
 } // namespace seq::editor::ui

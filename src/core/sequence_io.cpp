@@ -71,12 +71,12 @@ std::string_view sequence_write_error_string(SequenceWriteError err) {
 }
 
 template <typename TValue>
-static misc::Result<Envelope, SequenceReadError> read_sequence_envelope_v0(std::ifstream &file) {
+static tl::expected<Envelope, SequenceReadError> read_sequence_envelope_v0(std::ifstream &file) {
 	using enum SequenceReadError;
 
 	auto count = misc::read_little_endian<std::uint8_t>(file);
-	if (!count.is_ok()) {
-		return misc::err(file.eof() ? invalid_channel_data : io);
+	if (!count.has_value()) {
+		return tl::unexpected(file.eof() ? invalid_channel_data : io);
 	}
 
 	Envelope result;
@@ -84,37 +84,37 @@ static misc::Result<Envelope, SequenceReadError> read_sequence_envelope_v0(std::
 
 	for (std::size_t i = 0; i < count.value(); ++i) {
 		auto val = misc::read_little_endian<TValue>(file);
-		if (!val.is_ok()) {
-			return misc::err(file.eof() ? invalid_channel_data : io);
+		if (!val.has_value()) {
+			return tl::unexpected(file.eof() ? invalid_channel_data : io);
 		}
 
 		result.values.push_back(val.value());
 	}
 
 	auto loop_point = misc::read_little_endian<std::uint8_t>(file);
-	if (!loop_point.is_ok()) {
-		return misc::err(file.eof() ? invalid_channel_data : io);
+	if (!loop_point.has_value()) {
+		return tl::unexpected(file.eof() ? invalid_channel_data : io);
 	}
 	result.loop_point = loop_point.value();
 
 	return result;
 }
 
-static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(std::ifstream &file, std::uint16_t minor_version) {
+static tl::expected<SequenceHeader, SequenceReadError> read_sequence_header_v0(std::ifstream &file, std::uint16_t minor_version) {
 	using enum SequenceReadError;
 
 	if (minor_version > sequence_current_version_minor) {
-		return misc::err(unsupported_version);
+		return tl::unexpected{unsupported_version};
 	}
 
 	auto tempo = misc::read_little_endian<std::uint16_t>(file);
-	if (!tempo.is_ok()) {
-		return misc::err(file.eof() ? invalid_header : io);
+	if (!tempo.has_value()) {
+		return tl::unexpected{file.eof() ? invalid_header : io};
 	}
 
 	auto length = misc::read_little_endian<std::uint32_t>(file);
-	if (!length.is_ok()) {
-		return misc::err(file.eof() ? invalid_header : io);
+	if (!length.has_value()) {
+		return tl::unexpected{file.eof() ? invalid_header : io};
 	}
 
 	if (minor_version < 4) {
@@ -122,13 +122,13 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 		// (we only did this before version 4)
 		file.seekg(58, std::ios::cur);
 		if (file.fail()) {
-			return misc::err(io);
+			return tl::unexpected{io};
 		}
 	}
 
 	auto channel_count = misc::read_little_endian<std::uint8_t>(file);
-	if (!channel_count.is_ok()) {
-		return misc::err(file.eof() ? missing_channels : io);
+	if (!channel_count.has_value()) {
+		return tl::unexpected{file.eof() ? missing_channels : io};
 	}
 
 	std::vector<SequenceHeader::Channel> channels;
@@ -138,15 +138,15 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 		Voice voice{};
 
 		auto type = misc::read_little_endian<VoiceType>(file);
-		if (!type.is_ok()) {
-			return misc::err(file.eof() ? missing_channels : io);
+		if (!type.has_value()) {
+			return tl::unexpected(file.eof() ? missing_channels : io);
 		}
 		voice.type = type.value();
 
 		if (minor_version >= 1) {
 			auto volume = misc::read_little_endian<std::uint8_t>(file);
-			if (!volume.is_ok()) {
-				return misc::err(file.eof() ? invalid_channel_data : io);
+			if (!volume.has_value()) {
+				return tl::unexpected(file.eof() ? invalid_channel_data : io);
 			}
 
 			voice.volume = volume.value();
@@ -154,41 +154,41 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 
 		if (minor_version >= 2) {
 			auto vol_envelope = read_sequence_envelope_v0<std::uint8_t>(file);
-			if (!vol_envelope.is_ok()) {
-				return misc::err(vol_envelope.error());
+			if (!vol_envelope.has_value()) {
+				return tl::unexpected(vol_envelope.error());
 			}
 			voice.volume_envelope = std::move(vol_envelope.value());
 		}
 
 		if (minor_version >= 3) {
 			auto pitch_shift = misc::read_little_endian<std::int8_t>(file);
-			if (!pitch_shift.is_ok()) {
-				return misc::err(file.eof() ? invalid_channel_data : io);
+			if (!pitch_shift.has_value()) {
+				return tl::unexpected(file.eof() ? invalid_channel_data : io);
 			}
 			voice.pitch_shift = pitch_shift.value();
 
 			auto pitch_envelope = read_sequence_envelope_v0<std::int8_t>(file);
-			if (!pitch_envelope.is_ok()) {
-				return misc::err(pitch_envelope.error());
+			if (!pitch_envelope.has_value()) {
+				return tl::unexpected(pitch_envelope.error());
 			}
 			voice.pitch_envelope = std::move(pitch_envelope.value());
 		}
 
 		if (!misc::contains(all_voice_types, type.value())) {
-			return misc::err(invalid_voice_type);
+			return tl::unexpected(invalid_voice_type);
 		}
 
 		if (voice.type == VoiceType::pulse) {
 			if (minor_version >= 5) {
 				auto duty_cycle_envelope = read_sequence_envelope_v0<std::uint8_t>(file);
-				if (!duty_cycle_envelope.is_ok()) {
-					return misc::err(duty_cycle_envelope.error());
+				if (!duty_cycle_envelope.has_value()) {
+					return tl::unexpected(duty_cycle_envelope.error());
 				}
 				voice.duty_cycle_envelope = std::move(duty_cycle_envelope.value());
 			} else {
 				auto duty_cycle = misc::read_little_endian<std::uint8_t>(file);
-				if (!duty_cycle.is_ok()) {
-					return misc::err(file.eof() ? invalid_channel_data : io);
+				if (!duty_cycle.has_value()) {
+					return tl::unexpected(file.eof() ? invalid_channel_data : io);
 				}
 				voice.duty_cycle_envelope.values = {duty_cycle.value()};
 			}
@@ -205,162 +205,162 @@ static misc::Result<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 	};
 }
 
-misc::Result<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstream &file) {
+tl::expected<SequenceHeader, SequenceReadError> read_sequence_header(std::ifstream &file) {
 	using enum SequenceReadError;
 
 	auto magic = misc::read_n<sequence_header_magic.size()>(file);
-	if (!magic.is_ok()) {
-		return misc::err(file.eof() ? missing_magic : io);
+	if (!magic.has_value()) {
+		return tl::unexpected(file.eof() ? missing_magic : io);
 	}
 
 	if (std::string_view{magic.value().data(), magic.value().size()} != sequence_header_magic) {
-		return misc::err(missing_magic);
+		return tl::unexpected(missing_magic);
 	}
 
 	auto version_major = misc::read_little_endian<std::uint16_t>(file);
-	if (!version_major.is_ok()) {
-		return misc::err(file.eof() ? missing_version : io);
+	if (!version_major.has_value()) {
+		return tl::unexpected(file.eof() ? missing_version : io);
 	}
 
 	// the minor version should be bumped when the format still resembles the old one but out-of-date readers cannot make heads nor tail of it
 	auto version_minor = misc::read_little_endian<std::uint16_t>(file);
-	if (!version_minor.is_ok()) {
-		return misc::err(file.eof() ? missing_version : io);
+	if (!version_minor.has_value()) {
+		return tl::unexpected(file.eof() ? missing_version : io);
 	}
 
 	switch (version_major.value()) {
 	case 0:
 		return read_sequence_header_v0(file, version_minor.value());
 	default:
-		return misc::err(unsupported_version);
+		return tl::unexpected(unsupported_version);
 	}
 }
 
 template <typename TValue>
-static misc::Result<misc::Unit, SequenceWriteError> write_sequence_envelope(Envelope envelope, std::ostream &file) {
+static tl::expected<void, SequenceWriteError> write_sequence_envelope(Envelope envelope, std::ostream &file) {
 	using enum SequenceWriteError;
 
 	if (envelope.values.size() > Envelope::max_length) {
-		return misc::err(envelope_too_large);
+		return tl::unexpected(envelope_too_large);
 	}
 	bool ok = misc::write_little_endian<std::uint8_t>(file, envelope.values.size());
 	if (!ok) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	// FIXME: should be possible to write in one go?
 	for (int val : envelope.values) {
 		if (val < std::numeric_limits<TValue>::min() || val > std::numeric_limits<TValue>::max()) {
-			return misc::err(envelope_value_out_of_range);
+			return tl::unexpected(envelope_value_out_of_range);
 		}
 
 		ok = misc::write_little_endian<TValue>(file, val);
 		if (!ok) {
-			return misc::err(io);
+			return tl::unexpected(io);
 		}
 	}
 
 	// FIXME: should error if the envelope is out of range
 	ok = misc::write_little_endian<std::uint8_t>(file, envelope.loop_point);
 	if (!ok) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
-	return misc::Unit{};
+	return {};
 }
 
-misc::Result<misc::Unit, SequenceWriteError> write_sequence_header(const SequenceHeader &header, std::ofstream &file) {
+tl::expected<void, SequenceWriteError> write_sequence_header(const SequenceHeader &header, std::ofstream &file) {
 	using enum SequenceWriteError;
 
 	file << sequence_header_magic;
 	if (file.bad()) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	bool ok = misc::write_little_endian(file, sequence_current_version_major);
 	if (!ok) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	ok = misc::write_little_endian(file, sequence_current_version_minor);
 	if (!ok) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	ok = misc::write_little_endian<std::uint16_t>(file, header.tempo);
 	if (!ok) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	ok = misc::write_little_endian<std::uint32_t>(file, header.length);
 	if (!ok) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	std::size_t channel_count = header.channels.size();
 	if (channel_count < 1) {
-		return misc::err(too_few_channels);
+		return tl::unexpected(too_few_channels);
 	}
 	if (channel_count > std::numeric_limits<std::uint8_t>::max()) {
-		return misc::err(too_many_channels);
+		return tl::unexpected(too_many_channels);
 	}
 
 	ok = misc::write_little_endian(file, std::uint8_t(channel_count));
 	if (!ok) {
-		return misc::err(io);
+		return tl::unexpected(io);
 	}
 
 	for (const auto &channel : header.channels) {
 		const auto &voice = channel.voice;
 		bool ok = misc::write_little_endian(file, voice.type);
 		if (!ok) {
-			return misc::err(io);
+			return tl::unexpected(io);
 		}
 
 		ok = misc::write_little_endian(file, voice.volume);
 		if (!ok) {
-			return misc::err(io);
+			return tl::unexpected(io);
 		}
 
 		auto volume_envelope_result = write_sequence_envelope<std::uint8_t>(voice.volume_envelope, file);
-		if (!volume_envelope_result.is_ok()) {
-			return misc::err(volume_envelope_result.error());
+		if (!volume_envelope_result.has_value()) {
+			return tl::unexpected(volume_envelope_result.error());
 		}
 
 		ok = misc::write_little_endian<std::int8_t>(file, voice.pitch_shift);
 		if (!ok) {
-			return misc::err(io);
+			return tl::unexpected(io);
 		}
 
 		auto pitch_envelope_result = write_sequence_envelope<std::int8_t>(voice.pitch_envelope, file);
-		if (!pitch_envelope_result.is_ok()) {
-			return misc::err(pitch_envelope_result.error());
+		if (!pitch_envelope_result.has_value()) {
+			return tl::unexpected(pitch_envelope_result.error());
 		}
 
 		if (channel.voice.type == VoiceType::pulse) {
 			auto duty_cycle_envelope_result = write_sequence_envelope<std::uint8_t>(channel.voice.duty_cycle_envelope, file);
-			if (!duty_cycle_envelope_result.is_ok()) {
-				return misc::err(io);
+			if (!duty_cycle_envelope_result.has_value()) {
+				return tl::unexpected(io);
 			}
 		}
 	}
 
-	return misc::Unit{};
+	return {};
 }
 
-static misc::Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::ifstream &file) {
+static tl::expected<SequenceEvent, SequenceReadError> read_sequence_event_v0(std::ifstream &file) {
 	using enum SequenceReadError;
 
 	auto type = misc::read_little_endian<SequenceEvent::Type>(file);
-	if (!type.is_ok()) {
-		return misc::err(file.eof() ? end_of_events : io);
+	if (!type.has_value()) {
+		return tl::unexpected(file.eof() ? end_of_events : io);
 	}
 
 	switch (type.value()) {
 	case SequenceEvent::rest: {
 		auto duration = misc::read_little_endian<std::uint16_t>(file);
-		if (!duration.is_ok()) {
-			return misc::err(file.eof() ? invalid_event_data : io);
+		if (!duration.has_value()) {
+			return tl::unexpected(file.eof() ? invalid_event_data : io);
 		}
 
 		return SequenceEvent{
@@ -372,9 +372,9 @@ static misc::Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std
 		auto channel_idx = misc::read_little_endian<std::uint8_t>(file);
 		auto key = misc::read_little_endian<KeyIndex>(file);
 		auto duration = misc::read_little_endian<SequenceNote::Duration>(file);
-		bool ok = channel_idx.is_ok() && key.is_ok() && duration.is_ok();
+		bool ok = channel_idx.has_value() && key.has_value() && duration.has_value();
 		if (!ok) {
-			return misc::err(file.eof() ? invalid_event_data : io);
+			return tl::unexpected(file.eof() ? invalid_event_data : io);
 		}
 
 		return SequenceEvent{
@@ -386,18 +386,18 @@ static misc::Result<SequenceEvent, SequenceReadError> read_sequence_event_v0(std
 		};
 	}
 	default:
-		return misc::err(invalid_event_type);
+		return tl::unexpected(invalid_event_type);
 	}
 }
 
-misc::Result<SequenceEvent, SequenceReadError> read_sequence_event(std::ifstream &file, std::uint16_t version_major) {
+tl::expected<SequenceEvent, SequenceReadError> read_sequence_event(std::ifstream &file, std::uint16_t version_major) {
 	using enum SequenceReadError;
 
 	switch (version_major) {
 	case 0:
 		return read_sequence_event_v0(file);
 	default:
-		return misc::err(unsupported_version);
+		return tl::unexpected(unsupported_version);
 	}
 }
 

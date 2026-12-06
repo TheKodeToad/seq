@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <string>
 
-#include "src/misc/result.hpp"
+#include <tl/expected.hpp>
 
 namespace seq::editor {
 class Config {
@@ -16,7 +16,7 @@ public:
 
 	void add_recent_file(std::string path);
 
-	static misc::Result<Config, std::string> load(const std::filesystem::path &path);
+	static tl::expected<Config, std::string> load(const std::filesystem::path &path);
 
 	[[nodiscard]] bool save(const std::filesystem::path &path) const;
 };

@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include <tl/expected.hpp>
+
 #include "src/core/key.hpp"
 #include "src/core/sequence.hpp"
 #include "src/core/sound.hpp"
@@ -37,7 +39,7 @@ public:
 	Project &operator=(Project &&) noexcept;
 
 	// load reads a project from the specified path.
-	static misc::Result<Project, SequenceReadError> load(std::filesystem::path path);
+	static tl::expected<Project, SequenceReadError> load(std::filesystem::path path);
 
 	const std::filesystem::path &path() const {
 		return _path;
@@ -55,7 +57,7 @@ public:
 
 	// save writes the project to the current file path (using a temporary file to avoid a partially written file).
 	// It is not legal to call this function if a path has not been set - please call set_path first.
-	misc::Result<misc::Unit, SequenceWriteError> save();
+	tl::expected<void, SequenceWriteError> save();
 
 	// pristine returns true if the project is newly created and has no history.
 	bool pristine() const { return _pristine; }
