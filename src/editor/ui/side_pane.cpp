@@ -484,14 +484,13 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		inner_bounds.w - button_size_medium - spacing_small,
 		button_size_medium,
 	};
-	using PitchLimits = std::numeric_limits<decltype(channel.voice.pitch_shift)>;
 	int pitch = slider(
 		ctx,
 		pitch_slider_id,
 		pitch_bounds,
 		channel.voice.pitch_shift,
-		PitchLimits::min(),
-		PitchLimits::max(),
+		Voice::min_pitch_shift,
+		Voice::max_pitch_shift,
 		5,
 		"hz"
 	);
@@ -528,8 +527,8 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			pitch_envelope_bounds,
 			channel.voice.pitch_envelope,
 			EnvelopeEditor::Params{
-				.min = std::numeric_limits<std::int8_t>::min(),
-				.max = std::numeric_limits<std::int8_t>::max(),
+				.min = Voice::min_pitch_shift,
+				.max = Voice::max_pitch_shift,
 				.default_val = 0,
 			}
 		);

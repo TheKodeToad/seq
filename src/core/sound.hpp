@@ -35,6 +35,9 @@ struct Envelope {
 };
 
 struct Voice {
+	static constexpr std::int8_t min_pitch_shift = std::numeric_limits<std::int8_t>::min();
+	static constexpr std::int8_t max_pitch_shift = std::numeric_limits<std::int8_t>::max();
+
 	VoiceType type{};
 	// NOTE: properties are not mutually exclusive to avoid them being discarded when switching type
 	// duty_cycle holds the pulse wave duty cycle, as a percent.
