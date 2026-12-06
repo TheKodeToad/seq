@@ -368,7 +368,16 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			inner_bounds.w,
 			envelope_editor_height,
 		};
-		auto new_envelope = _envelope.show(ctx, volume_envelope_bounds, channel.voice.volume_envelope);
+		auto new_envelope = _envelope.show(
+			ctx,
+			volume_envelope_bounds,
+			channel.voice.volume_envelope,
+			EnvelopeEditor::Params{
+				.min = 0,
+				.max = 100,
+				.default_val = 100,
+			}
+		);
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
 			new_voice.volume_envelope = new_envelope.value();
@@ -439,7 +448,16 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 				inner_bounds.w,
 				envelope_editor_height,
 			};
-			auto new_envelope = _envelope.show(ctx, duty_cycle_envelope_bounds, channel.voice.duty_cycle_envelope);
+			auto new_envelope = _envelope.show(
+				ctx,
+				duty_cycle_envelope_bounds,
+				channel.voice.duty_cycle_envelope,
+				EnvelopeEditor::Params{
+					.min = 1,
+					.max = 50,
+					.default_val = 50,
+				}
+			);
 			if (new_envelope.has_value()) {
 				Voice new_voice = channel.voice;
 				new_voice.duty_cycle_envelope = new_envelope.value();
@@ -505,7 +523,16 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			inner_bounds.w,
 			envelope_editor_height,
 		};
-		auto new_envelope = _envelope.show(ctx, pitch_envelope_bounds, channel.voice.pitch_envelope);
+		auto new_envelope = _envelope.show(
+			ctx,
+			pitch_envelope_bounds,
+			channel.voice.pitch_envelope,
+			EnvelopeEditor::Params{
+				.min = std::numeric_limits<std::int8_t>::min(),
+				.max = std::numeric_limits<std::int8_t>::max(),
+				.default_val = 0,
+			}
+		);
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
 			new_voice.pitch_envelope = new_envelope.value();

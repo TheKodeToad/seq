@@ -28,8 +28,8 @@ std::string_view voice_type_name(VoiceType type);
 struct Envelope {
 	static constexpr std::uint8_t max_length = std::numeric_limits<std::uint8_t>::max(); 
 
-	std::vector<std::uint8_t> values;
-	std::uint8_t loop_point = 0;
+	std::vector<int> values;
+	std::size_t loop_point = 0;
 
 	std::uint8_t sample(int samples_per_sec, int pressed_time, std::uint8_t def) const;
 };

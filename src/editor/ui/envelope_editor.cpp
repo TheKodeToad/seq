@@ -11,9 +11,9 @@
 namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
-std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, const Envelope &envelope) {
+std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, const Envelope &envelope, const Params &params) {
 	std::optional<Envelope> result;
-	constexpr int scale = 16;
+	constexpr int scale = 12;
 	constexpr int grip_size = button_size_small;
 	constexpr int markers_height = button_size_small;
 
@@ -80,10 +80,10 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 		}
 	}
 
-	std::size_t values_filler = values->empty() ? 100 : values->back();
+	int values_filler = values->empty() ? params.default_val : values->back();
 
 	for (std::size_t i = 0; i < column_count; ++i) {
-		const std::uint8_t &value = i < values->size() ? (*values)[i] : values_filler;
+		const int &value = i < values->size() ? (*values)[i] : values_filler;
 
 		SDL_Rect column_bounds{
 			graph_bounds.x + int(i) * scale,
@@ -97,18 +97,22 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 			&& ctx->mouse_pos.x < column_bounds.x + column_bounds.w;
 
 		if (ctx->state->active == graph_id && hovered) {
-			auto new_value = (column_bounds.y + column_bounds.h - ctx->mouse_pos.y) * 100 / column_bounds.h;
-			new_value = std::clamp(new_value, 0, 100);
-			_temp_values[i] = std::uint8_t(new_value);
+			auto new_value = ((column_bounds.y + column_bounds.h - ctx->mouse_pos.y) * (params.max - params.min)) / column_bounds.h + params.min;
+			new_value = std::clamp(new_value, params.min, params.max);
+			_temp_values[i] = new_value;
 		}
 
-		int filled_height = graph_bounds.h * value / 100;
+		int filled_height = graph_bounds.h * (value - params.min) / (params.max - params.min);
 		SDL_Rect filled_bounds{
 			column_bounds.x,
 			column_bounds.y + column_bounds.h,
 			column_bounds.w - 1,
 			-filled_height,
 		};
+
+		if (hovered) {
+			ui::tooltip(ctx, column_bounds.x + column_bounds.w / 2, column_bounds.y + column_bounds.h + spacing_small, std::to_string(value));
+		}
 
 		ctx->draw(DrawFilledRect{
 			.rect = filled_bounds,
@@ -151,8 +155,9 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 		if (modified.values.empty()) {
 			modified.loop_point = 0;
 		} else if (
-			modified.loop_point >= modified.values.size()
-			|| modified.loop_point == envelope.values.size() - 1
+			envelope.loop_point >= modified.values.size()
+			|| envelope.values.empty()
+			|| envelope.loop_point == envelope.values.size() - 1
 		) {
 			modified.loop_point = modified.values.size() - 1;
 		}
@@ -166,41 +171,45 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 		markers_height,
 	};
 
-	ID markers_id = UNIQUE_ID;
-	bool markers_was_active = ctx->state->active == markers_id;
-	clickable(ctx, markers_id, markers_bounds);
+	if (!envelope.values.empty()) {
+		ID markers_id = UNIQUE_ID;
+		bool markers_was_active = ctx->state->active == markers_id;
+		SDL_Rect visible_markers_bounds;
+		SDL_GetRectIntersection(&markers_bounds, &bounds, &visible_markers_bounds);
+		clickable(ctx, markers_id, visible_markers_bounds);
 
-	std::uint8_t loop_point = envelope.loop_point;
-	if (ctx->state->active == markers_id || markers_was_active) {
-		auto new_loop_point = (ctx->mouse_pos.x - markers_bounds.x) / scale;
-		new_loop_point = std::clamp(new_loop_point, 0, int(column_count - 1));
+		std::size_t loop_point = envelope.loop_point;
+		if (ctx->state->active == markers_id || markers_was_active) {
+			auto new_loop_point = (ctx->mouse_pos.x - markers_bounds.x) / scale;
+			new_loop_point = std::clamp(new_loop_point, 0, int(column_count - 1));
 
-		loop_point = std::uint8_t(new_loop_point);
-	}
-
-	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_envelope_restart_point),
-		.src_rect = {},
-		.dst_rect = SDL_Rect{
-			markers_bounds.x + loop_point * scale + (scale - markers_height) / 2,
-			markers_bounds.y,
-			markers_height,
-			markers_height,
-		},
-		.tint = ctx->theme->fg,
-	});
-
-	if (ctx->state->active == markers_id) {
-		ctx->set_cursor(SDL_SYSTEM_CURSOR_MOVE);
-	} else {
-		if (markers_was_active) {
-			assert(!result.has_value());
-			Envelope modified = envelope;
-			modified.loop_point = loop_point;
-			result = std::move(modified);
+			loop_point = std::size_t(new_loop_point);
 		}
-		if (ctx->state->active == ID::null && ctx->state->hovered == markers_id) {
-			ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+
+		ctx->draw(DrawTexture{
+			.texture = ctx->prg->texture(ResID::icon_envelope_restart_point),
+			.src_rect = {},
+			.dst_rect = SDL_Rect{
+				markers_bounds.x + int(loop_point) * scale + (scale - markers_height) / 2,
+				markers_bounds.y,
+				markers_height,
+				markers_height,
+			},
+			.tint = ctx->theme->fg,
+		});
+
+		if (ctx->state->active == markers_id) {
+			ctx->set_cursor(SDL_SYSTEM_CURSOR_MOVE);
+		} else {
+			if (markers_was_active) {
+				assert(!result.has_value());
+				Envelope modified = envelope;
+				modified.loop_point = loop_point;
+				result = std::move(modified);
+			}
+			if (ctx->state->active == ID::null && ctx->state->hovered == markers_id) {
+				ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+			}
 		}
 	}
 
