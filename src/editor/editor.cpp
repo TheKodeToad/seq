@@ -637,19 +637,24 @@ void Program::show_ui(ui::Context *ctx) {
 
 	ui::show_modals(ctx);
 
-	SDL_Rect tab_strip_bounds{
-		0,
-		0,
-		ctx->screen_bounds.w,
-		ui::button_size_large,
-	};
-	_tab_strip.show(ctx, tab_strip_bounds);
+	bool show_tab_strip = _tabs.size() >= 2;
+	if (show_tab_strip) {
+		SDL_Rect tab_strip_bounds{
+			0,
+			0,
+			ctx->screen_bounds.w,
+			ui::button_size_large,
+		};
+		_tab_strip.show(ctx, tab_strip_bounds);
+	}
+
+	int tab_offset = show_tab_strip ? ui::button_size_large : 0;
 
 	SDL_Rect tab_bounds{
 		0,
-		ui::button_size_large,
+		tab_offset,
 		ctx->screen_bounds.w,
-		ctx->screen_bounds.h - ui::button_size_large,
+		ctx->screen_bounds.h - tab_offset,
 	};
 	active_tab().show_ui(ctx, tab_bounds);
 
@@ -782,8 +787,13 @@ void Program::handle_load(std::filesystem::path path) {
 	}
 
 	update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
-	_active_tab = _tabs.size();
-	_tabs.emplace_back().project() = std::move(result.value());
+
+	if (active_tab().project().pristine()) {
+		active_tab().project() = std::move(result.value());
+	} else {
+		_active_tab = _tabs.size();
+		_tabs.emplace_back().project() = std::move(result.value());
+	}
 }
 
 void Program::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save) {
