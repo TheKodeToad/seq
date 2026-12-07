@@ -221,7 +221,6 @@ private:
 	std::vector<Tab> _tabs;
 	int _queued_new_tabs = 0;
 	std::size_t _active_tab = 0;
-	ui::TabStrip _tab_strip;
 
 	Config _config;
 	std::filesystem::path _config_path;
@@ -254,6 +253,8 @@ private:
 
 	ui::State _ui_state;
 	ui::DrawCommandBuffer _ui_draw_buf;
+	ui::TabStrip _tab_strip;
+	double _ui_tab_offset = 0;
 
 	struct TitleMemo {
 		bool was_unsaved = false;

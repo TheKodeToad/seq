@@ -639,23 +639,24 @@ void Program::show_ui(ui::Context *ctx) {
 	ui::show_modals(ctx);
 
 	bool show_tab_strip = _tabs.size() >= 2;
-	if (show_tab_strip) {
+	int target_tab_offset = show_tab_strip ? ui::button_size_large : 0;
+	_ui_tab_offset = ui::step_anim(_ui_tab_offset, target_tab_offset, ctx->delta_time);
+
+	if (int(_ui_tab_offset) > 0) {
 		SDL_Rect tab_strip_bounds{
 			0,
-			0,
+			-ui::button_size_large + int(_ui_tab_offset),
 			ctx->screen_bounds.w,
 			ui::button_size_large,
 		};
 		_tab_strip.show(ctx, tab_strip_bounds);
 	}
 
-	int tab_offset = show_tab_strip ? ui::button_size_large : 0;
-
 	SDL_Rect tab_bounds{
 		0,
-		tab_offset,
+		int(_ui_tab_offset),
 		ctx->screen_bounds.w,
-		ctx->screen_bounds.h - tab_offset,
+		ctx->screen_bounds.h - int(_ui_tab_offset),
 	};
 	active_tab().show_ui(ctx, tab_bounds);
 
