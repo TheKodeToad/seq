@@ -31,7 +31,7 @@ struct Envelope {
 	std::vector<int> values;
 	std::size_t loop_point = 0;
 
-	std::uint8_t sample(int samples_per_sec, int pressed_time, std::uint8_t def) const;
+	int sample(int samples_per_sec, int pressed_time, std::uint8_t def) const;
 };
 
 struct Voice {
