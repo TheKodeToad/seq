@@ -172,7 +172,10 @@ struct MoveRegion {
 		if (target.x < 0) {
 			target_range = channel.notes_starting_in_range(0, source.w);
 		} else {
-			target_range = channel.notes_starting_in_range(target.x, source.w);
+			target_range = channel.notes_starting_in_range(
+				target.x, 
+				std::min(std::size_t(source.w), project->length() - target.x)
+			);
 		}
 		old_target_columns = {target_range.begin(), target_range.end()};
 
@@ -208,7 +211,10 @@ struct CloneRegion {
 		if (target.x < 0) {
 			range = channel.notes_starting_in_range(0, source.w);
 		} else {
-			range = channel.notes_starting_in_range(target.x, source.w);
+			range = channel.notes_starting_in_range(
+				target.x, 
+				std::min(std::size_t(source.w), project->length() - target.x)
+			);
 		}
 		old_target_columns = {range.begin(), range.end()};
 
@@ -772,33 +778,19 @@ void ProjectChannel::overwrite_columns_untracked(std::size_t start, std::span<co
 }
 
 void ProjectChannel::move_region(Project *project, SDL_Rect source, SDL_Point target) {
-	assert(source.x >= 0 && source.y >= 0);
-	assert(source.w >= 0);
-
-	auto source_range = notes_starting_in_range(source.x, source.w);
-	std::vector<Column> old_source_columns{source_range.begin(), source_range.end()};
-
-	std::span<const Column> target_range;
-	if (target.x < 0) {
-		target_range = notes_starting_in_range(0, source.w + target.x);
-	} else {
-		target_range = notes_starting_in_range(target.x, source.w);
-	}
-	std::vector<Column> old_target_columns{target_range.begin(), target_range.end()};
-
-	move_region_untracked(source, target);
-
 	if (source.x == target.x && source.y == target.y) {
 		return;
 	}
 
-	project->push_action(MoveRegion{
+	MoveRegion action{
 		.channel_idx = index_within(*project),
 		.source = source,
 		.target = target,
-		.old_source_columns = std::move(old_source_columns),
-		.old_target_columns = std::move(old_target_columns),
-	});
+		.old_source_columns = {},
+		.old_target_columns = {},
+	};
+	action.apply(project);
+	project->push_action(std::move(action));
 }
 
 void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
@@ -806,26 +798,14 @@ void ProjectChannel::move_region_untracked(SDL_Rect source, SDL_Point target) {
 }
 
 void ProjectChannel::clone_region(Project *project, SDL_Rect source, SDL_Point target) {
-	std::span<const Column> target_range;
-	if (target.x < 0) {
-		target_range = notes_starting_in_range(0, source.w + target.x);
-	} else {
-		target_range = notes_starting_in_range(target.x, source.w);
-	}
-	std::vector<ProjectChannel::Column> old_target_columns{target_range.begin(), target_range.end()};
-
-	clone_region_untracked(source, target);
-
-	if (source.x == target.x && source.y == target.y) {
-		return;
-	}
-
-	project->push_action(CloneRegion{
+	CloneRegion action{
 		.channel_idx = index_within(*project),
 		.source = source,
 		.target = target,
-		.old_target_columns = old_target_columns,
-	});
+		.old_target_columns = {},
+	};
+	action.apply(project);
+	project->push_action(std::move(action));
 }
 
 void ProjectChannel::clone_region_untracked(SDL_Rect source, SDL_Point target) {
@@ -856,6 +836,7 @@ void ProjectChannel::adjust_region_duration_untracked(SDL_Rect region, int diffe
 	if (region.w == 0 || region.h == 0) {
 		return;
 	}
+	assert(region.x + region.w <= int(_grid.size()));
 	assert(valid_key_index(region.y + region.h - 1));
 
 	auto end = std::size_t(region.x + region.w);
@@ -921,6 +902,7 @@ void ProjectChannel::translate_region(SDL_Rect source, SDL_Point target, bool ke
 	if (source.w == 0 || source.h == 0) {
 		return;
 	}
+	assert(source.x + source.w <= int(_grid.size()));
 	assert(source.y + source.h - 1 <= int(key_index_max));
 	if (source.x == target.x && source.y == target.y) {
 		return;
@@ -955,6 +937,10 @@ void ProjectChannel::translate_region(SDL_Rect source, SDL_Point target, bool ke
 
 			if (target.x < 0 && std::size_t(-target.x) > col) {
 				// it's going off the left...
+				continue;
+			}
+			if (target.x + col >= _grid.size()) {
+				// it's going off the right...
 				continue;
 			}
 
