@@ -27,25 +27,24 @@ std::string_view voice_type_name(VoiceType type) {
 
 using SampleIntLimits = std::numeric_limits<SampleInt>;
 
-static SampleInt sine_wave(SampleInt amp, float period, int pressed_time) {
-	return SampleInt(std::sin((float(pressed_time) / period) * std::numbers::pi * 2) * amp);
+static SampleInt sine_wave(SampleInt amp, float phase) {
+	return SampleInt(std::sin(phase * std::numbers::pi * 2) * amp);
 }
 
-static SampleInt pulse_wave(SampleInt amp, float period, double duty_cycle, int pressed_time) {
-	if (std::fmod(pressed_time, period) < period * duty_cycle) {
+static SampleInt pulse_wave(SampleInt amp, float phase, double duty_cycle) {
+	if (phase < duty_cycle) {
 		return SampleInt(-amp);
 	} else {
 		return amp;
 	}
 }
 
-static SampleInt sawtooth_wave(SampleInt amp, float period, int pressed_time) {
-	float offset = float(amp) * std::fmod(float(pressed_time), period) / period;
-	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
+static SampleInt sawtooth_wave(SampleInt amp, float phase) {
+	return SampleInt(SampleInt(float(amp) * phase * 2.0F) - (amp / 2));
 }
 
-static SampleInt triangle_wave(SampleInt amp, float period, int pressed_time) {
-	float offset = float(amp) * std::abs((std::fmod(float(pressed_time), period) / period) - 0.5F) * 2.0F;
+static SampleInt triangle_wave(SampleInt amp, float phase) {
+	float offset = float(amp) * std::abs(phase - 0.5F) * 2.0F;
 	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
 }
 
@@ -67,26 +66,28 @@ int Envelope::sample(int samples_per_sec, int pressed_time, std::uint8_t def) co
 	}
 }
 
-SampleInt Voice::sample(float freq, int samples_per_sec, int pressed_time) const {
-	freq += float(pitch_shift);
-	freq += float(pitch_envelope.sample(samples_per_sec, pressed_time, 0));
+float Voice::frequency(float base, int samples_per_sec, int pressed_time) const {
+	float result = base;
+	result += float(pitch_shift);
+	result += float(pitch_envelope.sample(samples_per_sec, pressed_time, 0));
+	return result;
+}
 
-	float period = float(samples_per_sec) / freq;
-
+SampleInt Voice::sample(float phase, int samples_per_sec, int pressed_time) const {
 	auto amp = SampleInt(std::numeric_limits<SampleInt>::max() * (float(volume) / 1000.0));
 	amp = SampleInt(float(amp) * float(volume_envelope.sample(samples_per_sec, pressed_time, 100)) / 100.0F);
 	
 	switch (type) {
 	case VoiceType::pulse: {
 		double duty_cycle = duty_cycle_envelope.sample(samples_per_sec, pressed_time, 50);
-		return pulse_wave(amp, period, duty_cycle / 100.0, pressed_time);
+		return pulse_wave(amp, phase, duty_cycle / 100.0);
 	}
 	case VoiceType::sine:
-		return sine_wave(amp, period, pressed_time);
+		return sine_wave(amp, phase);
 	case VoiceType::sawtooth:
-		return sawtooth_wave(amp, period, pressed_time);
+		return sawtooth_wave(amp, phase);
 	case VoiceType::triangle:
-		return triangle_wave(amp, period, pressed_time);
+		return triangle_wave(amp, phase);
 	}
 
 	assert(false && "invalid VoiceType encountered");
@@ -107,7 +108,13 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 
 		const Key &key = key_by_index(key_state.key);
 
-		SampleInt sample = voice.sample(440 * key.freq_factor, samples_per_sec, _sample_counter - key_state.pressed_at);
+		int pressed_time = _sample_counter - key_state.pressed_at;
+		float freq = voice.frequency(440 * key.freq_factor, samples_per_sec, pressed_time);
+
+		key_state.phase += freq / float(samples_per_sec);
+		key_state.phase = float(std::fmod(key_state.phase, 1));
+
+		SampleInt sample = voice.sample(key_state.phase, samples_per_sec, pressed_time);
 		result = misc::add_saturating(result, sample);
 	}
 
@@ -135,6 +142,7 @@ void ChannelState::press_key(KeyIndex key, int duration) {
 		.key = key,
 		.pressed_at = _sample_counter,
 		.duration = duration,
+		.phase = 0,
 	};
 }
 

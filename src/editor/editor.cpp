@@ -659,7 +659,7 @@ void Program::trigger_export() {
 		{"WAV Audio", "wav"},
 		{"All Files", "*"},
 	});
-	show_file_picker(FilePickerAction::export_project, filters, true);
+	show_file_picker(FilePickerAction::export_project, filters, true, config().last_export_dir);
 }
 
 void Program::show_ui(ui::Context *ctx) {
@@ -812,7 +812,11 @@ void Program::show_file_picker(FilePickerAction action, std::span<const SDL_Dial
 		result->path = file_path;
 	};
 
-	if (!initial_path.ends_with(seq::platform::path_separator) && !initial_path.ends_with('/')) {
+	if (
+		!initial_path.empty()
+		&& !initial_path.ends_with(seq::platform::path_separator)
+		&& !initial_path.ends_with('/')
+	) {
 		// NOTE: just to ensure no weird behaviour (sometimes without the slash the parent directory is selected)
 		initial_path += seq::platform::path_separator;
 	}
@@ -865,16 +869,15 @@ void Program::handle_file_picker() {
 	auto result = std::move(_file_picker_result);
 	auto &path = result->path.value();
 
-	if (result->action == FilePickerAction::open_project || result->action == FilePickerAction::save_project) {
-		std::string dir{misc::u8_to_char_string_view(path.parent_path().u8string())};
-		dir += seq::platform::path_separator;
-		if (dir != config().last_project_dir) {
-			update_config().last_project_dir = dir;
-		}
-	}
+	std::string dir{misc::u8_to_char_string_view(path.parent_path().u8string())};
+	dir += seq::platform::path_separator;
 
 	switch (result->action) {
 	case FilePickerAction::open_project:
+		if (config().last_project_dir != dir) {
+			update_config().last_project_dir = dir;
+		}
+
 		open_project(std::move(path));
 		break;
 	case FilePickerAction::save_project: {
@@ -882,12 +885,19 @@ void Program::handle_file_picker() {
 			path += u8".seq";
 		}
 
-		update_config().add_recent_file(std::string{misc::u8_to_char_string_view(path.u8string())});
+		auto &conf = update_config();
+		conf.add_recent_file(std::string{misc::u8_to_char_string_view(path.u8string())});
+		conf.last_project_dir = dir;
+
 		active_project().set_path(std::move(path));
 		handle_save();
 		break;
 	}
 	case FilePickerAction::export_project:
+		if (config().last_export_dir != dir) {
+			update_config().last_export_dir = dir;
+		}
+
 		std::ofstream out{std::move(path), std::ios::binary};
 
 		if (!export_wav(out, active_project(), samples_per_second)) {

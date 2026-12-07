@@ -49,7 +49,9 @@ struct Voice {
 	std::int8_t pitch_shift = 0;
 	Envelope pitch_envelope{};
 
-	SampleInt sample(float freq, int samples_per_sec, int pressed_time) const;
+	float frequency(float base, int samples_per_sec, int pressed_time) const;
+
+	SampleInt sample(float phase, int samples_per_sec, int pressed_time) const;
 };
 
 class ChannelState {
@@ -71,6 +73,7 @@ private:
 		KeyIndex key;
 		int pressed_at;
 		int duration;
+		float phase;
 	};
 
 	bool should_play(const KeyState &state) const;

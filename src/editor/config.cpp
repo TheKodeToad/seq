@@ -75,6 +75,8 @@ tl::expected<Config, std::string> Config::load(const std::filesystem::path &path
 				result.window_maximized = parse<bool>(entry.value);
 			} else if (entry.key == "last_project_dir") {
 				result.last_project_dir = entry.value;
+			} else if (entry.key == "last_export_dir") {
+				result.last_export_dir = entry.value;
 			}
 		} else if (reader.current_section == "recent_files") {
 			int idx = parse<int>(entry.key);
@@ -100,6 +102,7 @@ bool Config::save(const std::filesystem::path &path) const {
 	stream << "window_height=" << window_height << '\n';
 	stream << "window_maximized=" << (window_maximized ? "true" : "false") << '\n';
 	stream << "last_project_dir=" << misc::INIString{last_project_dir} << '\n';
+	stream << "last_export_dir=" << misc::INIString{last_export_dir} << '\n';
 	stream << '\n';
 	if (!recent_files[0].empty()) {
 		stream << "[recent_files]\n";
