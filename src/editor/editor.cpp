@@ -72,6 +72,72 @@ static int main_impl(int argc, char **argv) {
 	return result.value();
 }
 
+static void play_notes_at_playhead(Tab *tab) {
+	if (std::size_t(tab->playhead()) >= tab->project().length()) {
+		return;
+	}
+
+	int beat_rate = tab->project().samples_per_beat(samples_per_second);
+
+	for (ProjectChannel &channel : tab->project().channels()) {
+		for (auto note : channel.notes_starting_at(tab->playhead())) {
+			if (note.duration == 0) {
+				continue;
+			}
+
+			channel.state.press_key(note.key, beat_rate * note.duration);
+		}
+	}
+}
+
+void Tab::play() {
+	_playing = true;
+	play_notes_at_playhead(this);
+}
+
+void Tab::pause() {
+	_playing = false;
+	_playhead = _playhead_start;
+	_playhead_sub = 0;
+
+	for (ProjectChannel &channel : _project.channels()) {
+		channel.state.release_all();
+	}
+}
+
+float Tab::playhead_fractional() const {
+	float sub = float(_playhead_sub) / float(_project.samples_per_beat(samples_per_second));
+	return float(_playhead) + sub;
+}
+
+std::string Tab::playhead_time() const {
+	int time_millis = _playhead * _project.millis_per_beat();
+	time_millis += _playhead_sub * 1000 / samples_per_second;
+
+	int millis = time_millis % 1000;
+	time_millis /= 1000;
+	int secs = time_millis % 60;
+	time_millis /= 60;
+	int mins = time_millis;
+
+	return fmt::format("{:02}:{:02}:{:03}", mins, secs, millis);
+}
+
+void Tab::seek(int pos) {
+	_playhead = pos;
+	_playhead = std::max(_playhead, 0);
+	_playhead_start = _playhead;
+	_playhead_sub = 0;
+
+	if (_playing) {
+		for (ProjectChannel &channel : _project.channels()) {
+			channel.state.release_all();
+		}
+		play_notes_at_playhead(this);
+	}
+}
+
+
 void Tab::show_ui(ui::Context *ctx, SDL_Rect bounds) {
 	SDL_Rect toolbar_bounds{
 		bounds.x,
@@ -532,71 +598,6 @@ SDL_Texture *Program::texture(ResID res) const {
 	SDL_Texture *result = _textures[std::size_t(res)].get();
 	assert(result != nullptr);
 	return result;
-}
-
-static void play_notes_at_playhead(Tab *tab) {
-	if (std::size_t(tab->playhead()) >= tab->project().length()) {
-		return;
-	}
-
-	int beat_rate = tab->project().samples_per_beat(samples_per_second);
-
-	for (ProjectChannel &channel : tab->project().channels()) {
-		for (auto note : channel.notes_starting_at(tab->playhead())) {
-			if (note.duration == 0) {
-				continue;
-			}
-
-			channel.state.press_key(note.key, beat_rate * note.duration);
-		}
-	}
-}
-
-void Tab::play() {
-	_playing = true;
-	play_notes_at_playhead(this);
-}
-
-void Tab::pause() {
-	_playing = false;
-	_playhead = _playhead_start;
-	_playhead_sub = 0;
-
-	for (ProjectChannel &channel : _project.channels()) {
-		channel.state.release_all();
-	}
-}
-
-float Tab::playhead_fractional() const {
-	float sub = float(_playhead_sub) / float(_project.samples_per_beat(samples_per_second));
-	return float(_playhead) + sub;
-}
-
-std::string Tab::playhead_time() const {
-	int time_millis = _playhead * _project.millis_per_beat();
-	time_millis += _playhead_sub * 1000 / samples_per_second;
-
-	int millis = time_millis % 1000;
-	time_millis /= 1000;
-	int secs = time_millis % 60;
-	time_millis /= 60;
-	int mins = time_millis;
-
-	return fmt::format("{:02}:{:02}:{:03}", mins, secs, millis);
-}
-
-void Tab::seek(int pos) {
-	_playhead = pos;
-	_playhead = std::max(_playhead, 0);
-	_playhead_start = _playhead;
-	_playhead_sub = 0;
-
-	if (_playing) {
-		for (ProjectChannel &channel : _project.channels()) {
-			channel.state.release_all();
-		}
-		play_notes_at_playhead(this);
-	}
 }
 
 void Program::open_project(std::filesystem::path file_path) {
