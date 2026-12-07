@@ -13,6 +13,7 @@ public:
 	int window_height = 800;
 	bool window_maximized = false;
 	std::array<std::string, 10> recent_files;
+	std::string last_project_dir;
 
 	void add_recent_file(std::string path);
 

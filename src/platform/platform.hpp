@@ -20,4 +20,10 @@ std::optional<std::filesystem::path> config_base();
 
 // last_path_segment returns the last segment of the specified path.
 std::string_view last_path_segment(std::string_view path);
+
+#ifdef SEQ_PLATFORM_WINDOWS
+constexpr char path_separator = '\\';
+#else
+constexpr char path_separator = '/';
+#endif
 }

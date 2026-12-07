@@ -581,7 +581,6 @@ void Program::handle_event(SDL_Event event) {
 		_mouse_wheel_motion.y += int(event.wheel.y);
 		break;
 	case SDL_EVENT_DROP_FILE: {
-		// FIXME: we load all files even though only the last will have any effect
 		std::string_view data_view = event.drop.data;
 		std::filesystem::path path{misc::char_to_u8_string_view(data_view)};
 
@@ -639,7 +638,7 @@ void Program::trigger_open() {
 		{"seq Sequence File", "seq"},
 		{"All Files", "*"},
 	});
-	show_file_picker(FilePickerAction::open_project, filters, false);
+	show_file_picker(FilePickerAction::open_project, filters, false, config().last_project_dir);
 }
 
 void Program::trigger_save() {
@@ -652,7 +651,7 @@ void Program::trigger_save() {
 
 void Program::trigger_save_as() {
 	static const auto filters = std::to_array<SDL_DialogFileFilter>({{"seq Sequence File", "seq"}});
-	show_file_picker(FilePickerAction::save_project, filters, true);
+	show_file_picker(FilePickerAction::save_project, filters, true, config().last_project_dir);
 }
 
 void Program::trigger_export() {
@@ -793,7 +792,7 @@ void Program::handle_save() {
 	}
 }
 
-void Program::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save) {
+void Program::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save, std::string initial_path) {
 	if (_file_picker_result != nullptr) {
 		return;
 	}
@@ -813,6 +812,11 @@ void Program::show_file_picker(FilePickerAction action, std::span<const SDL_Dial
 		result->path = file_path;
 	};
 
+	if (!initial_path.ends_with(seq::platform::path_separator) && !initial_path.ends_with('/')) {
+		// NOTE: just to ensure no weird behaviour (sometimes without the slash the parent directory is selected)
+		initial_path += seq::platform::path_separator;
+	}
+
 	if (save) {
 		SDL_ShowSaveFileDialog(
 			[next = std::move(callback)](const char *file, int) {
@@ -823,7 +827,8 @@ void Program::show_file_picker(FilePickerAction action, std::span<const SDL_Dial
 				}
 			},
 			window(),
-			filters
+			filters,
+			!initial_path.empty() ? initial_path.c_str() : nullptr
 		);
 	} else {
 		SDL_ShowOpenFileDialog(
@@ -837,7 +842,8 @@ void Program::show_file_picker(FilePickerAction action, std::span<const SDL_Dial
 				next(path);
 			},
 			window(),
-			filters
+			filters,
+			!initial_path.empty() ? initial_path.c_str() : nullptr
 		);
 	}
 }
@@ -857,12 +863,21 @@ void Program::handle_file_picker() {
 	}
 
 	auto result = std::move(_file_picker_result);
+	auto &path = result->path.value();
+
+	if (result->action == FilePickerAction::open_project || result->action == FilePickerAction::save_project) {
+		std::string dir{misc::u8_to_char_string_view(path.parent_path().u8string())};
+		dir += seq::platform::path_separator;
+		if (dir != config().last_project_dir) {
+			update_config().last_project_dir = dir;
+		}
+	}
+
 	switch (result->action) {
 	case FilePickerAction::open_project:
-		open_project(std::move(result->path.value()));
+		open_project(std::move(path));
 		break;
 	case FilePickerAction::save_project: {
-		std::filesystem::path path = std::move(result->path.value());
 		if (path.extension() != u8".seq") {
 			path += u8".seq";
 		}
@@ -873,7 +888,7 @@ void Program::handle_file_picker() {
 		break;
 	}
 	case FilePickerAction::export_project:
-		std::ofstream out{std::move(result->path.value()), std::ios::binary};
+		std::ofstream out{std::move(path), std::ios::binary};
 
 		if (!export_wav(out, active_project(), samples_per_second)) {
 			fmt::println("failed to export wav file");
