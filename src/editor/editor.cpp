@@ -137,7 +137,6 @@ void Tab::seek(int pos) {
 	}
 }
 
-
 void Tab::show_ui(ui::Context *ctx, SDL_Rect bounds) {
 	SDL_Rect toolbar_bounds{
 		bounds.x,
@@ -586,7 +585,7 @@ void Program::handle_event(SDL_Event event) {
 		std::string_view data_view = event.drop.data;
 		std::filesystem::path path{misc::char_to_u8_string_view(data_view)};
 
-		handle_load(std::move(path));
+		open_project(std::move(path));
 		break;
 	}
 	default:
@@ -601,7 +600,38 @@ SDL_Texture *Program::texture(ResID res) const {
 }
 
 void Program::open_project(std::filesystem::path file_path) {
-	handle_load(std::move(file_path));
+	auto result = Project::load(std::move(file_path));
+	if (!result.has_value()) {
+		_ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
+			SDL_Rect outer_bounds = ctx->screen_bounds;
+			constexpr int message_width = 400;
+			constexpr int message_height = 100;
+			SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
+
+			std::size_t button = ui::message_box(
+				ctx,
+				UNIQUE_SEQ_EDITOR_UI_ID,
+				bounds,
+				"Loading Failed",
+				fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
+				{"OK"},
+				ctx->prg->texture(ResID::icon_message_box_error)
+			);
+			if (button != 0) {
+				ctx->state->modal_dialog = nullptr;
+			}
+		};
+		return;
+	}
+
+	update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
+
+	if (active_tab().project().pristine()) {
+		active_tab().project() = std::move(result.value());
+	} else {
+		_active_tab = _tabs.size();
+		_tabs.emplace_back().project() = std::move(result.value());
+	}
 }
 
 void Program::trigger_open() {
@@ -763,41 +793,6 @@ void Program::handle_save() {
 	}
 }
 
-void Program::handle_load(std::filesystem::path path) {
-	auto result = Project::load(std::move(path));
-	if (!result.has_value()) {
-		_ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
-			SDL_Rect outer_bounds = ctx->screen_bounds;
-			constexpr int message_width = 400;
-			constexpr int message_height = 100;
-			SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
-
-			std::size_t button = ui::message_box(
-				ctx,
-				UNIQUE_SEQ_EDITOR_UI_ID,
-				bounds,
-				"Loading Failed",
-				fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
-				{"OK"},
-				ctx->prg->texture(ResID::icon_message_box_error)
-			);
-			if (button != 0) {
-				ctx->state->modal_dialog = nullptr;
-			}
-		};
-		return;
-	}
-
-	update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
-
-	if (active_tab().project().pristine()) {
-		active_tab().project() = std::move(result.value());
-	} else {
-		_active_tab = _tabs.size();
-		_tabs.emplace_back().project() = std::move(result.value());
-	}
-}
-
 void Program::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save) {
 	if (_file_picker_result != nullptr) {
 		return;
@@ -872,6 +867,7 @@ void Program::handle_file_picker() {
 			path += u8".seq";
 		}
 
+		update_config().add_recent_file(std::string{misc::u8_to_char_string_view(path.u8string())});
 		active_project().set_path(std::move(path));
 		handle_save();
 		break;

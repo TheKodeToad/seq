@@ -208,8 +208,6 @@ private:
 
 	void handle_save();
 
-	void handle_load(std::filesystem::path path);
-
 	void show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save);
 
 	void handle_file_picker();
