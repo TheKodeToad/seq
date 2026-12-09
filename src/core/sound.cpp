@@ -4,8 +4,6 @@
 #include <limits>
 #include <numbers>
 
-#include <fmt/base.h>
-
 #include "sound.hpp"
 #include "src/misc/misc.hpp"
 
@@ -195,7 +193,6 @@ void ChannelState::remove_expired() {
 }
 
 void ChannelState::remove_key(std::size_t idx) {
-	fmt::println("removing key {} @ {}", key_by_index(_key_states[idx].key).note_name, _sample_counter);
 	if (_dead_phase_count < _dead_phases.size()) {
 		_dead_phases[_dead_phase_count] = _key_states[idx].phase;
 		++_dead_phase_count;
