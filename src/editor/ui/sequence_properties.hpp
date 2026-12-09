@@ -3,7 +3,7 @@
 struct SDL_Point;
 
 namespace seq::editor::ui {
-class Context;
+struct Context;
 
 class SequencePropertiesEditor {
 public:

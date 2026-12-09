@@ -10,7 +10,7 @@ class Tab;
 
 namespace seq::editor::ui {
 struct ID;
-class Context;
+struct Context;
 
 class TabStrip {
 public:
