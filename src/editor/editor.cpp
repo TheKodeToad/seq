@@ -773,7 +773,7 @@ void Tab::tick_playhead() {
 	++_playhead_sub;
 
 	int beat_rate = _project.samples_per_beat(samples_per_second);
-	if (_playhead_sub > beat_rate) {
+	if (_playhead_sub >= beat_rate) {
 		++_playhead;
 		_playhead_sub = 0;
 

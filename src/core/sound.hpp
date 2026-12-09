@@ -64,7 +64,9 @@ public:
 
 	void release_all();
 
-	bool any_playing() const;
+	bool any_playing() const {
+		return _key_state_count != 0;
+	}
 
 	bool key_playing(KeyIndex key) const;
 
@@ -76,10 +78,17 @@ private:
 		float phase;
 	};
 
-	bool should_play(const KeyState &state) const;
+	void remove_expired();
+
+	void remove_key(std::size_t idx);
 
 	int _sample_counter = 0;
 	std::array<KeyState, std::size_t(key_index_max) + 1> _key_states{};
 	std::size_t _key_state_count = 0;
+
+	// NOTE: used to store phases of keys that were just released on the previous sample
+	// then if another key is pressed we can reuse the same phase to avoid popping
+	std::array<float, 16> _dead_phases{};
+	std::size_t _dead_phase_count = 0;
 };
 } // namespace seq

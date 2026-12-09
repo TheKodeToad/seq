@@ -76,7 +76,7 @@ float Voice::frequency(float base, int samples_per_sec, int pressed_time) const 
 SampleInt Voice::sample(float phase, int samples_per_sec, int pressed_time) const {
 	auto amp = SampleInt(std::numeric_limits<SampleInt>::max() * (float(volume) / 1000.0));
 	amp = SampleInt(float(amp) * float(volume_envelope.sample(samples_per_sec, pressed_time, 100)) / 100.0F);
-	
+
 	switch (type) {
 	case VoiceType::pulse: {
 		double duty_cycle = duty_cycle_envelope.sample(samples_per_sec, pressed_time, 50);
@@ -94,17 +94,12 @@ SampleInt Voice::sample(float phase, int samples_per_sec, int pressed_time) cons
 }
 
 SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
-	++_sample_counter;
+	_dead_phase_count = 0;
 
 	SampleInt result = 0;
 
 	for (std::size_t i = _key_state_count; i-- > 0;) {
 		auto &key_state = _key_states[i];
-		if (!should_play(key_state)) {
-			_key_states[i] = _key_states[_key_state_count - 1];
-			--_key_state_count;
-			continue;
-		}
 
 		const Key &key = key_by_index(key_state.key);
 
@@ -118,6 +113,9 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 		result = misc::add_saturating(result, sample);
 	}
 
+	++_sample_counter;
+
+	remove_expired();
 	return result;
 }
 
@@ -138,19 +136,24 @@ void ChannelState::press_key(KeyIndex key, int duration) {
 		++_key_state_count;
 	}
 
+	float phase = 0;
+	if (_dead_phase_count > 0) {
+		phase = _dead_phases[_dead_phase_count - 1];
+		--_dead_phase_count;
+	}
+
 	*target = KeyState{
 		.key = key,
 		.pressed_at = _sample_counter,
 		.duration = duration,
-		.phase = 0,
+		.phase = phase,
 	};
 }
 
 void ChannelState::release_key(KeyIndex key) {
 	for (std::size_t i = 0; i < _key_state_count; ++i) {
 		if (_key_states[i].key == key) {
-			_key_states[i] = _key_states[_key_state_count - 1];
-			--_key_state_count;
+			remove_key(i);
 			break;
 		}
 	}
@@ -162,34 +165,43 @@ void ChannelState::release_all() {
 	}
 }
 
-bool ChannelState::any_playing() const {
+bool ChannelState::key_playing(KeyIndex key) const {
 	for (std::size_t i = 0; i < _key_state_count; ++i) {
-		if (should_play(_key_states[i])) {
+		if (_key_states[i].key == key) {
 			return true;
 		}
 	}
 
 	return false;
 }
-bool ChannelState::key_playing(KeyIndex key) const {
-	for (std::size_t i = 0; i < _key_state_count; ++i) {
-		if (_key_states[i].key == key) {
-			return should_play(_key_states[i]);
-		}
-	}
 
-	return false;
+
+void ChannelState::remove_expired() {
+	for (std::size_t i = _key_state_count; i-- > 0; ) {
+		auto &state = _key_states[i];
+
+		if (state.duration < 0) {
+			continue;
+		}
+
+
+		int pressed_time = _sample_counter - state.pressed_at;
+		if (pressed_time < state.duration) {
+			continue;
+		}
+		
+		remove_key(i);
+	}
 }
 
-bool ChannelState::should_play(const KeyState &state) const {
-	if (state.duration == 0) {
-		return false;
-	}
-	if (state.duration < 0) {
-		return true;
+void ChannelState::remove_key(std::size_t idx) {
+	fmt::println("removing key {} @ {}", key_by_index(_key_states[idx].key).note_name, _sample_counter);
+	if (_dead_phase_count < _dead_phases.size()) {
+		_dead_phases[_dead_phase_count] = _key_states[idx].phase;
+		++_dead_phase_count;
 	}
 
-	int pressed_time = _sample_counter - state.pressed_at;
-	return pressed_time < state.duration;
+	_key_states[idx] = _key_states[_key_state_count - 1];
+	--_key_state_count;
 }
 } // namespace seq
