@@ -39,6 +39,7 @@ enum class ResID {
 	icon_wave_saw,
 	icon_wave_sine,
 	icon_wave_tri,
+	icon_wave_custom,
 	theme_dark,
 	theme_light,
 	end,

@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <fmt/base.h>
 #include <limits>
 #include <numbers>
 
@@ -18,6 +19,8 @@ std::string_view voice_type_name(VoiceType type) {
 		return "Sawtooth";
 	case VoiceType::triangle:
 		return "Triangle";
+	case VoiceType::custom_waveform:
+		return "Custom Waveform";
 	}
 
 	assert(false && "invalid VoiceType encountered");
@@ -46,12 +49,11 @@ static SampleInt triangle_wave(SampleInt amp, float phase) {
 	return SampleInt(SampleInt(offset * 2.0F) - (amp / 2));
 }
 
-int Envelope::sample(int samples_per_sec, int pressed_time, std::uint8_t def) const {
+int Envelope::sample(int counter, std::uint8_t def) const {
 	if (values.empty()) {
 		return def;
 	}
 
-	int counter = pressed_time / (samples_per_sec / 60);
 	if (counter >= int(values.size())) {
 		if (loop_point >= values.size() - 1) {
 			return values[loop_point];
@@ -67,17 +69,21 @@ int Envelope::sample(int samples_per_sec, int pressed_time, std::uint8_t def) co
 float Voice::frequency(float base, int samples_per_sec, int pressed_time) const {
 	float result = base;
 	result += float(pitch_shift);
-	result += float(pitch_envelope.sample(samples_per_sec, pressed_time, 0));
+
+	int envelope_counter = pressed_time / (samples_per_sec / envelope_sample_rate);
+	result += float(pitch_envelope.sample(envelope_counter, 0));
 	return result;
 }
 
 SampleInt Voice::sample(float phase, int samples_per_sec, int pressed_time) const {
-	auto amp = SampleInt(std::numeric_limits<SampleInt>::max() * (float(volume) / 1000.0));
-	amp = SampleInt(float(amp) * float(volume_envelope.sample(samples_per_sec, pressed_time, 100)) / 100.0F);
+	int envelope_counter = pressed_time / (samples_per_sec / envelope_sample_rate);
+
+	auto amp = SampleInt(SampleIntLimits::max() * (float(volume) / 1000.0));
+	amp = SampleInt(float(amp) * float(volume_envelope.sample(envelope_counter, 100)) / 100.0F);
 
 	switch (type) {
 	case VoiceType::pulse: {
-		double duty_cycle = duty_cycle_envelope.sample(samples_per_sec, pressed_time, 50);
+		double duty_cycle = duty_cycle_envelope.sample(envelope_counter, 50);
 		return pulse_wave(amp, phase, duty_cycle / 100.0);
 	}
 	case VoiceType::sine:
@@ -86,6 +92,21 @@ SampleInt Voice::sample(float phase, int samples_per_sec, int pressed_time) cons
 		return sawtooth_wave(amp, phase);
 	case VoiceType::triangle:
 		return triangle_wave(amp, phase);
+	case VoiceType::custom_waveform: {
+		if (custom_waveform.empty()) {
+			return 0;
+		}
+
+		float sample_pos = float(custom_waveform.size()) * phase;
+		auto sample_pos_between = float(std::fmod(sample_pos, 1.0));
+		auto sample = float(custom_waveform[int(sample_pos) % custom_waveform.size()]);
+		if (sample_pos_between != 0.0) {
+			auto sample_next = float(custom_waveform[int(sample_pos + 1) % custom_waveform.size()]);
+			sample = sample + ((sample_next - sample) * sample_pos_between);
+		}
+
+		return SampleInt(float(amp) / 100.0F * sample);
+	}
 	}
 
 	assert(false && "invalid VoiceType encountered");

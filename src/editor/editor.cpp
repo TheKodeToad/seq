@@ -145,7 +145,7 @@ void Tab::show_ui(ui::Context *ctx, SDL_Rect bounds) {
 		ui::button_size_large,
 	};
 
-	constexpr int side_pane_width = 200;
+	constexpr int side_pane_width = 220;
 	SDL_Rect content_bounds{
 		bounds.x,
 		bounds.y + toolbar_bounds.h,

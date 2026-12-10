@@ -14,6 +14,7 @@ enum class VoiceType : std::uint8_t {
 	pulse = 1,
 	sawtooth = 2,
 	triangle = 3,
+	custom_waveform = 4,
 };
 
 constexpr std::array all_voice_types{
@@ -21,6 +22,7 @@ constexpr std::array all_voice_types{
 	VoiceType::pulse,
 	VoiceType::sawtooth,
 	VoiceType::triangle,
+	VoiceType::custom_waveform,
 };
 
 std::string_view voice_type_name(VoiceType type);
@@ -31,16 +33,17 @@ struct Envelope {
 	std::vector<int> values;
 	std::size_t loop_point = 0;
 
-	int sample(int samples_per_sec, int pressed_time, std::uint8_t def) const;
+	int sample(int counter, std::uint8_t def) const;
 };
 
 struct Voice {
 	static constexpr std::int8_t min_pitch_shift = std::numeric_limits<std::int8_t>::min();
 	static constexpr std::int8_t max_pitch_shift = std::numeric_limits<std::int8_t>::max();
+	static constexpr int envelope_sample_rate = 60;
 
-	VoiceType type{};
-	// NOTE: properties are not mutually exclusive to avoid them being discarded when switching type
+	// NOTE: voice-specific properties are not mutually exclusive to avoid them being discarded when switching type
 	// duty_cycle holds the pulse wave duty cycle, as a percent.
+	VoiceType type{};
 	std::uint8_t volume = 100;
 	Envelope volume_envelope{};
 	Envelope duty_cycle_envelope{
@@ -48,6 +51,7 @@ struct Voice {
 	};
 	std::int8_t pitch_shift = 0;
 	Envelope pitch_envelope{};
+	std::vector<int> custom_waveform{};
 
 	float frequency(float base, int samples_per_sec, int pressed_time) const;
 

@@ -52,6 +52,7 @@ set(EDITOR_RESOURCES
 	icon_wave_saw.png
 	icon_wave_sine.png
 	icon_wave_tri.png
+	icon_wave_custom.png
 	theme_dark.ini
 	theme_light.ini
 )

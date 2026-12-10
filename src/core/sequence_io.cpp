@@ -3,6 +3,7 @@
 #include <cstring>
 #include <fmt/base.h>
 #include <fstream>
+#include <tl/expected.hpp>
 
 #include "sequence.hpp"
 #include "sound.hpp"
@@ -194,6 +195,23 @@ static tl::expected<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 			}
 		}
 
+		if (voice.type == VoiceType::custom_waveform) {
+			auto count = misc::read_little_endian<std::uint8_t>(file);
+			if (!count.has_value()) {
+				return tl::unexpected(file.eof() ? invalid_channel_data : io);
+			}
+
+			voice.custom_waveform.reserve(count.value());
+			for (std::size_t i = 0; i < count; ++i) {
+				auto val = misc::read_little_endian<std::int8_t>(file);
+				if (!val.has_value()) {
+					return tl::unexpected(file.eof() ? invalid_channel_data : io);
+				}
+
+				voice.custom_waveform.push_back(val.value());
+			}
+		}
+
 		channels.push_back(SequenceHeader::Channel{.voice = std::move(voice)});
 	}
 
@@ -341,6 +359,25 @@ tl::expected<void, SequenceWriteError> write_sequence_header(const SequenceHeade
 			auto duty_cycle_envelope_result = write_sequence_envelope<std::uint8_t>(channel.voice.duty_cycle_envelope, file);
 			if (!duty_cycle_envelope_result.has_value()) {
 				return tl::unexpected(io);
+			}
+		}
+
+		if (channel.voice.type == VoiceType::custom_waveform) {
+			const auto &values = channel.voice.custom_waveform;
+			if (values.size() > std::numeric_limits<std::uint8_t>::max()) {
+				return tl::unexpected(envelope_too_large);
+			}
+
+			bool ok = misc::write_little_endian<std::uint8_t>(file, values.size());
+			if (!ok) {
+				return tl::unexpected(io);
+			}
+
+			for (std::int8_t value : values) {
+				bool ok = misc::write_little_endian<std::uint8_t>(file, value);
+				if (!ok) {
+					return tl::unexpected(io);
+				}
 			}
 		}
 	}

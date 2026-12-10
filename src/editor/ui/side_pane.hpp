@@ -21,8 +21,9 @@ private:
 
 	void toggle_active_editor(ActiveEditor editor);
 
-	ActiveEditor _active_editor = ActiveEditor::none;
+	EnvelopeEditor _waveform;
 
-	EnvelopeEditor _envelope;
+	ActiveEditor _active_editor = ActiveEditor::none;
+	EnvelopeEditor _envelope_editor;
 };
 } // namespace seq::editor::ui

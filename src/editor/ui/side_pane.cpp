@@ -26,6 +26,8 @@ static ResID voice_type_icon(VoiceType type) {
 		return ResID::icon_wave_saw;
 	case VoiceType::triangle:
 		return ResID::icon_wave_tri;
+	case VoiceType::custom_waveform:
+		return ResID::icon_wave_custom;
 	}
 
 	assert(false && "invalid VoiceType encountered");
@@ -280,6 +282,11 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	int voice_button_x = 0;
 	for (VoiceType type : all_voice_types) {
+		if (inner_bounds.x + voice_button_x + button_size_large > inner_bounds.x + inner_bounds.w) {
+			voice_button_x = 0;
+			y += button_size_large + spacing_medium;
+		}
+
 		ID id = UNIQUE_ID;
 		id.discrim = int(type);
 
@@ -324,6 +331,27 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	y += button_size_large + spacing_medium;
 
+	if (channel.voice.type == VoiceType::custom_waveform) {
+		SDL_Rect waveform_envelope_bounds{
+			inner_bounds.x,
+			inner_bounds.y + y,
+			inner_bounds.w,
+			envelope_editor_height,
+		};
+		auto new_waveform = _waveform.show(ctx, waveform_envelope_bounds, channel.voice.custom_waveform, EnvelopeEditor::ValueParams{
+			.min = -100,
+			.max = 100,
+			.default_val = 0,
+		});
+		if (new_waveform.has_value()) {
+			auto new_voice = channel.voice;
+			new_voice.custom_waveform = new_waveform.value();
+			channel.update_voice(&project, std::move(new_voice));
+		}
+
+		y += envelope_editor_height + spacing_small;
+	}
+
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
 		"Volume:",
@@ -359,20 +387,22 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		toggle_active_editor(ActiveEditor::volume_envelope);
 	}
 
-	y += button_size_medium + spacing_small;
+	y += button_size_medium;
 
 	if (_active_editor == ActiveEditor::volume_envelope) {
+		y += spacing_small;
+
 		SDL_Rect volume_envelope_bounds{
 			inner_bounds.x,
 			inner_bounds.y + y,
 			inner_bounds.w,
 			envelope_editor_height,
 		};
-		auto new_envelope = _envelope.show(
+		auto new_envelope = _envelope_editor.show(
 			ctx,
 			volume_envelope_bounds,
 			channel.voice.volume_envelope,
-			EnvelopeEditor::Params{
+			EnvelopeEditor::ValueParams{
 				.min = 0,
 				.max = 100,
 				.default_val = 100,
@@ -381,12 +411,13 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		if (new_envelope.has_value()) {
 			Voice new_voice = channel.voice;
 			new_voice.volume_envelope = new_envelope.value();
-			channel.update_voice(&ctx->prg->active_project(), new_voice);
+			channel.update_voice(&ctx->prg->active_project(), std::move(new_voice));
 		}
 
-		y += volume_envelope_bounds.h + spacing_small;
+		y += volume_envelope_bounds.h;
 	}
-	y += spacing_small;
+
+	y += spacing_medium;
 
 	if (channel.voice.type == VoiceType::pulse) {
 		auto &duty_cycle_envelope = channel.voice.duty_cycle_envelope;
@@ -414,7 +445,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			if (ctx->state->active != duty_cycle_slider_id && duty_cycle != duty_cycle_envelope.values[0]) {
 				Voice new_voice = channel.voice;
 				new_voice.duty_cycle_envelope.values = {std::uint8_t(duty_cycle)};
-				channel.update_voice(&ctx->prg->active_project(), new_voice);
+				channel.update_voice(&ctx->prg->active_project(), std::move(new_voice));
 			}
 		} else {
 			ctx->draw(ctx->make_text(
@@ -439,20 +470,22 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			toggle_active_editor(ActiveEditor::duty_cycle_envelope);
 		}
 
-		y += button_size_medium + spacing_medium;
+		y += button_size_medium;
 
 		if (_active_editor == ActiveEditor::duty_cycle_envelope) {
+			y += spacing_small;
+
 			SDL_Rect duty_cycle_envelope_bounds{
 				inner_bounds.x,
 				inner_bounds.y + y,
 				inner_bounds.w,
 				envelope_editor_height,
 			};
-			auto new_envelope = _envelope.show(
+			auto new_envelope = _envelope_editor.show(
 				ctx,
 				duty_cycle_envelope_bounds,
 				channel.voice.duty_cycle_envelope,
-				EnvelopeEditor::Params{
+				EnvelopeEditor::ValueParams{
 					.min = 1,
 					.max = 50,
 					.default_val = 50,
@@ -464,8 +497,10 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 				channel.update_voice(&ctx->prg->active_project(), new_voice);
 			}
 
-			y += duty_cycle_envelope_bounds.h + spacing_small;
+			y += duty_cycle_envelope_bounds.h;
 		}
+
+		y += spacing_medium;
 	}
 
 	ctx->draw(ctx->make_text(
@@ -513,20 +548,22 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		toggle_active_editor(ActiveEditor::pitch_envelope);
 	}
 
-	y += button_size_medium + spacing_medium;
+	y += button_size_medium;
 
 	if (_active_editor == ActiveEditor::pitch_envelope) {
+		y += spacing_small;
+
 		SDL_Rect pitch_envelope_bounds{
 			inner_bounds.x,
 			inner_bounds.y + y,
 			inner_bounds.w,
 			envelope_editor_height,
 		};
-		auto new_envelope = _envelope.show(
+		auto new_envelope = _envelope_editor.show(
 			ctx,
 			pitch_envelope_bounds,
 			channel.voice.pitch_envelope,
-			EnvelopeEditor::Params{
+			EnvelopeEditor::ValueParams{
 				.min = Voice::min_pitch_shift,
 				.max = Voice::max_pitch_shift,
 				.default_val = 0,
@@ -540,7 +577,8 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 		y += pitch_envelope_bounds.h + spacing_small;
 	}
-	y += spacing_small;
+
+	y += spacing_medium;
 
 	std::string_view delete_text = "Delete Channel";
 	bool delete_pressed = text_button(
