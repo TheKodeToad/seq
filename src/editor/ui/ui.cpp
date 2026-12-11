@@ -426,7 +426,7 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 		center_x - tooltip_width / 2,
 		y,
 		tooltip_width,
-		font_height + spacing_small * 2
+		font_height + spacing_small * 2,
 	};
 	tooltip_bounds.x = std::clamp(
 		tooltip_bounds.x,
@@ -434,13 +434,13 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 		ctx->screen_bounds.x + ctx->screen_bounds.w - tooltip_bounds.w - spacing_small
 	);
 
-	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->theme->button_hover});
+	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->theme->tooltip});
 
 	ctx->draw_on_top(ctx->make_text(
 		ctx->ui_font_normal,
 		text,
-		SDL_Point{int(tooltip_bounds.x + spacing_small), int(tooltip_bounds.y + spacing_small)},
-		ctx->theme->fg
+		SDL_Point{tooltip_bounds.x + spacing_small, tooltip_bounds.y + spacing_small},
+		ctx->theme->tooltip_fg
 	));
 }
 

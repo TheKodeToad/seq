@@ -109,6 +109,8 @@ tl::expected<void, std::string> Theme::parse(std::string_view content) {
 			MAP_COLOR(danger_hover);
 			MAP_COLOR(danger_pressed);
 			MAP_COLOR(danger_disabled);
+			MAP_COLOR(tooltip);
+			MAP_COLOR(tooltip_fg);
 			MAP_COLOR(playhead);
 			MAP_COLOR(piano_key);
 			MAP_COLOR(piano_key_hover);
