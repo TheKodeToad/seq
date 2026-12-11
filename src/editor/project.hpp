@@ -160,6 +160,7 @@ public:
 
 	Voice voice{VoiceType::pulse};
 	bool muted = false;
+	bool ghost_notes = false;
 	ChannelState state;
 
 	void update_voice(Project *project, Voice new_voice);

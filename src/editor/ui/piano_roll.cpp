@@ -797,6 +797,9 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 			if (&other_channel == &channel) {
 				continue;
 			}
+			if (!other_channel.ghost_notes) {
+				continue;
+			}
 
 			ProjectChannel::Column ghost_notes = other_channel.notes_starting_at(col);
 			for (const auto &ghost_note : ghost_notes) {

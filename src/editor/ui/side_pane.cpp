@@ -164,10 +164,11 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			.tint = ctx->theme->fg,
 		});
 
-		int mute_offset = (channel_bounds.h - button_size_medium) / 2;
+		int button_offset = (channel_bounds.h - button_size_medium) / 2;
+
 		SDL_Rect mute_bounds{
-			channel_bounds.x + channel_bounds.w - button_size_medium - mute_offset,
-			channel_bounds.y + mute_offset,
+			channel_bounds.x + channel_bounds.w - button_size_medium - button_offset,
+			channel_bounds.y + button_offset,
 			button_size_medium,
 			button_size_medium,
 		};
@@ -194,6 +195,38 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 				mute_bounds.x + mute_bounds.w / 2,
 				mute_bounds.y + mute_bounds.h + spacing_small,
 				channel.muted ? "Unmute" : "Mute"
+			);
+		}
+
+		SDL_Rect ghost_bounds{
+			channel_bounds.x + channel_bounds.w - button_size_medium - button_offset - button_size_medium - spacing_small,
+			channel_bounds.y + button_offset,
+			button_size_medium,
+			button_size_medium,
+		};
+
+		SDL_Texture *ghost_icon = ctx->prg->texture(
+			channel.ghost_notes
+				? ResID::icon_channel_ghost_notes_on
+				: ResID::icon_channel_ghost_notes_off
+		);
+		ctx->draw(DrawTexture{
+			.texture = ghost_icon,
+			.dst_rect = ghost_bounds,
+		});
+
+		ID ghost_id = UNIQUE_ID;
+		ghost_id.discrim = i;
+		bool ghost_pressed = button(ctx, ghost_id, ghost_bounds);
+		if (ghost_pressed) {
+			channel.ghost_notes = !channel.ghost_notes;
+		}
+		if (should_show_tooltip(*ctx->state, ghost_id)) {
+			tooltip(
+				ctx,
+				ghost_bounds.x + ghost_bounds.w / 2,
+				ghost_bounds.y + ghost_bounds.h + spacing_small,
+				channel.ghost_notes ? "Disable Ghost Notes" : "Enable Ghost Notes"
 			);
 		}
 
@@ -339,10 +372,10 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			envelope_editor_height,
 		};
 		auto new_waveform = _waveform.show(ctx, waveform_envelope_bounds, channel.voice.custom_waveform, EnvelopeEditor::ValueParams{
-			.min = -100,
-			.max = 100,
-			.default_val = 0,
-		});
+															 .min = -100,
+															 .max = 100,
+															 .default_val = 0,
+														 });
 		if (new_waveform.has_value()) {
 			auto new_voice = channel.voice;
 			new_voice.custom_waveform = new_waveform.value();

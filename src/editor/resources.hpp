@@ -7,6 +7,8 @@ enum class ResID {
 	font_ui,
 	icon_channel_muted,
 	icon_channel_unmuted,
+	icon_channel_ghost_notes_off,
+	icon_channel_ghost_notes_on,
 	icon_clock_digits,
 	icon_dropdown,
 	icon_envelope_restart_point,

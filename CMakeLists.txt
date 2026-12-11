@@ -20,6 +20,8 @@ set(EDITOR_RESOURCES
 	font_ui.ttf
 	icon_channel_muted.png
 	icon_channel_unmuted.png
+	icon_channel_ghost_notes_off.png
+	icon_channel_ghost_notes_on.png
 	icon_clock_digits.png
 	icon_dropdown.png
 	icon_envelope_restart_point.png
