@@ -792,6 +792,33 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 			}
 			render_note(ctx, note_bounds, int(note.key), touching_selection || active, left_handle_active, right_handle_active);
 		}
+
+		for (const auto &other_channel : ctx->prg->active_project().channels()) {
+			if (&other_channel == &channel) {
+				continue;
+			}
+
+			ProjectChannel::Column ghost_notes = other_channel.notes_starting_at(col);
+			for (const auto &ghost_note : ghost_notes) {
+				if (ghost_note.duration == 0) {
+					continue;
+				}
+
+				SDL_Rect note_bounds = this->note_bounds(bounds, col, int(ghost_note.key), ghost_note.duration);
+				if (note_bounds.w == 0) {
+					continue;
+				}
+
+				note_bounds.x += 1;
+				note_bounds.y += 1;
+				note_bounds.w -= 1;
+				note_bounds.h -= 1;
+
+				SDL_Color translucent_color = piano_roll_note_color;
+				translucent_color.a /= 2;
+				ctx->draw(DrawFilledRect{note_bounds, translucent_color});
+			}
+		}
 	});
 
 	// selection cursor
