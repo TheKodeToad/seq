@@ -418,6 +418,16 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 }
 
 void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
+	if (!ctx->state->tooltip_shown) {
+		ctx->state->tooltip_shown = true;
+		ctx->state->tooltip_duration += ctx->delta_time;
+	}
+
+	constexpr double open_delay = .1;
+	if (ctx->state->tooltip_duration < open_delay) {
+		return;
+	}
+
 	int font_height = ctx->font_height(ctx->ui_font_normal);
 	int text_width = ctx->text_width(ctx->ui_font_normal, text);
 
@@ -434,13 +444,25 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 		ctx->screen_bounds.x + ctx->screen_bounds.w - tooltip_bounds.w - spacing_small
 	);
 
-	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, ctx->theme->tooltip});
+	constexpr double fade_in_duration = .1;
+	double fade_in_progress = (ctx->state->tooltip_duration - open_delay) / fade_in_duration;
+	if (fade_in_progress > 1.0) {
+		fade_in_progress = 1.0;
+	}
+
+	SDL_Color bg{ctx->theme->tooltip};
+	bg.a = std::uint8_t(bg.a * fade_in_progress);
+
+	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, bg});
+
+	SDL_Color fg{ctx->theme->tooltip_fg};
+	fg.a = std::uint8_t(fg.a * fade_in_progress);
 
 	ctx->draw_on_top(ctx->make_text(
 		ctx->ui_font_normal,
 		text,
 		SDL_Point{tooltip_bounds.x + spacing_small, tooltip_bounds.y + spacing_small},
-		ctx->theme->tooltip_fg
+		fg
 	));
 }
 

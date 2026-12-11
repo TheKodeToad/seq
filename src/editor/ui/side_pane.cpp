@@ -226,7 +226,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 				ctx,
 				ghost_bounds.x + ghost_bounds.w / 2,
 				ghost_bounds.y + ghost_bounds.h + spacing_small,
-				channel.ghost_notes ? "Disable Ghost Notes" : "Enable Ghost Notes"
+				channel.ghost_notes ? "Hide Translucent Notes" : "Show Translucent Notes"
 			);
 		}
 

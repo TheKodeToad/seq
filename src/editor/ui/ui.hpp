@@ -49,6 +49,8 @@ inline const ID ID::null{0, 0};
 struct State {
 	ID hovered{};
 	ID active{};
+	bool tooltip_shown{};
+	double tooltip_duration{};
 	std::function<void(Context *)> modal_dialog;
 	std::function<void(Context *)> modal_overlay;
 };

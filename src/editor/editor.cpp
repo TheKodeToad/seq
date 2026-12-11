@@ -663,6 +663,7 @@ void Program::trigger_export() {
 }
 
 void Program::show_ui(ui::Context *ctx) {
+	_ui_state.tooltip_shown = false;
 	_ui_state.hovered = ui::ID::null;
 
 	ui::show_modals(ctx);
@@ -691,6 +692,11 @@ void Program::show_ui(ui::Context *ctx) {
 
 	if ((_held_buttons & SDL_BUTTON_LEFT) == 0) {
 		_ui_state.active = ui::ID::null;
+	}
+
+	// FIXME: should probably be handled by UI abstraction
+	if (!_ui_state.tooltip_shown) {
+		_ui_state.tooltip_duration = 0;
 	}
 }
 
