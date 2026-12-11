@@ -68,7 +68,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 
 	constexpr int markers_height = button_size_small;
 	SDL_Rect markers_bounds{
-		bounds.x + spacing_small,
+		bounds.x + spacing_small - int(_animated_scroll_x),
 		bounds.y + bounds.h - markers_height,
 		envelope_editor_scale * int(envelope.values.size()),
 		markers_height,
