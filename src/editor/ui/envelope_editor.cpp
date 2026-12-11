@@ -10,8 +10,6 @@
 #include "ui.hpp"
 
 namespace seq::editor::ui {
-#define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
-
 constexpr int envelope_editor_scale = 12;
 
 std::optional<std::vector<int>> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, const std::vector<int> &values, const ValueParams &val_params) {
@@ -77,7 +75,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 	};
 
 	if (!envelope.values.empty()) {
-		ID markers_id = UNIQUE_ID;
+		ID markers_id = ID{std::uintptr_t(this), __LINE__};
 		bool markers_was_active = ctx->state->active == markers_id;
 		SDL_Rect visible_markers_bounds;
 		SDL_GetRectIntersection(&markers_bounds, &bounds, &visible_markers_bounds);
@@ -141,7 +139,7 @@ std::optional<std::vector<int>> EnvelopeEditor::show_values(Context *ctx, SDL_Re
 	int scroll_x = int(_animated_scroll_x);
 	int graph_x = bounds.x + spacing_small - scroll_x;
 
-	ID grip_id = UNIQUE_ID;
+	ID grip_id = ID{std::uintptr_t(this), __LINE__};
 	bool grip_was_active = ctx->state->active == grip_id;
 	std::size_t column_count = grip_was_active
 		? std::size_t(std::max(0, (ctx->mouse_pos.x - graph_x) / envelope_editor_scale))
@@ -160,7 +158,7 @@ std::optional<std::vector<int>> EnvelopeEditor::show_values(Context *ctx, SDL_Re
 		_target_scroll_x = std::min(_target_scroll_x, max_scroll);
 	}
 
-	ID graph_id = UNIQUE_ID;
+	ID graph_id = ID{std::uintptr_t(this), __LINE__};
 	if (ctx->state->active == graph_id && ctx->key_pressed(SDL_SCANCODE_ESCAPE)) {
 		ctx->state->active = ID::null;
 	}
@@ -169,20 +167,18 @@ std::optional<std::vector<int>> EnvelopeEditor::show_values(Context *ctx, SDL_Re
 	bool graph_was_active = ctx->state->active == graph_id;
 	clickable(ctx, graph_id, visible_graph_bounds);
 
-	const auto *display_values = &values;
-
 	if (ctx->state->active == graph_id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_NS_RESIZE);
 		if (!graph_was_active) {
 			_temp_values = values;
 		}
-		display_values = &_temp_values;
-	} else {
-		if (ctx->state->active == ID::null && ctx->state->hovered == graph_id) {
-			ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
-		}
+	} else if (ctx->state->active == ID::null && ctx->state->hovered == graph_id) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
 	}
 
+	const auto *display_values = ctx->state->active == graph_id || graph_was_active
+		? &_temp_values
+		: &values;
 	int values_filler = display_values->empty() ? params.default_val : display_values->back();
 
 	for (std::size_t i = 0; i < column_count; ++i) {
