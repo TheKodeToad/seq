@@ -21,6 +21,7 @@ class ProjectChannel;
 
 struct ProjectProperties {
 	int tempo = 480;
+	int tuning = 440;
 };
 
 // Project represents a project's content as well as the in-editor state.
@@ -76,7 +77,7 @@ public:
 	// redo reapplies the last undone change to the project.
 	void redo();
 
-	const ProjectProperties &props() {
+	const ProjectProperties &props() const {
 		return _props; 
 	}
 

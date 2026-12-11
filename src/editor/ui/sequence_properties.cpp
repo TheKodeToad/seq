@@ -35,12 +35,12 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 		load(ctx);
 	}
 
-	int y = bounds.y;
+	int y = 0;
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,
 		"Sequence Properties",
-		SDL_Point{bounds.x, y},
+		SDL_Point{bounds.x, bounds.y + y},
 		ctx->theme->fg
 	));
 	y += ctx->font_height(ctx->ui_font_large) + spacing_medium;
@@ -48,12 +48,41 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
 		"Tempo:",
-		SDL_Point{bounds.x, y},
+		SDL_Point{bounds.x, bounds.y + y},
 		ctx->theme->fg
 	));
 	y += ctx->font_height(ctx->ui_font_large) + spacing_small;
 
-	_tempo = slider(ctx, UNIQUE_ID, SDL_Rect{bounds.x, y, bounds.w, button_size_medium}, _tempo, 1, 960, 60, " steps per minute");
+	_tempo = slider(
+		ctx,
+		UNIQUE_ID,
+		SDL_Rect{bounds.x, bounds.y + y, bounds.w, button_size_medium},
+		_tempo,
+		1,
+		960,
+		60,
+		" steps per minute"
+	);
+	y += button_size_medium + spacing_medium;
+
+	ctx->draw(ctx->make_text(
+		ctx->ui_font_normal,
+		"Tuning:",
+		SDL_Point{bounds.x, bounds.y + y},
+		ctx->theme->fg
+	));
+	y += ctx->font_height(ctx->ui_font_large) + spacing_small;
+
+	_tuning = slider(
+		ctx,
+		UNIQUE_ID,
+		SDL_Rect{bounds.x, bounds.y + y, bounds.w, button_size_medium},
+		_tuning,
+		300,
+		500,
+		5,
+		"hz"
+	);
 
 	ctx->draw(DrawFilledRect{dialog_bounds, ctx->theme->bg});
 }
@@ -61,12 +90,15 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 void SequencePropertiesEditor::load(Context *ctx) {
 	assert(!_loaded);
 	_loaded = true;
-	_tempo = ctx->prg->active_project().props().tempo;
+	const auto &props = ctx->prg->active_project().props();
+	_tempo = props.tempo;
+	_tuning = props.tuning;
 }
 
 void SequencePropertiesEditor::save(Context *ctx) const {
 	ProjectProperties new_props = ctx->prg->active_project().props();
 	new_props.tempo = _tempo;
+	new_props.tuning = _tuning;
 	ctx->prg->active_project().update_props(std::move(new_props));
 }
 
@@ -86,7 +118,7 @@ bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {
 			done_width,
 			button_size_medium,
 		},
-		"Done",
+		done_text,
 		true,
 		ButtonPalette::transparent(*ctx->theme)
 	);
@@ -108,7 +140,7 @@ bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {
 			cancel_width,
 			button_size_medium,
 		},
-		"Cancel",
+		cancel_text,
 		true,
 		ButtonPalette::transparent(*ctx->theme)
 	);

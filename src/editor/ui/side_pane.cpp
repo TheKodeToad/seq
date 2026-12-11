@@ -97,7 +97,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	if (properties_clicked) {
 		ctx->state->modal_dialog = SequencePropertiesEditor{
 			inner_bounds.x,
-			bounds.y + y + project_label_height
+			inner_bounds.y + y + project_label_height
 		};
 	}
 	if (should_show_tooltip(*ctx->state, properties_id)) {

@@ -22,7 +22,7 @@ std::vector<SampleInt> export_samples(const Project &project, int samples_per_se
 			for (std::size_t channel_idx = 0; channel_idx < project.channels().size(); ++channel_idx) {
 				const ProjectChannel &channel = project.channels()[channel_idx];
 				ChannelState &state = states[channel_idx];
-				SampleInt added = state.next_sample(samples_per_sec, channel.voice);
+				SampleInt added = state.next_sample(samples_per_sec, project.props().tuning, channel.voice);
 				sample = misc::add_saturating(sample, added);
 			}
 			result.push_back(sample);

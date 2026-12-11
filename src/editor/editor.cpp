@@ -173,7 +173,7 @@ void Tab::show_ui(ui::Context *ctx, SDL_Rect bounds) {
 void Tab::fill_sample_buffer(std::span<SampleInt> samples) {
 	for (SampleInt &sample : samples) {
 		for (ProjectChannel &channel : _project.channels()) {
-			SampleInt next = channel.state.next_sample(samples_per_second, channel.voice);
+			SampleInt next = channel.state.next_sample(samples_per_second, _project.props().tuning, channel.voice);
 			if (channel.muted) {
 				continue;
 			}
@@ -748,7 +748,7 @@ void Program::update_sound() {
 		}
 
 		for (int i = 0; i < sample_count; ++i) {
-			SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().active_channel().voice);
+			SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().props().tuning, active_project().active_channel().voice);
 			samples[i] = misc::add_saturating(samples[i], preview_next);
 		}
 

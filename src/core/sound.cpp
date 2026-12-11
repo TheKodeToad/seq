@@ -112,7 +112,7 @@ SampleInt Voice::sample(float phase, int samples_per_sec, int pressed_time) cons
 	assert(false && "invalid VoiceType encountered");
 }
 
-SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
+SampleInt ChannelState::next_sample(int samples_per_sec, int tuning, const Voice &voice) {
 	_dead_phase_count = 0;
 
 	SampleInt result = 0;
@@ -123,7 +123,7 @@ SampleInt ChannelState::next_sample(int samples_per_sec, const Voice &voice) {
 		const Key &key = key_by_index(key_state.key);
 
 		int pressed_time = _sample_counter - key_state.pressed_at;
-		float freq = voice.frequency(440 * key.freq_factor, samples_per_sec, pressed_time);
+		float freq = voice.frequency(float(tuning) * key.freq_factor, samples_per_sec, pressed_time);
 
 		key_state.phase += freq / float(samples_per_sec);
 		key_state.phase = float(std::fmod(key_state.phase, 1));

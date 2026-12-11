@@ -21,5 +21,6 @@ private:
 	int _y;
 	bool _loaded = false;
 	int _tempo = 0;
+	int _tuning = 0;
 };
 }; // namespace seq::editor::ui

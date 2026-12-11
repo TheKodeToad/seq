@@ -60,7 +60,7 @@ struct Voice {
 
 class ChannelState {
 public:
-	SampleInt next_sample(int samples_per_sec, const Voice &voice);
+	SampleInt next_sample(int samples_per_sec, int tuning, const Voice &voice);
 	
 	void press_key(KeyIndex key, int duration);
 
