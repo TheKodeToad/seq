@@ -423,7 +423,7 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 		ctx->state->tooltip_duration += ctx->delta_time;
 	}
 
-	constexpr double open_delay = .1;
+	constexpr double open_delay = .2;
 	if (ctx->state->tooltip_duration < open_delay) {
 		return;
 	}
