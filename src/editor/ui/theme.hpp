@@ -6,6 +6,8 @@
 #include <SDL3/SDL_pixels.h>
 #include <tl/expected.hpp>
 
+#include "src/core/sequence.hpp"
+
 namespace seq::editor::ui {
 struct Theme {
 	std::string name;
@@ -28,11 +30,20 @@ struct Theme {
 	SDL_Color piano_key_hover{};
 	SDL_Color piano_key_sharp{};
 	SDL_Color piano_key_sharp_hover{};
+	SDL_Color piano_roll_note_red{};
+	SDL_Color piano_roll_note_orange{};
+	SDL_Color piano_roll_note_yellow{};
+	SDL_Color piano_roll_note_green{};
+	SDL_Color piano_roll_note_blue{};
+	SDL_Color piano_roll_note_purple{};
+	SDL_Color piano_roll_note_pink{};
 	SDL_Color piano_roll_bg{};
 	SDL_Color piano_roll_grid{};
 	SDL_Color piano_roll_header{};
 	SDL_Color selection{};
 
 	tl::expected<void, std::string> parse(std::string_view content);
+	
+	SDL_Color piano_roll_note(ChannelColor color) const;
 };
 } // namespace seq::editor::ui

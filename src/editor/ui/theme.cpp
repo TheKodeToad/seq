@@ -1,5 +1,6 @@
-#include <cstdint>
+#include <cassert>
 #include <charconv>
+#include <cstdint>
 #include <optional>
 
 #include <fmt/format.h>
@@ -23,13 +24,13 @@ static std::optional<SDL_Color> parse_color(std::string_view val) {
 	if (parse_result.ptr != digits.data() + digits.size()) {
 		return std::nullopt;
 	}
-	
+
 	switch (digits.size()) {
 	case 3: {
 		int r = (hex_value & 0xF00) >> 8;
 		int g = (hex_value & 0x0F0) >> 4;
 		int b = (hex_value & 0x00F) >> 0;
-				
+
 		return SDL_Color{
 			std::uint8_t((r * 16) + r),
 			std::uint8_t((g * 16) + g),
@@ -70,7 +71,7 @@ static std::optional<SDL_Color> parse_color(std::string_view val) {
 		return std::nullopt;
 	}
 }
-	
+
 tl::expected<void, std::string> Theme::parse(std::string_view content) {
 	misc::INIReader reader{content};
 
@@ -82,7 +83,7 @@ tl::expected<void, std::string> Theme::parse(std::string_view content) {
 			}
 			return tl::unexpected(fmt::format("at {}: {}", reader.cursor, misc::INIReader::error_msg(next.error())));
 		}
-		
+
 		auto entry = next.value();
 
 		if (reader.current_section.empty()) {
@@ -94,10 +95,12 @@ tl::expected<void, std::string> Theme::parse(std::string_view content) {
 			if (!color_result.has_value()) {
 				return tl::unexpected(fmt::format("could not parse color for '{}'", entry.key));
 			}
-			
+
 			auto color = color_result.value();
 
-#define MAP_COLOR(x) if (entry.key == #x) (x) = color
+#define MAP_COLOR(x)         \
+	if (entry.key == #x) \
+	(x) = color
 			MAP_COLOR(bg);
 			MAP_COLOR(bg_alt);
 			MAP_COLOR(fg);
@@ -116,6 +119,13 @@ tl::expected<void, std::string> Theme::parse(std::string_view content) {
 			MAP_COLOR(piano_key_hover);
 			MAP_COLOR(piano_key_sharp);
 			MAP_COLOR(piano_key_sharp_hover);
+			MAP_COLOR(piano_roll_note_red);
+			MAP_COLOR(piano_roll_note_orange);
+			MAP_COLOR(piano_roll_note_yellow);
+			MAP_COLOR(piano_roll_note_green);
+			MAP_COLOR(piano_roll_note_blue);
+			MAP_COLOR(piano_roll_note_purple);
+			MAP_COLOR(piano_roll_note_pink);
 			MAP_COLOR(piano_roll_bg);
 			MAP_COLOR(piano_roll_grid);
 			MAP_COLOR(piano_roll_header);
@@ -125,5 +135,26 @@ tl::expected<void, std::string> Theme::parse(std::string_view content) {
 	}
 
 	return {};
+}
+
+SDL_Color Theme::piano_roll_note(ChannelColor color) const {
+	switch (color) {
+	case ChannelColor::blue:
+		return piano_roll_note_blue;
+	case ChannelColor::red:
+		return piano_roll_note_red;
+	case ChannelColor::orange:
+		return piano_roll_note_orange;
+	case ChannelColor::yellow:
+		return piano_roll_note_yellow;
+	case ChannelColor::green:
+		return piano_roll_note_green;
+	case ChannelColor::purple:
+		return piano_roll_note_purple;
+	case ChannelColor::pink:
+		return piano_roll_note_pink;
+	}
+
+	assert(false && "Unexpected ChannelColor");
 }
 } // namespace seq::editor::ui

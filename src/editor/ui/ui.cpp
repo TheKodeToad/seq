@@ -266,7 +266,13 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 		bounds.h - spacing_small * 2,
 	};
 
-	if (ctx->state->active == id) {
+	bool was_active = ctx->state->active == id;
+	int updated_value = current;
+
+	clickable(ctx, id, bounds);
+
+	if (ctx->state->active == id || was_active) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
 		if (ctx->key_pressed(SDL_SCANCODE_ESCAPE)) {
 			ctx->state->active = ID::null;
 		} else {
@@ -274,30 +280,23 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 			relative_mouse = std::clamp(relative_mouse, 0, inner.w - 1);
 			
 			float ratio = float(relative_mouse) / float(inner.w - 1);
-			current = min + int(ratio * float(max - min));
+			updated_value = min + int(ratio * float(max - min));
 		}
-	}
-
-	// HACK: update when we stop being active so that apply on release can be implemented by caller
-	clickable(ctx, id, bounds);
-
-	if (ctx->state->active == id) {
-		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
 	} else if (ctx->state->active == ID::null && ctx->state->hovered == id) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
 
 		if (ctx->mouse_wheel_motion.y > 0) {
-			current += step;
+			updated_value += step;
 		} else if (ctx->mouse_wheel_motion.y < 0) {
-			current -= step;
+			updated_value -= step;
 		}
-		current = std::clamp(current, min, max);
+		updated_value = std::clamp(updated_value, min, max);
 	}
 
 	int font_height = ctx->font_height(ctx->ui_font_normal);
 
-	auto text = std::to_string(current);
-	if (min < 0 && current >= 0) {
+	auto text = std::to_string(updated_value);
+	if (min < 0 && updated_value >= 0) {
 		text.insert(text.begin(), '+');
 	}
 	text += suffix;
@@ -314,7 +313,7 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 		ctx->theme->fg
 	));
 
-	auto fraction = float(current - min) / float(max - min);
+	auto fraction = float(updated_value - min) / float(max - min);
 	SDL_Rect bar{inner.x, inner.y, int(float(inner.w) * fraction), inner.h};
 
 	SDL_Color bar_color = ctx->theme->button_hover;
@@ -331,7 +330,11 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 		.color = ctx->theme->button_disabled,
 	});
 
-	return current;
+	if (ctx->state->active != id) {
+		return updated_value;
+	} else {
+		return current;
+	}
 }
 
 bool should_show_tooltip(const State &state, ID id) {

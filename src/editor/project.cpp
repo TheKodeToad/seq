@@ -129,6 +129,31 @@ struct UpdateNote {
 	}
 };
 
+struct UpdateChannelProps {
+	std::size_t channel_idx;
+	std::optional<ProjectChannelProperties> old_props;
+	std::optional<ProjectChannelProperties> new_props;
+
+	void apply(Project *project) {
+		assert(new_props.has_value() && !old_props.has_value());
+
+		ProjectChannel &channel = project->channels()[channel_idx];
+		old_props = std::move(channel.props_untracked());
+		channel.props_untracked() = std::move(new_props.value());
+		new_props = std::nullopt;
+	}
+
+	void rollback(Project *project) {
+		assert(old_props.has_value() && !new_props.has_value());
+
+		ProjectChannel &channel = project->channels()[channel_idx];
+		new_props = std::move(channel.props_untracked());
+		channel.props_untracked() = std::move(old_props.value());
+		old_props = std::nullopt;
+	}
+};
+
+
 struct UpdateVoice {
 	std::size_t channel_idx;
 	std::optional<Voice> old_voice;
@@ -138,8 +163,8 @@ struct UpdateVoice {
 		assert(new_voice.has_value() && !old_voice.has_value());
 
 		ProjectChannel &channel = project->channels()[channel_idx];
-		old_voice = std::move(channel.voice);
-		channel.voice = std::move(new_voice.value());
+		old_voice = std::move(channel.voice_untracked());
+		channel.voice_untracked() = std::move(new_voice.value());
 		new_voice = std::nullopt;
 	}
 
@@ -147,8 +172,8 @@ struct UpdateVoice {
 		assert(old_voice.has_value() && !new_voice.has_value());
 
 		ProjectChannel &channel = project->channels()[channel_idx];
-		new_voice = std::move(channel.voice);
-		channel.voice = std::move(old_voice.value());
+		new_voice = std::move(channel.voice_untracked());
+		channel.voice_untracked() = std::move(old_voice.value());
 		old_voice = std::nullopt;
 	}
 };
@@ -289,6 +314,7 @@ using AnyAction = std::variant<
 	CreateNote,
 	DeleteNote,
 	UpdateNote,
+	UpdateChannelProps,
 	UpdateVoice,
 	MoveRegion,
 	CloneRegion,
@@ -354,7 +380,7 @@ tl::expected<Project, SequenceReadError> Project::load(std::filesystem::path pat
 	result.set_length_untracked(std::max<std::uint32_t>(1, header.length));
 
 	for (auto &channel : header.channels) {
-		result.create_channel_untracked().voice = std::move(channel.voice);
+		result.create_channel_untracked().voice_untracked() = std::move(channel.voice);
 	}
 
 	std::size_t col = 0;
@@ -444,7 +470,7 @@ tl::expected<void, SequenceWriteError> Project::save() {
 	channels.reserve(_channels.size());
 
 	for (const auto &channel : _channels) {
-		channels.push_back(SequenceHeader::Channel{.voice = {channel.voice}});
+		channels.push_back(SequenceHeader::Channel{.voice = {channel.voice()}});
 	}
 
 	auto write_result = write_sequence_header(
@@ -535,7 +561,7 @@ void Project::redo() {
 
 void Project::update_props(ProjectProperties props) {
 	ProjectProperties old_props = std::move(_props);
-	_props = props;
+	_props = std::move(props);
 	push_action(UpdateProjectProps{
 		.old_props = std::move(old_props),
 		.new_props = std::nullopt,
@@ -658,13 +684,24 @@ ProjectChannel::ProjectChannel(std::size_t length) {
 	_grid.resize(length);
 }
 
+void ProjectChannel::update_props(Project *project, ProjectChannelProperties new_props) {
+	ProjectChannelProperties old_props = std::move(_props);
+	_props = std::move(new_props);
+
+	project->push_action(UpdateChannelProps{
+		.channel_idx = index_within(*project),
+		.old_props = std::move(old_props),
+		.new_props = std::nullopt,
+	});
+}
+
 void ProjectChannel::update_voice(Project *project, Voice new_voice) {
-	Voice old_voice = std::move(voice);
-	voice = new_voice;
+	Voice old_voice = std::move(_voice);
+	_voice = std::move(new_voice);
 
 	project->push_action(UpdateVoice{
 		.channel_idx = index_within(*project),
-		.old_voice = old_voice,
+		.old_voice = std::move(old_voice),
 		.new_voice = std::nullopt,
 	});
 }

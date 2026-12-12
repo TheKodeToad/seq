@@ -153,15 +153,36 @@ private:
 	std::size_t _active_channel_idx = 0;
 };
 
+struct ProjectChannelProperties {
+	ChannelColor color = ChannelColor::blue;
+};
+
 // ProjectChannel represents a channel in a project, as well as the in-editor state.
 class ProjectChannel {
 public:
 	ProjectChannel(std::size_t length);
-
-	Voice voice{VoiceType::pulse};
+	
 	bool muted = false;
 	bool ghost_notes = false;
 	ChannelState state;
+
+	const ProjectChannelProperties &props() const {
+		return _props;
+	}
+
+	ProjectChannelProperties &props_untracked() {
+		return _props;
+	}
+
+	void update_props(Project *project, ProjectChannelProperties new_props);
+
+	const Voice &voice() const {
+		return _voice;
+	}
+
+	Voice &voice_untracked() {
+		return _voice;
+	}
 
 	void update_voice(Project *project, Voice new_voice);
 
@@ -214,11 +235,11 @@ public:
 	};
 
 	Snapshot snapshot() && {
-		return Snapshot{std::move(voice), std::move(_grid)};
+		return Snapshot{std::move(_voice), std::move(_grid)};
 	}
 
 	void restore(Snapshot &&snapshot) {
-		voice = std::move(snapshot.voice);
+		_voice = std::move(snapshot.voice);
 		_grid = std::move(snapshot.grid);
 	}
 
@@ -231,6 +252,8 @@ private:
 
 	void translate_region(SDL_Rect source, SDL_Point target, bool clone);
 
+	Voice _voice{VoiceType::pulse};
+	ProjectChannelProperties _props;
 	std::vector<Column> _grid;
 };
 } // namespace seq::editor

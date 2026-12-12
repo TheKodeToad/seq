@@ -36,6 +36,7 @@ enum class ResID {
 	icon_tab_left,
 	icon_tab_playing,
 	icon_tab_right,
+	icon_tick,
 	icon_undo,
 	icon_wave_pulse,
 	icon_wave_saw,

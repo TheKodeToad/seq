@@ -40,6 +40,27 @@ enum class SequenceWriteError {
 
 std::string_view sequence_write_error_string(SequenceWriteError err);
 
+enum class ChannelColor {
+	red,
+	orange,
+	yellow,
+	green,
+	blue,
+	purple,
+	pink,
+};
+
+static const std::array all_channel_colors{
+	ChannelColor::red,
+	ChannelColor::orange,
+	ChannelColor::yellow,
+	ChannelColor::green,
+	ChannelColor::blue,
+	ChannelColor::purple,
+	ChannelColor::pink,
+
+};
+
 struct SequenceHeader {
 	std::uint16_t version_major;
 
@@ -48,6 +69,7 @@ struct SequenceHeader {
 
 	struct Channel {
 		Voice voice;
+		ChannelColor color{};
 	};
 	std::vector<Channel> channels;
 };
@@ -58,8 +80,8 @@ struct SequenceNote {
 
 	KeyIndex key;
 	Duration duration;
-	
-	bool operator ==(const SequenceNote &) const = default;
+
+	bool operator==(const SequenceNote &) const = default;
 };
 
 struct SequenceEvent {

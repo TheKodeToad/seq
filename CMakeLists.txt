@@ -49,6 +49,7 @@ set(EDITOR_RESOURCES
 	icon_tab_left.png
 	icon_tab_playing.png
 	icon_tab_right.png
+	icon_tick.png
 	icon_undo.png
 	icon_wave_pulse.png
 	icon_wave_saw.png
@@ -88,6 +89,8 @@ add_executable(seq
 	src/editor/resources.hpp
 	src/editor/sdl_util.cpp
 	src/editor/sdl_util.hpp
+	src/editor/ui/channel_properties.cpp
+	src/editor/ui/channel_properties.hpp
 	src/editor/ui/envelope_editor.cpp
 	src/editor/ui/envelope_editor.hpp
 	src/editor/ui/piano_roll.cpp

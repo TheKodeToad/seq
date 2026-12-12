@@ -24,15 +24,25 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 		dialog_bounds.h - spacing_medium * 2,
 	};
 
-	if (buttons(ctx, SDL_Point{bounds.x + bounds.w, bounds.y + bounds.h})) {
-		// FIXME: we need to return right away since this is deleted
-		// probably need a way to queue a modal
+	std::string_view done_text = "Done";
+	int done_width = text_button_width(ctx, done_text);
+
+	bool done_pressed = text_button(
+		ctx,
+		UNIQUE_ID,
+		SDL_Rect{
+			bounds.x + bounds.w - done_width,
+			bounds.y + bounds.h - button_size_medium,
+			done_width,
+			button_size_medium,
+		},
+		done_text,
+		true,
+		ButtonPalette::transparent(*ctx->theme)
+	);
+	if (done_pressed) {
 		ctx->state->modal_dialog = nullptr;
 		return;
-	}
-
-	if (!_loaded) {
-		load(ctx);
 	}
 
 	int y = 0;
@@ -45,6 +55,8 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 	));
 	y += ctx->font_height(ctx->ui_font_large) + spacing_medium;
 
+	const ProjectProperties &props = ctx->prg->active_project().props();
+
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_normal,
 		"Tempo:",
@@ -53,16 +65,21 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 	));
 	y += ctx->font_height(ctx->ui_font_large) + spacing_small;
 
-	_tempo = slider(
+	int tempo = slider(
 		ctx,
 		UNIQUE_ID,
 		SDL_Rect{bounds.x, bounds.y + y, bounds.w, button_size_medium},
-		_tempo,
+		props.tempo,
 		1,
 		960,
 		60,
 		" steps per minute"
 	);
+	if (tempo != props.tempo) {
+		ProjectProperties new_props = props;
+		new_props.tempo = tempo;
+		ctx->prg->active_project().update_props(new_props);
+	}
 	y += button_size_medium + spacing_medium;
 
 	ctx->draw(ctx->make_text(
@@ -73,80 +90,26 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 	));
 	y += ctx->font_height(ctx->ui_font_large) + spacing_small;
 
-	_tuning = slider(
+	int tuning = slider(
 		ctx,
 		UNIQUE_ID,
 		SDL_Rect{bounds.x, bounds.y + y, bounds.w, button_size_medium},
-		_tuning,
+		props.tuning,
 		300,
 		500,
 		5,
 		"hz"
 	);
+	if (tuning != props.tuning) {
+		ProjectProperties new_props = props;
+		new_props.tuning = tuning;
+		ctx->prg->active_project().update_props(new_props);
+	}
 
 	ctx->draw(DrawFilledRect{dialog_bounds, ctx->theme->bg});
 }
 
-void SequencePropertiesEditor::load(Context *ctx) {
-	assert(!_loaded);
-	_loaded = true;
-	const auto &props = ctx->prg->active_project().props();
-	_tempo = props.tempo;
-	_tuning = props.tuning;
-}
-
-void SequencePropertiesEditor::save(Context *ctx) const {
-	ProjectProperties new_props = ctx->prg->active_project().props();
-	new_props.tempo = _tempo;
-	new_props.tuning = _tuning;
-	ctx->prg->active_project().update_props(std::move(new_props));
-}
-
 bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {
-	int x = start.x;
-
-	std::string_view done_text = "Done";
-	int done_width = text_button_width(ctx, done_text);
-	x -= done_width;
-
-	bool done_pressed = text_button(
-		ctx,
-		UNIQUE_ID,
-		SDL_Rect{
-			x,
-			start.y - button_size_medium,
-			done_width,
-			button_size_medium,
-		},
-		done_text,
-		true,
-		ButtonPalette::transparent(*ctx->theme)
-	);
-	if (done_pressed) {
-		save(ctx);
-		return true;
-	}
-
-	std::string_view cancel_text = "Cancel";
-	int cancel_width = text_button_width(ctx, cancel_text);
-	x -= cancel_width + spacing_medium;
-
-	bool cancel_pressed = text_button(
-		ctx,
-		UNIQUE_ID,
-		SDL_Rect{
-			x,
-			start.y - button_size_medium,
-			cancel_width,
-			button_size_medium,
-		},
-		cancel_text,
-		true,
-		ButtonPalette::transparent(*ctx->theme)
-	);
-	if (cancel_pressed) {
-		return true;
-	}
 
 	return false;
 }

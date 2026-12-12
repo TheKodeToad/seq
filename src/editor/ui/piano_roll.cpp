@@ -17,7 +17,6 @@
 namespace seq::editor::ui {
 constexpr int piano_roll_keys_width = 40;
 constexpr int piano_roll_header_height = button_size_small;
-constexpr SDL_Color piano_roll_note_color{80, 80, 255, 255};
 
 static SDL_Rect piano_roll_header_bounds(SDL_Rect bounds) {
 	return SDL_Rect{
@@ -523,16 +522,11 @@ void PianoRoll::render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds
 			&& ctx->mouse_pos.y >= key_rect.y && ctx->mouse_pos.y < key_rect.y + key_rect.h;
 
 		if (channel.state.key_playing(key_idx)) {
-			SDL_Color faded_note_color{
-				piano_roll_note_color.r,
-				piano_roll_note_color.g,
-				piano_roll_note_color.b,
-				std::uint8_t(piano_roll_note_color.a * 0.7),
-			};
-			ctx->draw(DrawFilledRect{
-				key_rect,
-				faded_note_color,
-			});
+			SDL_Color note_color = ctx->theme->piano_roll_note(
+				ctx->prg->active_project().active_channel().props().color
+			);
+			note_color.a = std::uint8_t(note_color.a * 0.7);
+			ctx->draw(DrawFilledRect{key_rect, note_color});
 		}
 
 		SDL_Color key_bg_color;
@@ -817,9 +811,9 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 				note_bounds.w -= 1;
 				note_bounds.h -= 1;
 
-				SDL_Color translucent_color = piano_roll_note_color;
-				translucent_color.a /= 2;
-				ctx->draw(DrawFilledRect{note_bounds, translucent_color});
+				SDL_Color note_color = ctx->theme->piano_roll_note(other_channel.props().color);
+				note_color.a /= 2;
+				ctx->draw(DrawFilledRect{note_bounds, note_color});
 			}
 		}
 	});
@@ -868,7 +862,7 @@ void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active,
 	bounds.w -= 1;
 	bounds.h -= 1;
 
-	constexpr SDL_Color handle_color{50, 50, 255, 255};
+	constexpr SDL_Color handle_color{0, 0, 0, 100};
 	constexpr SDL_Color active_color{255, 255, 255, 255};
 
 	constexpr int handle_padding = 2;
@@ -913,7 +907,11 @@ void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active,
 	if (active) {
 		ctx->draw(DrawStrokedRect{bounds, active_color});
 	}
-	ctx->draw(DrawFilledRect{bounds, piano_roll_note_color});
+
+	SDL_Color note_color = ctx->theme->piano_roll_note(
+		ctx->prg->active_project().active_channel().props().color
+	);
+	ctx->draw(DrawFilledRect{bounds, note_color});
 }
 
 SDL_Rect PianoRoll::note_bounds(SDL_Rect grid_bounds, int col, int row, int width) const {
