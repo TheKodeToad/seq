@@ -786,7 +786,10 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 			}
 			render_note(ctx, note_bounds, int(note.key), touching_selection || active, left_handle_active, right_handle_active);
 		}
+	});
 
+	// ghost notes
+	for_each_note_col(bounds, ctx->prg->active_project().length(), [&](int col) {
 		for (const auto &other_channel : ctx->prg->active_project().channels()) {
 			if (&other_channel == &channel) {
 				continue;
