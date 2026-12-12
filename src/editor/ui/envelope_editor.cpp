@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 
 #include <SDL3/SDL.h>
 
@@ -16,8 +17,6 @@ std::optional<std::vector<int>> EnvelopeEditor::show(Context *ctx, SDL_Rect boun
 	ctx->push_clip(bounds);
 	misc::ScopeGuard pop_clip{[&] { ctx->pop_clip(); }};
 
-	update_scroll(ctx, bounds);
-
 	SDL_Rect values_bounds{
 		bounds.x + spacing_small,
 		bounds.y + spacing_small,
@@ -32,14 +31,14 @@ std::optional<std::vector<int>> EnvelopeEditor::show(Context *ctx, SDL_Rect boun
 		.color = ctx->theme->button_disabled,
 	});
 
+	update_scroll(ctx, bounds);
+
 	return new_values;
 }
 
 std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, const Envelope &envelope, const ValueParams &val_params) {
 	ctx->push_clip(bounds);
 	misc::ScopeGuard pop_clip{[&] { ctx->pop_clip(); }};
-
-	update_scroll(ctx, bounds);
 
 	std::optional<Envelope> result;
 
@@ -68,7 +67,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 
 	constexpr int markers_height = button_size_small;
 	SDL_Rect markers_bounds{
-		bounds.x + spacing_small - int(_animated_scroll_x),
+		bounds.x + spacing_small - int(std::round(_animated_scroll_x)),
 		bounds.y + bounds.h - markers_height,
 		envelope_editor_scale * int(envelope.values.size()),
 		markers_height,
@@ -121,6 +120,8 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 		.color = ctx->theme->button_disabled,
 	});
 
+	update_scroll(ctx, bounds);
+
 	return result;
 }
 
@@ -136,7 +137,7 @@ void EnvelopeEditor::update_scroll(Context *ctx, SDL_Rect bounds) {
 std::optional<std::vector<int>> EnvelopeEditor::show_values(Context *ctx, SDL_Rect bounds, const std::vector<int> &values, const ValueParams &params) {
 	constexpr int grip_size = button_size_small;
 
-	int scroll_x = int(_animated_scroll_x);
+	auto scroll_x = int(std::round(_animated_scroll_x));
 	int graph_x = bounds.x + spacing_small - scroll_x;
 
 	ID grip_id = ID{std::uintptr_t(this), __LINE__};

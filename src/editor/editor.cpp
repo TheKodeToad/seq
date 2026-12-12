@@ -675,7 +675,7 @@ void Program::show_ui(ui::Context *ctx) {
 	if (int(_ui_tab_offset) > 0) {
 		SDL_Rect tab_strip_bounds{
 			0,
-			-ui::button_size_large + int(_ui_tab_offset),
+			-ui::button_size_large + int(std::round(_ui_tab_offset)),
 			ctx->screen_bounds.w,
 			ui::button_size_large,
 		};
@@ -684,9 +684,9 @@ void Program::show_ui(ui::Context *ctx) {
 
 	SDL_Rect tab_bounds{
 		0,
-		int(_ui_tab_offset),
+		int(std::round(_ui_tab_offset)),
 		ctx->screen_bounds.w,
-		ctx->screen_bounds.h - int(_ui_tab_offset),
+		ctx->screen_bounds.h - int(std::round(_ui_tab_offset)),
 	};
 	active_tab().show_ui(ctx, tab_bounds);
 
