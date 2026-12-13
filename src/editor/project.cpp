@@ -620,7 +620,19 @@ ProjectChannel &Project::create_channel() {
 }
 
 ProjectChannel &Project::create_channel_untracked() {
-	return _channels.emplace_back(_length);
+	ProjectChannel &result = _channels.emplace_back(_length);
+
+	ChannelColor color{};
+	if (_channels.size() > 1) {
+		ProjectChannel &last_channel = _channels[_channels.size() - 2];
+		auto new_color = ChannelColor(int(last_channel.props().color) + 1);
+		if (misc::contains(all_channel_colors, new_color)) {
+			color = new_color;
+		}
+	}
+	result.props_untracked().color = color;
+
+	return result;
 }
 
 ProjectChannel &Project::active_channel() {

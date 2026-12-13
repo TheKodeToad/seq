@@ -154,7 +154,7 @@ private:
 };
 
 struct ProjectChannelProperties {
-	ChannelColor color = ChannelColor::blue;
+	ChannelColor color{};
 };
 
 // ProjectChannel represents a channel in a project, as well as the in-editor state.

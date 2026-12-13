@@ -12,13 +12,13 @@ namespace seq {
 std::string_view voice_type_name(VoiceType type) {
 	switch (type) {
 	case VoiceType::sine:
-		return "Sine";
+		return "Sine Wave";
 	case VoiceType::pulse:
-		return "Pulse";
+		return "Pulse Wave";
 	case VoiceType::sawtooth:
-		return "Sawtooth";
+		return "Sawtooth Wave";
 	case VoiceType::triangle:
-		return "Triangle";
+		return "Triangle Wave";
 	case VoiceType::custom_waveform:
 		return "Custom Waveform";
 	}
