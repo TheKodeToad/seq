@@ -108,9 +108,4 @@ void SequencePropertiesEditor::operator()(Context *ctx) {
 
 	ctx->draw(DrawFilledRect{dialog_bounds, ctx->theme->bg});
 }
-
-bool SequencePropertiesEditor::buttons(Context *ctx, SDL_Point start) {
-
-	return false;
-}
 }; // namespace seq::editor::ui

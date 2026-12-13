@@ -11,8 +11,6 @@ public:
 	
 	void operator()(Context *ctx);
 private:
-	bool buttons(Context *ctx, SDL_Point start);
-
 	int _x;
 	int _y;
 };
