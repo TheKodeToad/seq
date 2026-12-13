@@ -233,6 +233,8 @@ int text_button_width(Context *ctx, std::string_view text);
 // slider shows a slider using the provided parameters, and returns the new value when it has been changed by the user.
 int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, int step, std::string_view suffix = {});
 
+bool checkbox(Context *ctx, ID id, int x, int y, bool value, std::string_view text);
+
 bool should_show_tooltip(const State &state, ID id);
 
 void tooltip(Context *ctx, int center_x, int y, std::string_view text);

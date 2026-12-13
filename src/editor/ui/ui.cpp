@@ -278,7 +278,7 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 		} else {
 			int relative_mouse = ctx->mouse_pos.x - inner.x;
 			relative_mouse = std::clamp(relative_mouse, 0, inner.w - 1);
-			
+
 			float ratio = float(relative_mouse) / float(inner.w - 1);
 			updated_value = min + int(ratio * float(max - min));
 		}
@@ -337,9 +337,115 @@ int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, 
 	}
 }
 
+bool checkbox(Context *ctx, ID id, int x, int y, bool value, std::string_view text) {
+	int text_height = ctx->font_height(ctx->ui_font_normal);
+	constexpr int checkbox_size = button_size_small;
+
+	SDL_Rect bounds{
+		x,
+		y,
+		checkbox_size + spacing_small + ctx->text_width(ctx->ui_font_normal, text),
+		std::max(text_height, checkbox_size),
+	};
+
+	bool clicked = clickable(ctx, id, bounds);
+	if (clicked) {
+		value = !value;
+	}
+
+	if (ctx->state->active == id || ctx->state->hovered == id) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+	}
+
+	SDL_Rect tick_bounds{
+		bounds.x,
+		bounds.y + (bounds.h - checkbox_size) / 2,
+		checkbox_size,
+		checkbox_size,
+	};
+
+	if (value) {
+		ctx->draw(DrawTexture{
+			.texture = ctx->prg->texture(ResID::icon_tick),
+			.dst_rect = tick_bounds,
+			.tint = ctx->theme->fg,
+		});
+	}
+
+	auto palette = ButtonPalette::transparent(*ctx->theme);
+	SDL_Color tick_bg = palette.normal;
+	if (ctx->state->active == id) {
+		tick_bg = palette.pressed;
+	} else if (ctx->state->hovered == id) {
+		tick_bg = palette.hover;
+	}
+	ctx->draw(DrawFilledRect{tick_bounds, tick_bg});
+
+	ctx->draw(ctx->make_text(
+		ctx->ui_font_normal,
+		text,
+		SDL_Point{
+			bounds.x + checkbox_size + spacing_small,
+			bounds.y + (bounds.h - text_height) / 2,
+		},
+		ctx->theme->fg
+	));
+
+	return value;
+}
+
 bool should_show_tooltip(const State &state, ID id) {
 	return state.active == id
 		|| (state.active == ID::null && state.hovered == id);
+}
+
+void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
+	if (!ctx->state->tooltip_shown) {
+		ctx->state->tooltip_shown = true;
+		ctx->state->tooltip_duration += ctx->delta_time;
+	}
+
+	constexpr double open_delay = .2;
+	if (ctx->state->tooltip_duration < open_delay) {
+		return;
+	}
+
+	int font_height = ctx->font_height(ctx->ui_font_normal);
+	int text_width = ctx->text_width(ctx->ui_font_normal, text);
+
+	int tooltip_width = text_width + spacing_small * 2;
+	SDL_Rect tooltip_bounds{
+		center_x - tooltip_width / 2,
+		y,
+		tooltip_width,
+		font_height + spacing_small * 2,
+	};
+	tooltip_bounds.x = std::clamp(
+		tooltip_bounds.x,
+		ctx->screen_bounds.x + spacing_small,
+		ctx->screen_bounds.x + ctx->screen_bounds.w - tooltip_bounds.w - spacing_small
+	);
+
+	constexpr double fade_in_duration = .1;
+	double fade_in_progress = (ctx->state->tooltip_duration - open_delay) / fade_in_duration;
+	if (fade_in_progress > 1.0) {
+		fade_in_progress = 1.0;
+	}
+
+	SDL_Color bg{ctx->theme->tooltip};
+	bg.a = std::uint8_t(bg.a * fade_in_progress);
+
+	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, bg});
+
+	SDL_Color fg{ctx->theme->tooltip_fg};
+	fg.a = std::uint8_t(fg.a * fade_in_progress);
+
+	ctx->draw_on_top(ctx->make_text(
+		ctx->ui_font_normal,
+		text,
+		SDL_Point{tooltip_bounds.x + spacing_small, tooltip_bounds.y + spacing_small},
+		fg
+	));
 }
 
 std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view title, std::string_view description, std::vector<std::string_view> buttons, SDL_Texture *icon) {
@@ -420,58 +526,9 @@ std::size_t message_box(Context *ctx, ID id, SDL_Rect bounds, std::string_view t
 	return selected_button;
 }
 
-void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
-	if (!ctx->state->tooltip_shown) {
-		ctx->state->tooltip_shown = true;
-		ctx->state->tooltip_duration += ctx->delta_time;
-	}
-
-	constexpr double open_delay = .2;
-	if (ctx->state->tooltip_duration < open_delay) {
-		return;
-	}
-
-	int font_height = ctx->font_height(ctx->ui_font_normal);
-	int text_width = ctx->text_width(ctx->ui_font_normal, text);
-
-	int tooltip_width = text_width + spacing_small * 2;
-	SDL_Rect tooltip_bounds{
-		center_x - tooltip_width / 2,
-		y,
-		tooltip_width,
-		font_height + spacing_small * 2,
-	};
-	tooltip_bounds.x = std::clamp(
-		tooltip_bounds.x,
-		ctx->screen_bounds.x + spacing_small,
-		ctx->screen_bounds.x + ctx->screen_bounds.w - tooltip_bounds.w - spacing_small
-	);
-
-	constexpr double fade_in_duration = .1;
-	double fade_in_progress = (ctx->state->tooltip_duration - open_delay) / fade_in_duration;
-	if (fade_in_progress > 1.0) {
-		fade_in_progress = 1.0;
-	}
-
-	SDL_Color bg{ctx->theme->tooltip};
-	bg.a = std::uint8_t(bg.a * fade_in_progress);
-
-	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, bg});
-
-	SDL_Color fg{ctx->theme->tooltip_fg};
-	fg.a = std::uint8_t(fg.a * fade_in_progress);
-
-	ctx->draw_on_top(ctx->make_text(
-		ctx->ui_font_normal,
-		text,
-		SDL_Point{tooltip_bounds.x + spacing_small, tooltip_bounds.y + spacing_small},
-		fg
-	));
-}
-
 double step_anim(double current, double target, double delta) {
-       // https://stackoverflow.com/a/2666355
-       double factor = std::pow(.75, delta * 60);
-       return ((current - target) * factor) + target;
+	// https://stackoverflow.com/a/2666355
+	double factor = std::pow(.75, delta * 60);
+	return ((current - target) * factor) + target;
 }
 } // namespace seq::editor::ui

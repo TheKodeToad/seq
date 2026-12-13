@@ -394,7 +394,22 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			channel.update_voice(&project, std::move(new_voice));
 		}
 
-		y += envelope_editor_height + spacing_small;
+		y += envelope_editor_height + spacing_medium;
+
+		bool interpolated = checkbox(
+			ctx,
+			UNIQUE_ID,
+			inner_bounds.x,
+			inner_bounds.y + y,
+			channel.voice().interpolated,
+			"Use interpolated waveform"
+		);
+		if (interpolated != channel.voice().interpolated) {
+			auto new_voice = channel.voice();
+			new_voice.interpolated = interpolated;
+			channel.update_voice(&project, std::move(new_voice));
+		}
+		y += button_size_medium + spacing_medium;
 	}
 
 	ctx->draw(ctx->make_text(

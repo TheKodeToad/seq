@@ -100,7 +100,7 @@ SampleInt Voice::sample(float phase, int samples_per_sec, int pressed_time) cons
 		float sample_pos = float(custom_waveform.size()) * phase;
 		auto sample_pos_between = float(std::fmod(sample_pos, 1.0));
 		auto sample = float(custom_waveform[int(sample_pos) % custom_waveform.size()]);
-		if (sample_pos_between != 0.0) {
+		if (interpolated && sample_pos_between != 0.0) {
 			auto sample_next = float(custom_waveform[int(sample_pos + 1) % custom_waveform.size()]);
 			sample = sample + ((sample_next - sample) * sample_pos_between);
 		}

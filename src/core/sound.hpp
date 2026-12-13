@@ -52,6 +52,7 @@ struct Voice {
 	std::int8_t pitch_shift = 0;
 	Envelope pitch_envelope{};
 	std::vector<int> custom_waveform{};
+	bool interpolated = true;
 
 	float frequency(float base, int samples_per_sec, int pressed_time) const;
 
