@@ -282,7 +282,8 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		ButtonPalette::transparent(*ctx->theme)
 	);
 	if (add_channel_pressed) {
-		project.create_channel();
+		ProjectChannel &channel = project.create_channel();
+		channel.ghost_notes = ctx->prg->config().channel_ghost_notes_default;
 		project.set_active_channel(project.channels().size() - 1);
 	}
 

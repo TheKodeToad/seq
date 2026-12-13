@@ -35,6 +35,7 @@ set(EDITOR_RESOURCES
 	icon_pause.png
 	icon_play.png
 	icon_playhead_stem.png
+	icon_preferences.png
 	icon_properties.png
 	icon_redo.png
 	icon_resize_horizontal.png
@@ -93,6 +94,8 @@ add_executable(seq
 	src/editor/ui/envelope_editor.hpp
 	src/editor/ui/piano_roll.cpp
 	src/editor/ui/piano_roll.hpp
+	src/editor/ui/preferences.cpp
+	src/editor/ui/preferences.hpp
 	src/editor/ui/sequence_properties.cpp
 	src/editor/ui/sequence_properties.hpp
 	src/editor/ui/side_pane.cpp

@@ -9,6 +9,7 @@
 #include <fmt/format.h>
 
 #include "../editor.hpp"
+#include "preferences.hpp"
 #include "src/platform/platform.hpp"
 #include "theme.hpp"
 #include "toolbar.hpp"
@@ -374,6 +375,18 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 	toolbar_clock(ctx, &layout);
 
 	toolbar_waveform(ctx, &layout, _sample_scope);
+
+	toolbar_separator(ctx, &layout);
+
+	bool preferences_pressed = toolbar_button(
+		ctx, &layout,
+		UNIQUE_ID,
+		ResID::icon_preferences,
+		"Preferences"
+	);
+	if (preferences_pressed) {
+		ctx->state->modal_dialog = preferences;
+	}
 
 	ctx->draw(DrawFilledRect{
 		layout.bounds,

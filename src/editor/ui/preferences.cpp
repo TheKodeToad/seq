@@ -1,0 +1,76 @@
+#include <SDL3/SDL.h>
+
+#include "../editor.hpp"
+#include "preferences.hpp"
+#include "theme.hpp"
+#include "ui.hpp"
+
+namespace seq::editor::ui {
+#define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
+
+void preferences(Context *ctx) {
+	constexpr int dialog_width = 400;
+	constexpr int dialog_height = 200;
+
+	SDL_Rect dialog_bounds{
+		(ctx->screen_bounds.w - dialog_width) / 2,
+		(ctx->screen_bounds.h - dialog_height) / 2,
+		dialog_width,
+		dialog_height,
+	};
+
+	SDL_Rect bounds{
+		dialog_bounds.x + spacing_medium,
+		dialog_bounds.y + spacing_medium,
+		dialog_bounds.w - spacing_medium * 2,
+		dialog_bounds.h - spacing_medium * 2,
+	};
+
+	std::string_view done_text = "Done";
+	int done_width = text_button_width(ctx, done_text);
+
+	bool done_pressed = text_button(
+		ctx,
+		UNIQUE_ID,
+		SDL_Rect{
+			bounds.x + bounds.w - done_width,
+			bounds.y + bounds.h - button_size_medium,
+			done_width,
+			button_size_medium,
+		},
+		done_text,
+		true,
+		ButtonPalette::transparent(*ctx->theme)
+	);
+	if (done_pressed) {
+		ctx->state->modal_dialog = nullptr;
+		return;
+	}
+
+	int y = 0;
+
+	ctx->draw(ctx->make_text(
+		ctx->ui_font_large,
+		"Preferences",
+		SDL_Point{bounds.x, bounds.y + y},
+		ctx->theme->fg
+	));
+	y += ctx->font_height(ctx->ui_font_large) + spacing_medium;
+
+	const auto &conf = ctx->prg->config();
+
+	bool channel_ghost_default = checkbox(
+		ctx,
+		UNIQUE_ID,
+		bounds.x,
+		bounds.y + y,
+		conf.channel_ghost_notes_default,
+		"Show translucent notes for all channels by default"
+	);
+	if (channel_ghost_default != conf.channel_ghost_notes_default) {
+		ctx->prg->update_config().channel_ghost_notes_default = channel_ghost_default;
+	}
+
+	ctx->draw(DrawFilledRect{dialog_bounds, ctx->theme->bg});
+}
+} // namespace seq::editor::ui

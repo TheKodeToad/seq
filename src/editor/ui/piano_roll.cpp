@@ -429,7 +429,7 @@ void PianoRoll::commit_floating_note(Context *ctx) {
 
 		SequenceNote note{
 			.key = KeyIndex(_floating_note_row),
-			.duration = SequenceNote::Duration(abs_floating_note_extent + 1)
+			.duration = SequenceNote::Duration(abs_floating_note_extent + 1),
 		};
 
 		ProjectChannel &channel = ctx->prg->active_project().active_channel();
@@ -816,7 +816,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 				note_bounds.h -= 1;
 
 				SDL_Color note_color = ctx->theme->piano_roll_note(other_channel.props().color);
-				note_color.a /= 2;
+				note_color.a = std::uint8_t(note_color.a * 0.3);
 				ctx->draw(DrawFilledRect{note_bounds, note_color});
 			}
 		}

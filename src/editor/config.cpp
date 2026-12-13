@@ -1,4 +1,4 @@
- #include <algorithm>
+#include <algorithm>
 #include <charconv>
 #include <fstream>
 #include <sstream>
@@ -83,6 +83,10 @@ tl::expected<Config, std::string> Config::load(const std::filesystem::path &path
 			if (idx >= 0 && idx < int(result.recent_files.size())) {
 				result.recent_files[idx] = entry.value;
 			}
+		} else if (reader.current_section == "preferences") {
+			if (entry.key == "channel_ghost_notes_default") {
+				result.channel_ghost_notes_default = parse<bool>(entry.value);
+			}
 		}
 	}
 
@@ -112,6 +116,8 @@ bool Config::save(const std::filesystem::path &path) const {
 			}
 		}
 	}
+	stream << "[preferences]\n";
+	stream << "channel_ghost_notes_default=" << (channel_ghost_notes_default ? "true" : "false") << '\n';
 	return stream.good();
 }
 } // namespace seq::editor

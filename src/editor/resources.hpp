@@ -22,6 +22,7 @@ enum class ResID {
 	icon_pause,
 	icon_play,
 	icon_playhead_stem,
+	icon_preferences,
 	icon_properties,
 	icon_redo,
 	icon_resize_horizontal,

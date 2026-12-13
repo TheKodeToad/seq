@@ -202,6 +202,10 @@ struct Program::Impl {
 			return;
 		}
 
+		for (ProjectChannel &channel : result->channels()) {
+			channel.ghost_notes = config.channel_ghost_notes_default;
+		}
+
 		update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
 
 		if (active_tab().project().pristine()) {
@@ -289,8 +293,6 @@ struct Program::Impl {
 
 	static tl::expected<Impl, std::string> init() {
 		Impl result;
-
-		result.tabs.emplace_back();
 
 		auto config_base = seq::platform::config_base();
 		if (!config_base.has_value()) {
@@ -385,6 +387,11 @@ struct Program::Impl {
 			SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 
 			result.textures[i].reset(texture);
+		}
+
+		Tab &initial_tab = result.tabs.emplace_back();
+		for (ProjectChannel &channel : initial_tab.project().channels()) {
+			channel.ghost_notes = result.config.channel_ghost_notes_default;
 		}
 
 		result.update_title();
@@ -541,7 +548,10 @@ struct Program::Impl {
 
 		if (queued_new_tabs > 0) {
 			while (queued_new_tabs > 0) {
-				tabs.emplace_back();
+				Tab &tab = tabs.emplace_back();
+				for (ProjectChannel &channel : tab.project().channels()) {
+					channel.ghost_notes = config.channel_ghost_notes_default;
+				}
 				--queued_new_tabs;
 			}
 			active_tab_index = tabs.size() - 1;
