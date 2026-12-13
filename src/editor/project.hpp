@@ -78,11 +78,11 @@ public:
 	void redo();
 
 	const ProjectProperties &props() const {
-		return _props; 
+		return _props;
 	}
 
 	ProjectProperties &props_untracked() {
-		return _props; 
+		return _props;
 	}
 
 	void update_props(ProjectProperties props);
@@ -95,7 +95,7 @@ public:
 		return 60'000 / _props.tempo;
 	}
 
-	std::size_t length() const { 
+	std::size_t length() const {
 		return _length;
 	}
 
@@ -161,7 +161,7 @@ struct ProjectChannelProperties {
 class ProjectChannel {
 public:
 	ProjectChannel(std::size_t length);
-	
+
 	bool muted = false;
 	bool ghost_notes = false;
 	ChannelState state;
@@ -231,15 +231,22 @@ public:
 
 	struct Snapshot {
 		Voice voice;
+		ProjectChannelProperties props;
 		std::vector<Column> grid;
 	};
 
 	Snapshot snapshot() && {
-		return Snapshot{std::move(_voice), std::move(_grid)};
+		return Snapshot{
+			std::move(_voice),
+			std::move(_props),
+			std::move(_grid),
+		};
 	}
 
+	// NOLINTNEXTLINE cppcoreguidelines-rvalue-reference-param-not-moved
 	void restore(Snapshot &&snapshot) {
 		_voice = std::move(snapshot.voice);
+		_props = std::move(snapshot.props);
 		_grid = std::move(snapshot.grid);
 	}
 
