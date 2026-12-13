@@ -125,6 +125,10 @@ SampleInt ChannelState::next_sample(int samples_per_sec, int tuning, const Voice
 		int pressed_time = _sample_counter - key_state.pressed_at;
 		float freq = voice.frequency(float(tuning) * key.freq_factor, samples_per_sec, pressed_time);
 
+		if (freq <= 0) {
+			continue;
+		}
+
 		key_state.phase += freq / float(samples_per_sec);
 		key_state.phase = float(std::fmod(key_state.phase, 1));
 
