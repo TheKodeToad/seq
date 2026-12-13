@@ -1,10 +1,16 @@
 #include <algorithm>
+#include <bitset>
 #include <cassert>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
+#include <mutex>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -16,61 +22,16 @@
 #include "editor.hpp"
 #include "export.hpp"
 #include "resources.hpp"
+#include "sdl_util.hpp"
 #include "src/misc/misc.hpp"
 #include "src/platform/platform.hpp"
+#include "ui/theme.hpp"
 #include "ui/toolbar.hpp"
 #include "ui/ui.hpp"
 
 namespace seq::editor {
 constexpr int samples_per_second = 44'100;
 constexpr int buffer_size = samples_per_second / 10;
-
-static void report_internal_error(std::string_view message) {
-	std::string formatted_msg = fmt::format("An internal error occured:\n{}", message);
-	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Oh Dear", formatted_msg.c_str(), nullptr);
-}
-
-static tl::expected<int, std::string> exec(int argc, char **argv) {
-	bool ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO);
-	if (!ok) {
-		return tl::unexpected(fmt::format("SDL_Init failed: {}", SDL_GetError()));
-	}
-	misc::ScopeGuard auto_sdl_quit{SDL_Quit};
-
-	ok = TTF_Init();
-	if (!ok) {
-		return tl::unexpected(fmt::format("TTF_Init failed: {}", SDL_GetError()));
-	}
-	misc::ScopeGuard auto_ttf_quit{TTF_Quit};
-
-	auto prg_result = Program::init();
-	if (!prg_result.has_value()) {
-		return tl::unexpected(fmt::format("Program::init failed: {}", prg_result.error()));
-	}
-
-	return prg_result.value().exec(argc, argv);
-}
-
-constexpr const char *program_name = "seq";
-constexpr const char *program_id = "io.toadlabs.seq";
-
-static int main_impl(int argc, char **argv) {
-	SDL_SetAppMetadata(program_name, "N/A", program_id);
-
-#ifndef NDEBUG
-	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
-#endif
-	SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
-
-	auto result = exec(argc, argv);
-	if (!result.has_value()) {
-		report_internal_error(result.error());
-		fmt::println("{}", result.error());
-		return EXIT_FAILURE;
-	}
-
-	return result.value();
-}
 
 static void play_notes_at_playhead(Tab *tab) {
 	if (std::size_t(tab->playhead()) >= tab->project().length()) {
@@ -187,579 +148,964 @@ void Tab::fill_sample_buffer(std::span<SampleInt> samples) {
 	_toolbar.consume_samples(samples);
 }
 
-tl::expected<Program, std::string> Program::init() {
-	Program result;
+struct Program::Impl {
+	// public interface
 
-	result._tabs.emplace_back();
-
-	auto config_base = seq::platform::config_base();
-	if (!config_base.has_value()) {
-		return tl::unexpected(fmt::format("could not find application data folder"));
+	Config &update_config() {
+		config_dirty = true;
+		last_config_change = SDL_GetTicks();
+		return config;
 	}
 
-	std::filesystem::path app_data_dir = config_base.value() / program_name;
-
-	result._config_path = app_data_dir / "config.ini";
-
-	auto config = Config::load(result._config_path);
-	if (!config.has_value()) {
-		return tl::unexpected(fmt::format("failed to load config: {}", config.error()));
-	}
-	result._config = std::move(config.value());
-
-	auto dark_theme = ResData::get(ResID::theme_dark);
-	auto dark_theme_result = result._theme.parse(dark_theme.content);
-	if (!dark_theme_result.has_value()) {
-		return tl::unexpected(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
+	SDL_Texture *texture(ResID res) const {
+		assert(std::size_t(res) < textures.size());
+		SDL_Texture *result = textures[std::size_t(res)].get();
+		assert(result != nullptr);
+		return result;
 	}
 
-	for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i) {
-		SDL_Cursor *cursor = SDL_CreateSystemCursor(SDL_SystemCursor(i));
-		if (cursor == nullptr) {
-			return tl::unexpected(fmt::format("failed to load system cursor {}: {}", i, SDL_GetError()));
+	Tab &active_tab() {
+		return tabs[active_tab_index];
+	}
+
+	void set_active_tab(std::size_t idx) {
+		assert(idx < tabs.size());
+		active_tab_index = idx;
+	}
+
+	Project &active_project() {
+		return active_tab().project();
+	}
+
+	void open_project(std::filesystem::path file_path) {
+		auto result = Project::load(std::move(file_path));
+		if (!result.has_value()) {
+			ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
+				SDL_Rect outer_bounds = ctx->screen_bounds;
+				constexpr int message_width = 400;
+				constexpr int message_height = 100;
+				SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
+
+				std::size_t button = ui::message_box(
+					ctx,
+					UNIQUE_SEQ_EDITOR_UI_ID,
+					bounds,
+					"Loading Failed",
+					fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
+					{"OK"},
+					ctx->prg->texture(ResID::icon_message_box_error)
+				);
+				if (button != 0) {
+					ctx->state->modal_dialog = nullptr;
+				}
+			};
+			return;
 		}
 
-		result._system_cursors[i].reset(cursor);
+		update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
+
+		if (active_tab().project().pristine()) {
+			active_tab().project() = std::move(result.value());
+		} else {
+			active_tab_index = tabs.size();
+			tabs.emplace_back().project() = std::move(result.value());
+		}
 	}
 
-	SDL_Window *window = nullptr;
-	SDL_Renderer *renderer = nullptr;
-
-	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-	if (result._config.window_maximized) {
-		flags |= SDL_WINDOW_MAXIMIZED;
+	void trigger_open() {
+		static const auto filters = std::to_array<SDL_DialogFileFilter>({
+			{"seq Sequence File", "seq"},
+			{"All Files", "*"},
+		});
+		show_file_picker(FilePickerAction::open_project, filters, false, config.last_project_dir);
 	}
 
-	bool ok = SDL_CreateWindowAndRenderer(
-		"seq",
-		result._config.window_width,
-		result._config.window_height,
-		flags,
-		&window,
-		&renderer
-	);
-	if (!ok) {
-		return tl::unexpected(fmt::format("failed to create window: {}", SDL_GetError()));
+	void trigger_save() {
+		if (active_project().path().empty()) {
+			trigger_save_as();
+		} else {
+			handle_save();
+		}
 	}
 
-	result._window.reset(window);
-	result._renderer.reset(renderer);
-
-	SDL_SetRenderVSync(renderer, 1);
-
-	TTF_TextEngine *text_engine = TTF_CreateRendererTextEngine(renderer);
-	if (text_engine == nullptr) {
-		return tl::unexpected(fmt::format("failed to create text engine: {}", SDL_GetError()));
-	}
-	result._text_engine.reset(text_engine);
-
-	SDL_AudioSpec spec{
-		.format = SDL_AUDIO_S16,
-		.channels = 1,
-		.freq = samples_per_second,
-	};
-	SDL_AudioDeviceID audio_device_id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
-	if (audio_device_id == 0) {
-		return tl::unexpected(fmt::format("failed to create audio device: {}", SDL_GetError()));
+	void trigger_save_as() {
+		static const auto filters = std::to_array<SDL_DialogFileFilter>({{"seq Sequence File", "seq"}});
+		show_file_picker(FilePickerAction::save_project, filters, true, config.last_project_dir);
 	}
 
-	SDL_AudioStream *audio_stream = SDL_OpenAudioDeviceStream(audio_device_id, &spec, nullptr, nullptr);
-	if (audio_stream == nullptr) {
-		return tl::unexpected(fmt::format("failed to create audio stream: {}", SDL_GetError()));
+	void trigger_export() {
+		static const auto filters = std::to_array<SDL_DialogFileFilter>({
+			{"WAV Audio", "wav"},
+			{"All Files", "*"},
+		});
+		show_file_picker(FilePickerAction::export_project, filters, true, config.last_export_dir);
 	}
-	result._audio_stream.reset(audio_stream);
 
-	SDL_ResumeAudioStreamDevice(audio_stream);
+	static void report_internal_error(std::string_view message) {
+		std::string formatted_msg = fmt::format("An internal error occured:\n{}", message);
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Oh Dear", formatted_msg.c_str(), nullptr);
+	}
 
-	for (int i = 0; i < int(ResID::end); ++i) {
-		auto res = ResData::get(ResID(i));
-		if (!res.filename.ends_with(".png")) {
-			continue;
+	static tl::expected<int, std::string> init_exec(int argc, char **argv) {
+		bool ok = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO);
+		if (!ok) {
+			return tl::unexpected(fmt::format("SDL_Init failed: {}", SDL_GetError()));
+		}
+		misc::ScopeGuard auto_sdl_quit{SDL_Quit};
+
+		ok = TTF_Init();
+		if (!ok) {
+			return tl::unexpected(fmt::format("TTF_Init failed: {}", SDL_GetError()));
+		}
+		misc::ScopeGuard auto_ttf_quit{TTF_Quit};
+
+		auto prg_result = init();
+		if (!prg_result.has_value()) {
+			return tl::unexpected(fmt::format("Program::init failed: {}", prg_result.error()));
 		}
 
-		SDL_Texture *texture = IMG_LoadTexture_IO(renderer, SDL_IOFromConstMem(res.content), true);
-		if (texture == nullptr) {
-			return tl::unexpected(fmt::format("failed to load texture from resource {}: {}", res.filename, SDL_GetError()));
-		}
-
-		SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-
-		result._textures[i].reset(texture);
+		return prg_result.value().exec(argc, argv);
 	}
 
-	result.update_title();
+	// internals
 
-	return result;
-}
+	static int main(int argc, char **argv) {
+		SDL_SetAppMetadata(Program::name, "N/A", Program::id);
 
-int Program::exec(int, char **) {
-	auto auto_config_save = [this] {
-		_config_dirty = false;
-		if (!_config.save(_config_path)) {
-			report_internal_error("Automatic config save failed");
+#ifndef NDEBUG
+		SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+#endif
+		SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
+
+		auto result = init_exec(argc, argv);
+		if (!result.has_value()) {
+			report_internal_error(result.error());
+			fmt::println("{}", result.error());
+			return EXIT_FAILURE;
 		}
-	};
 
-	while (!_tabs.empty()) {
-		if (_config_dirty && SDL_GetTicks() >= _last_config_change + 1000) {
-			fmt::println("Automatically saving config from timer");
+		return result.value();
+	}
+
+	static tl::expected<Impl, std::string> init() {
+		Impl result;
+
+		result.tabs.emplace_back();
+
+		auto config_base = seq::platform::config_base();
+		if (!config_base.has_value()) {
+			return tl::unexpected(fmt::format("could not find application data folder"));
+		}
+
+		std::filesystem::path app_data_dir = config_base.value() / Program::name;
+
+		result.config_path = app_data_dir / "config.ini";
+
+		auto config = Config::load(result.config_path);
+		if (!config.has_value()) {
+			return tl::unexpected(fmt::format("failed to load config: {}", config.error()));
+		}
+		result.config = std::move(config.value());
+
+		auto dark_theme = ResData::get(ResID::theme_dark);
+		auto dark_theme_result = result.theme.parse(dark_theme.content);
+		if (!dark_theme_result.has_value()) {
+			return tl::unexpected(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
+		}
+
+		for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i) {
+			SDL_Cursor *cursor = SDL_CreateSystemCursor(SDL_SystemCursor(i));
+			if (cursor == nullptr) {
+				return tl::unexpected(fmt::format("failed to load system cursor {}: {}", i, SDL_GetError()));
+			}
+
+			result.system_cursors[i].reset(cursor);
+		}
+
+		SDL_Window *window = nullptr;
+		SDL_Renderer *renderer = nullptr;
+
+		SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+		if (result.config.window_maximized) {
+			flags |= SDL_WINDOW_MAXIMIZED;
+		}
+
+		bool ok = SDL_CreateWindowAndRenderer(
+			"seq",
+			result.config.window_width,
+			result.config.window_height,
+			flags,
+			&window,
+			&renderer
+		);
+		if (!ok) {
+			return tl::unexpected(fmt::format("failed to create window: {}", SDL_GetError()));
+		}
+
+		result.window.reset(window);
+		result.renderer.reset(renderer);
+
+		SDL_SetRenderVSync(renderer, 1);
+
+		TTF_TextEngine *text_engine = TTF_CreateRendererTextEngine(renderer);
+		if (text_engine == nullptr) {
+			return tl::unexpected(fmt::format("failed to create text engine: {}", SDL_GetError()));
+		}
+		result.text_engine.reset(text_engine);
+
+		SDL_AudioSpec spec{
+			.format = SDL_AUDIO_S16,
+			.channels = 1,
+			.freq = samples_per_second,
+		};
+		SDL_AudioDeviceID audio_device_id = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+		if (audio_device_id == 0) {
+			return tl::unexpected(fmt::format("failed to create audio device: {}", SDL_GetError()));
+		}
+
+		SDL_AudioStream *audio_stream = SDL_OpenAudioDeviceStream(audio_device_id, &spec, nullptr, nullptr);
+		if (audio_stream == nullptr) {
+			return tl::unexpected(fmt::format("failed to create audio stream: {}", SDL_GetError()));
+		}
+		result.audio_stream.reset(audio_stream);
+
+		SDL_ResumeAudioStreamDevice(audio_stream);
+
+		for (int i = 0; i < int(ResID::end); ++i) {
+			auto res = ResData::get(ResID(i));
+			if (!res.filename.ends_with(".png")) {
+				continue;
+			}
+
+			SDL_Texture *texture = IMG_LoadTexture_IO(renderer, SDL_IOFromConstMem(res.content), true);
+			if (texture == nullptr) {
+				return tl::unexpected(fmt::format("failed to load texture from resource {}: {}", res.filename, SDL_GetError()));
+			}
+
+			SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+
+			result.textures[i].reset(texture);
+		}
+
+		result.update_title();
+
+		return std::move(result);
+	}
+
+	int exec(int, char **) {
+		auto auto_config_save = [this] {
+			config_dirty = false;
+			if (!config.save(config_path)) {
+				report_internal_error("Automatic config save failed");
+			}
+		};
+
+		while (!tabs.empty()) {
+			if (config_dirty && SDL_GetTicks() >= last_config_change + 1000) {
+				fmt::println("Automatically saving config from timer");
+				auto_config_save();
+			}
+
+			SDL_Event event;
+			while (SDL_PollEvent(&event)) {
+				handle_event(event);
+			}
+
+			render();
+		}
+
+		if (config_dirty) {
+			fmt::println("Automatically saving config from quit");
 			auto_config_save();
 		}
 
-		SDL_Event event;
-		while (SDL_PollEvent(&event)) {
-			handle_event(event);
+		return EXIT_SUCCESS;
+	}
+
+	void handle_event(SDL_Event event) {
+		switch (event.type) {
+		case SDL_EVENT_QUIT:
+		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+			for (Tab &tab : tabs) {
+				tab.request_close();
+			}
+			break;
+		case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+			mouse_pos = SDL_Point{-1, -1};
+			mouse_left = true;
+			break;
+		case SDL_EVENT_KEY_DOWN:
+			held_keys[event.key.scancode] = true;
+			break;
+		case SDL_EVENT_KEY_UP:
+			held_keys[event.key.scancode] = false;
+			break;
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			held_buttons |= SDL_BUTTON_MASK(event.button.button);
+			break;
+		case SDL_EVENT_MOUSE_BUTTON_UP:
+			held_buttons &= ~SDL_BUTTON_MASK(event.button.button);
+			break;
+		case SDL_EVENT_MOUSE_MOTION: {
+			float divisor = SDL_GetWindowDisplayScale(window.get()) / SDL_GetWindowPixelDensity(window.get());
+			float x = event.motion.x / divisor;
+			float y = event.motion.y / divisor;
+			mouse_pos = SDL_Point{int(x), int(y)};
+			break;
+		}
+		case SDL_EVENT_MOUSE_WHEEL:
+			mouse_wheel_motion.x += int(event.wheel.x);
+			mouse_wheel_motion.y += int(event.wheel.y);
+			break;
+		case SDL_EVENT_DROP_FILE: {
+			std::string_view data_view = event.drop.data;
+			std::filesystem::path path{misc::char_to_u8_string_view(data_view)};
+
+			open_project(std::move(path));
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	static void unsaved_modal(ui::Context *ctx) {
+		if (!ctx->prg->active_project().has_unsaved_changes()) {
+			ctx->prg->active_tab().request_close();
+			return;
 		}
 
-		render();
+		SDL_Rect outer_bounds = ctx->screen_bounds;
+		constexpr int message_width = 400;
+		constexpr int message_height = 100;
+		SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
+
+		std::size_t selected = ui::message_box(
+			ctx,
+			UNIQUE_SEQ_EDITOR_UI_ID,
+			bounds,
+			"Unsaved Changes",
+			"You are closing a tab with unsaved changes.\nWould you like to save them before closing?",
+			{"Cancel", "Don't Save", "Save"},
+			ctx->prg->texture(ResID::icon_message_box_warning)
+		);
+		switch (selected) {
+		default:
+			assert(selected == 0);
+			break;
+		case 1:
+			for (Tab &tab : ctx->prg->tabs()) {
+				tab.cancel_close();
+			}
+			ctx->state->modal_dialog = nullptr;
+			break;
+		case 2:
+			ctx->prg->active_tab().project() = Project{};
+			ctx->state->modal_dialog = nullptr;
+			break;
+		case 3:
+			ctx->prg->trigger_save();
+			ctx->state->modal_dialog = nullptr;
+			break;
+		}
 	}
 
-	if (_config_dirty) {
-		fmt::println("Automatically saving config from quit");
-		auto_config_save();
+	void render() {
+		for (auto tab = tabs.begin(); tab != tabs.end();) {
+			if (!tab->close_requested()) {
+				++tab;
+				continue;
+			}
+
+			std::size_t tab_idx = std::distance(tabs.begin(), tab);
+
+			if (tab->project().has_unsaved_changes()) {
+				if (ui_state.modal_dialog == nullptr) {
+					active_tab_index = tab_idx;
+					ui_state.modal_dialog = unsaved_modal;
+				}
+				++tab;
+				continue;
+			}
+
+			if (active_tab_index >= tab_idx) {
+				if (active_tab_index > 0) {
+					--active_tab_index;
+				} else {
+					// HACK: force title update
+					title_memo.active_tab = std::numeric_limits<std::size_t>::max();
+				}
+			}
+			tab = tabs.erase(tab);
+		}
+
+		if (queued_new_tabs > 0) {
+			while (queued_new_tabs > 0) {
+				tabs.emplace_back();
+				--queued_new_tabs;
+			}
+			active_tab_index = tabs.size() - 1;
+		}
+
+		if (tabs.empty()) {
+			return;
+		}
+
+		std::uint64_t pre_frame_ns = SDL_GetTicksNS();
+		double delta_time = 0;
+		if (last_timestamp != 0) {
+			delta_time = double(pre_frame_ns - last_timestamp) / 1'000'000'000.0;
+		}
+		last_timestamp = pre_frame_ns;
+
+		update_sound();
+		handle_file_picker();
+
+		SDL_Point mouse_pos = this->mouse_pos;
+		if (mouse_left) {
+			// HACK: keep previous position for a frame to avoid weird behaviour if the mouse leave event happens at the time as mouse release
+			mouse_pos = last_mouse_pos;
+			mouse_left = false;
+		}
+
+		float scale = SDL_GetWindowDisplayScale(window.get());
+
+		auto ui_font_normal = ui_font(int(11 * scale));
+		if (!ui_font_normal.has_value()) {
+			throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
+		}
+
+		auto ui_font_large = ui_font(int(14 * scale));
+		if (!ui_font_normal.has_value()) {
+			throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
+		}
+
+		int screen_w = 0, screen_h = 0;
+		SDL_GetCurrentRenderOutputSize(renderer.get(), &screen_w, &screen_h);
+		SDL_SystemCursor chosen_cursor = SDL_SYSTEM_CURSOR_DEFAULT;
+
+		Program prg{this};
+		ui::Context ctx{
+			.state = &ui_state,
+			.prg = &prg,
+			.draw_buf = &ui_draw_buf,
+			.delta_time = delta_time,
+			.held_buttons = held_buttons,
+			.pressed_buttons = held_buttons & ~last_held_buttons,
+			.held_keys = held_keys,
+			.pressed_keys = held_keys & ~last_held_keys,
+			.mouse_pos = mouse_pos,
+			.mouse_motion = SDL_Point{mouse_pos.x - last_mouse_pos.x, mouse_pos.y - last_mouse_pos.y},
+			.mouse_wheel_motion = mouse_wheel_motion,
+			.scale = scale,
+			.screen_bounds = SDL_Rect{0, 0, int(float(screen_w) / scale), int(float(screen_h) / scale)},
+			.theme = &theme,
+			.ui_font_normal = ui_font_normal.value(),
+			.ui_font_large = ui_font_large.value(),
+			.cursor_out = &chosen_cursor,
+		};
+
+		if (file_picker_result != nullptr) {
+			ctx.block_input();
+		}
+
+		handle_shortcuts(&ctx);
+
+		show_ui(&ctx);
+
+		SDL_SetRenderDrawColor(renderer.get(), 0, 0, 0, 255);
+		SDL_RenderClear(renderer.get());
+		ui_draw_buf.present(renderer.get(), scale);
+
+		if ((SDL_GetWindowFlags(window.get()) & SDL_WINDOW_MOUSE_FOCUS) != 0) {
+			SDL_SetCursor(system_cursors[chosen_cursor].get());
+		}
+
+		SDL_SetRenderDrawColor(renderer.get(), 255, 255, 255, 255);
+		SDL_RenderPresent(renderer.get());
+
+		TitleMemo title_memo{
+			.was_unsaved = active_project().has_unsaved_changes(),
+			.active_tab = active_tab_index,
+		};
+		if (this->title_memo != title_memo) {
+			this->title_memo = title_memo;
+			update_title();
+		}
+
+		for (std::size_t i = 0; i < 9; ++i) {
+			auto key = SDL_Scancode(SDL_SCANCODE_1 + i);
+			if (ctx.key_pressed(key) && i < active_project().channels().size()) {
+				active_project().set_active_channel(i);
+			}
+		}
+
+		last_held_keys = held_keys;
+		last_held_buttons = held_buttons;
+		last_mouse_pos = mouse_pos;
+		if (mouse_left) {
+			mouse_left = false;
+			mouse_pos = {-1, -1};
+		}
+		mouse_wheel_motion = {0, 0};
+
+		std::uint64_t post_frame_ms = SDL_GetTicks();
+
+		if (last_fps_sample == 0) {
+			last_fps_sample = post_frame_ms;
+		}
+
+		++fps_counter;
+		if (SDL_GetTicks() - last_fps_sample >= 1000) {
+			last_fps_sample = post_frame_ms;
+			fps = fps_counter;
+			fps_counter = 0;
+		}
 	}
 
-	return EXIT_SUCCESS;
+	void update_title() {
+		fmt::memory_buffer title;
+		if (active_project().has_unsaved_changes()) {
+			fmt::format_to(std::back_inserter(title), "{} * - seq", active_project().display_filename());
+		} else {
+			fmt::format_to(std::back_inserter(title), "{} - seq", active_project().display_filename());
+		}
+		title.push_back('\0');
+
+		SDL_SetWindowTitle(window.get(), title.data());
+	}
+
+	void save_state() {
+		bool maximized = (SDL_GetWindowFlags(window.get()) & SDL_WINDOW_MAXIMIZED) != 0;
+		if (maximized) {
+			if (!config.window_maximized) {
+				config.window_maximized = true;
+			}
+		} else {
+			int w{}, h{};
+			SDL_GetWindowSize(window.get(), &w, &h);
+
+			if (
+				config.window_maximized
+				|| config.window_width != w
+				|| config.window_height != h
+			) {
+				auto &conf = update_config();
+				conf.window_maximized = false;
+				conf.window_width = w;
+				conf.window_height = h;
+			}
+		}
+	}
+
+	tl::expected<TTF_Font *, std::string> ui_font(int size) {
+		if (size == 0) {
+			return tl::unexpected(std::string{"invalid size: 0"});
+		}
+
+		if (ui_font_by_size.size() < std::size_t(size)) {
+			ui_font_by_size.resize(size);
+		}
+
+		auto &entry = ui_font_by_size[std::size_t(size) - 1];
+		if (entry != nullptr) {
+			return entry;
+		}
+
+		auto font_content = ResData::get(ResID::font_ui).content;
+		TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, float(size));
+		if (font == nullptr) {
+			return tl::unexpected(std::string{SDL_GetError()});
+		}
+
+		entry = font;
+		return font;
+	}
+
+	void show_ui(ui::Context *ctx) {
+		ui_state.tooltip_shown = false;
+		ui_state.hovered = ui::ID::null;
+
+		ui::show_modals(ctx);
+
+		bool show_tab_strip = tabs.size() >= 2;
+		int target_tab_offset = show_tab_strip ? ui::button_size_large : 0;
+		ui_tab_offset = ui::step_anim(ui_tab_offset, target_tab_offset, ctx->delta_time);
+
+		if (int(ui_tab_offset) > 0) {
+			SDL_Rect tab_strip_bounds{
+				0,
+				-ui::button_size_large + int(std::round(ui_tab_offset)),
+				ctx->screen_bounds.w,
+				ui::button_size_large,
+			};
+			tab_strip.show(ctx, tab_strip_bounds);
+		}
+
+		SDL_Rect tab_bounds{
+			0,
+			int(std::round(ui_tab_offset)),
+			ctx->screen_bounds.w,
+			ctx->screen_bounds.h - int(std::round(ui_tab_offset)),
+		};
+		active_tab().show_ui(ctx, tab_bounds);
+
+		if ((held_buttons & SDL_BUTTON_LEFT) == 0) {
+			ui_state.active = ui::ID::null;
+		}
+
+		// FIXME: should probably be handled by UI abstraction
+		if (!ui_state.tooltip_shown) {
+			ui_state.tooltip_duration = 0;
+		}
+	}
+
+	void handle_shortcuts(ui::Context *ctx) {
+		if (ctx->key_pressed(SDL_SCANCODE_SPACE)) {
+			if (active_tab().playing()) {
+				active_tab().pause();
+			} else {
+				active_tab().play();
+			}
+		}
+
+		if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
+			if (ctx->key_pressed(SDL_SCANCODE_Z)) {
+				if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
+					if (active_project().can_redo()) {
+						active_project().redo();
+					}
+				} else {
+					if (active_project().can_undo()) {
+						active_project().undo();
+					}
+				}
+			} else if (ctx->key_pressed(SDL_SCANCODE_S)) {
+				if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
+					trigger_save_as();
+				} else {
+					trigger_save();
+				}
+			} else if (ctx->key_pressed(SDL_SCANCODE_O)) {
+				trigger_open();
+			}
+		}
+	}
+
+	void update_sound() {
+		int queued = SDL_GetAudioStreamQueued(audio_stream.get());
+		if (queued < 0) {
+			// FIXME: don't just ignore it you berk
+			return;
+		}
+		if (queued < buffer_size) {
+			int sample_count = buffer_size - queued;
+			static std::array<SampleInt, buffer_size> samples;
+			samples.fill(0);
+
+			for (Tab &tab : tabs) {
+				static std::array<SampleInt, buffer_size> tab_samples;
+				tab_samples.fill(0);
+				tab.fill_sample_buffer({tab_samples.begin(), std::size_t(sample_count)});
+
+				for (int i = 0; i < sample_count; ++i) {
+					samples[i] = misc::add_saturating(samples[i], tab_samples[i]);
+				}
+			}
+
+			for (int i = 0; i < sample_count; ++i) {
+				SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().props().tuning, active_project().active_channel().voice());
+				samples[i] = misc::add_saturating(samples[i], preview_next);
+			}
+
+			SDL_PutAudioStreamData(audio_stream.get(), samples.data(), int(sample_count * sizeof(std::int16_t)));
+		}
+	}
+
+	void handle_save() {
+		auto result = active_project().save();
+		update_title();
+
+		if (!result.has_value()) {
+			// FIXME: this should be a dialog box instead of just printing to the console
+			fmt::println(stderr, "failed to save - err code: {}", int(result.error()));
+			return;
+		}
+	}
+
+	enum class FilePickerAction {
+		open_project,
+		save_project,
+		export_project,
+	};
+
+	void show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save, std::string initial_path) {
+		if (file_picker_result != nullptr) {
+			return;
+		}
+
+		file_picker_result = std::make_shared<FilePickerResult>(action);
+
+		auto callback = [result = file_picker_result](std::string_view file_path_str) {
+			std::lock_guard result_lock{result->mutex};
+
+			auto file_path_u8 = misc::char_to_u8_string_view(file_path_str);
+			std::filesystem::path file_path{file_path_u8};
+			if (file_path.empty()) {
+				result->cancelled = true;
+				return;
+			}
+
+			result->path = file_path;
+		};
+
+		if (
+			!initial_path.empty()
+			&& !initial_path.ends_with(seq::platform::path_separator)
+			&& !initial_path.ends_with('/')
+		) {
+			// NOTE: just to ensure no weird behaviour (sometimes without the slash the parent directory is selected)
+			initial_path += seq::platform::path_separator;
+		}
+
+		if (save) {
+			SDL_ShowSaveFileDialog(
+				[next = std::move(callback)](const char *file, int) {
+					if (file == nullptr) {
+						next(std::string_view{});
+					} else {
+						next(file);
+					}
+				},
+				window.get(),
+				filters,
+				!initial_path.empty() ? initial_path.c_str() : nullptr
+			);
+		} else {
+			SDL_ShowOpenFileDialog(
+				[next = std::move(callback)](auto files, int) {
+					assert(files.empty() || files.size() == 1);
+					std::string_view path;
+					if (!files.empty()) {
+						path = files[0];
+					}
+
+					next(path);
+				},
+				window.get(),
+				filters,
+				!initial_path.empty() ? initial_path.c_str() : nullptr
+			);
+		}
+	}
+
+	void handle_file_picker() {
+		if (file_picker_result == nullptr) {
+			return;
+		}
+
+		if (file_picker_result->cancelled) {
+			file_picker_result.reset();
+			return;
+		}
+
+		if (!file_picker_result->path.has_value()) {
+			return;
+		}
+
+		auto result = std::move(file_picker_result);
+		auto &path = result->path.value();
+
+		std::string dir{misc::u8_to_char_string_view(path.parent_path().u8string())};
+		dir += seq::platform::path_separator;
+
+		switch (result->action) {
+		case FilePickerAction::open_project:
+			if (config.last_project_dir != dir) {
+				update_config().last_project_dir = dir;
+			}
+
+			open_project(std::move(path));
+			break;
+		case FilePickerAction::save_project: {
+			if (path.extension() != u8".seq") {
+				path += u8".seq";
+			}
+
+			auto &conf = update_config();
+			conf.add_recent_file(std::string{misc::u8_to_char_string_view(path.u8string())});
+			conf.last_project_dir = dir;
+
+			active_project().set_path(std::move(path));
+			handle_save();
+			break;
+		}
+		case FilePickerAction::export_project:
+			if (config.last_export_dir != dir) {
+				update_config().last_export_dir = dir;
+			}
+
+			std::ofstream out{std::move(path), std::ios::binary};
+
+			if (!export_wav(out, active_project(), samples_per_second)) {
+				fmt::println("failed to export wav file");
+				return;
+			}
+
+			out.close();
+			if (out.fail()) {
+				fmt::println("failed to close exported wav file");
+			}
+			break;
+		}
+	}
+
+	std::vector<Tab> tabs;
+	int queued_new_tabs = 0;
+	std::size_t active_tab_index = 0;
+
+	Config config;
+	std::filesystem::path config_path;
+	bool config_dirty = false;
+	std::uint64_t last_config_change = 0;
+
+	ui::Theme theme;
+	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> system_cursors;
+	std::vector<TTF_Font *> ui_font_by_size;
+	std::array<UniqueSDLPtr<SDL_Texture>, ResData::count> textures;
+
+	UniqueSDLPtr<SDL_Window> window;
+	UniqueSDLPtr<SDL_Renderer> renderer;
+	UniqueSDLPtr<TTF_TextEngine> text_engine;
+	UniqueSDLPtr<SDL_AudioStream> audio_stream;
+
+	std::uint64_t last_timestamp = 0;
+	int fps = 0;
+	int fps_counter = 0;
+	std::uint64_t last_fps_sample = 0;
+
+	std::bitset<SDL_SCANCODE_COUNT> held_keys;
+	std::bitset<SDL_SCANCODE_COUNT> last_held_keys;
+	SDL_MouseButtonFlags held_buttons = 0;
+	SDL_MouseButtonFlags last_held_buttons = 0;
+	SDL_Point mouse_pos{-1, -1};
+	bool mouse_left = false;
+	SDL_Point last_mouse_pos{};
+	SDL_Point mouse_wheel_motion{};
+
+	ui::State ui_state;
+	ui::DrawCommandBuffer ui_draw_buf;
+	ui::TabStrip tab_strip;
+	double ui_tab_offset = 0;
+
+	struct TitleMemo {
+		bool was_unsaved = false;
+		std::size_t active_tab = 0;
+
+		bool operator==(const TitleMemo &other) const = default;
+	} title_memo;
+
+	struct FilePickerResult {
+		FilePickerAction action;
+		std::mutex mutex;
+		bool cancelled = false;
+		std::optional<std::filesystem::path> path;
+	};
+	std::shared_ptr<FilePickerResult> file_picker_result;
+
+	ChannelState preview_channel;
+};
+
+const Config &Program::config() const {
+	return _impl->config;
 }
 
 Config &Program::update_config() {
-	_config_dirty = true;
-	_last_config_change = SDL_GetTicks();
-	return _config;
+	return _impl->update_config();
 }
 
-tl::expected<TTF_Font *, std::string> Program::ui_font(int size) {
-	if (size == 0) {
-		return tl::unexpected(std::string{"invalid size: 0"});
-	}
-
-	if (_ui_font_by_size.size() < std::size_t(size)) {
-		_ui_font_by_size.resize(size);
-	}
-
-	auto &entry = _ui_font_by_size[std::size_t(size) - 1];
-	if (entry != nullptr) {
-		return entry;
-	}
-
-	auto font_content = ResData::get(ResID::font_ui).content;
-	TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, float(size));
-	if (font == nullptr) {
-		return tl::unexpected(std::string{SDL_GetError()});
-	}
-
-	entry = font;
-	return font;
+SDL_Window *Program::window() const {
+	return _impl->window.get();
 }
 
-static void unsaved_modal(ui::Context *ctx) {
-	if (!ctx->prg->active_project().has_unsaved_changes()) {
-		ctx->prg->active_tab().request_close();
-		return;
-	}
-
-	SDL_Rect outer_bounds = ctx->screen_bounds;
-	constexpr int message_width = 400;
-	constexpr int message_height = 100;
-	SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
-
-	std::size_t selected = ui::message_box(
-		ctx,
-		UNIQUE_SEQ_EDITOR_UI_ID,
-		bounds,
-		"Unsaved Changes",
-		"You are closing a tab with unsaved changes.\nWould you like to save them before closing?",
-		{"Cancel", "Don't Save", "Save"},
-		ctx->prg->texture(ResID::icon_message_box_warning)
-	);
-	switch (selected) {
-	default:
-		assert(selected == 0);
-		break;
-	case 1:
-		for (Tab &tab : ctx->prg->tabs()) {
-			tab.cancel_close();
-		}
-		ctx->state->modal_dialog = nullptr;
-		break;
-	case 2:
-		ctx->prg->active_tab().project() = Project{};
-		ctx->state->modal_dialog = nullptr;
-		break;
-	case 3:
-		ctx->prg->trigger_save();
-		ctx->state->modal_dialog = nullptr;
-		break;
-	}
+SDL_Renderer *Program::renderer() const {
+	return _impl->renderer.get();
 }
 
-void Program::render() {
-	for (auto tab = _tabs.begin(); tab != _tabs.end();) {
-		if (!tab->close_requested()) {
-			++tab;
-			continue;
-		}
-
-		std::size_t tab_idx = std::distance(_tabs.begin(), tab);
-
-		if (tab->project().has_unsaved_changes()) {
-			if (_ui_state.modal_dialog == nullptr) {
-				_active_tab = tab_idx;
-				_ui_state.modal_dialog = unsaved_modal;
-			}
-			++tab;
-			continue;
-		}
-
-		if (_active_tab >= tab_idx) {
-			if (_active_tab > 0) {
-				--_active_tab;
-			} else {
-				// HACK: force title update
-				_title_memo.active_tab = std::numeric_limits<std::size_t>::max();
-			}
-		}
-		tab = _tabs.erase(tab);
-	}
-
-	if (_queued_new_tabs > 0) {
-		while (_queued_new_tabs > 0) {
-			_tabs.emplace_back();
-			--_queued_new_tabs;
-		}
-		_active_tab = _tabs.size() - 1;
-	}
-
-	if (_tabs.empty()) {
-		return;
-	}
-
-	std::uint64_t pre_frame_ns = SDL_GetTicksNS();
-	double delta_time = 0;
-	if (_last_timestamp != 0) {
-		delta_time = double(pre_frame_ns - _last_timestamp) / 1'000'000'000.0;
-	}
-	_last_timestamp = pre_frame_ns;
-
-	update_sound();
-	handle_file_picker();
-
-	SDL_Point mouse_pos = _mouse_pos;
-	if (_mouse_left) {
-		// HACK: keep previous position for a frame to avoid weird behaviour if the mouse leave event happens at the time as mouse release
-		mouse_pos = _last_mouse_pos;
-		_mouse_left = false;
-	}
-
-	float scale = SDL_GetWindowDisplayScale(window());
-
-	auto ui_font_normal = ui_font(int(11 * scale));
-	if (!ui_font_normal.has_value()) {
-		throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
-	}
-
-	auto ui_font_large = ui_font(int(14 * scale));
-	if (!ui_font_normal.has_value()) {
-		throw std::runtime_error(fmt::format("failed to load UI font at normal size: {}", ui_font_normal.error()));
-	}
-
-	int screen_w = 0, screen_h = 0;
-	SDL_GetCurrentRenderOutputSize(renderer(), &screen_w, &screen_h);
-	SDL_SystemCursor chosen_cursor = SDL_SYSTEM_CURSOR_DEFAULT;
-
-	ui::Context ctx{
-		.state = &_ui_state,
-		.prg = this,
-		.draw_buf = &_ui_draw_buf,
-		.delta_time = delta_time,
-		.held_buttons = _held_buttons,
-		.pressed_buttons = _held_buttons & ~_last_held_buttons,
-		.held_keys = _held_keys,
-		.pressed_keys = _held_keys & ~_last_held_keys,
-		.mouse_pos = mouse_pos,
-		.mouse_motion = SDL_Point{mouse_pos.x - _last_mouse_pos.x, mouse_pos.y - _last_mouse_pos.y},
-		.mouse_wheel_motion = _mouse_wheel_motion,
-		.scale = scale,
-		.screen_bounds = SDL_Rect{0, 0, int(float(screen_w) / scale), int(float(screen_h) / scale)},
-		.theme = &theme(),
-		.ui_font_normal = ui_font_normal.value(),
-		.ui_font_large = ui_font_large.value(),
-		.cursor_out = &chosen_cursor,
-	};
-
-	if (_file_picker_result != nullptr) {
-		ctx.block_input();
-	}
-
-	handle_shortcuts(&ctx);
-
-	show_ui(&ctx);
-
-	SDL_SetRenderDrawColor(renderer(), 0, 0, 0, 255);
-	SDL_RenderClear(renderer());
-	_ui_draw_buf.present(renderer(), scale);
-
-	if ((SDL_GetWindowFlags(window()) & SDL_WINDOW_MOUSE_FOCUS) != 0) {
-		SDL_SetCursor(system_cursor(chosen_cursor));
-	}
-
-	SDL_SetRenderDrawColor(renderer(), 255, 255, 255, 255);
-	SDL_RenderPresent(renderer());
-
-	TitleMemo title_memo{
-		.was_unsaved = active_project().has_unsaved_changes(),
-		.active_tab = _active_tab,
-	};
-	if (title_memo != _title_memo) {
-		_title_memo = title_memo;
-		update_title();
-	}
-
-	for (std::size_t i = 0; i < 9; ++i) {
-		auto key = SDL_Scancode(SDL_SCANCODE_1 + i);
-		if (ctx.key_pressed(key) && i < active_project().channels().size()) {
-			active_project().set_active_channel(i);
-		}
-	}
-
-	_last_held_keys = _held_keys;
-	_last_held_buttons = _held_buttons;
-	_last_mouse_pos = _mouse_pos;
-	if (_mouse_left) {
-		_mouse_left = false;
-		_mouse_pos = {-1, -1};
-	}
-	_mouse_wheel_motion = {0, 0};
-
-	std::uint64_t post_frame_ms = SDL_GetTicks();
-
-	if (_last_fps_sample == 0) {
-		_last_fps_sample = post_frame_ms;
-	}
-
-	++_fps_counter;
-	if (SDL_GetTicks() - _last_fps_sample >= 1000) {
-		_last_fps_sample = post_frame_ms;
-		_fps = _fps_counter;
-		_fps_counter = 0;
-	}
-}
-
-void Program::handle_event(SDL_Event event) {
-	switch (event.type) {
-	case SDL_EVENT_QUIT:
-	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-		for (Tab &tab : _tabs) {
-			tab.request_close();
-		}
-		break;
-	case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-		_mouse_pos = SDL_Point{-1, -1};
-		_mouse_left = true;
-		break;
-	case SDL_EVENT_KEY_DOWN:
-		_held_keys[event.key.scancode] = true;
-		break;
-	case SDL_EVENT_KEY_UP:
-		_held_keys[event.key.scancode] = false;
-		break;
-	case SDL_EVENT_MOUSE_BUTTON_DOWN:
-		_held_buttons |= SDL_BUTTON_MASK(event.button.button);
-		break;
-	case SDL_EVENT_MOUSE_BUTTON_UP:
-		_held_buttons &= ~SDL_BUTTON_MASK(event.button.button);
-		break;
-	case SDL_EVENT_MOUSE_MOTION: {
-		float divisor = SDL_GetWindowDisplayScale(window()) / SDL_GetWindowPixelDensity(window());
-		float x = event.motion.x / divisor;
-		float y = event.motion.y / divisor;
-		_mouse_pos = SDL_Point{int(x), int(y)};
-		break;
-	}
-	case SDL_EVENT_MOUSE_WHEEL:
-		_mouse_wheel_motion.x += int(event.wheel.x);
-		_mouse_wheel_motion.y += int(event.wheel.y);
-		break;
-	case SDL_EVENT_DROP_FILE: {
-		std::string_view data_view = event.drop.data;
-		std::filesystem::path path{misc::char_to_u8_string_view(data_view)};
-
-		open_project(std::move(path));
-		break;
-	}
-	default:
-		break;
-	}
+TTF_TextEngine *Program::text_engine() const {
+	return _impl->text_engine.get();
 }
 
 SDL_Texture *Program::texture(ResID res) const {
-	SDL_Texture *result = _textures[std::size_t(res)].get();
-	assert(result != nullptr);
-	return result;
+	return _impl->texture(res);
+}
+
+int Program::fps() const {
+	return _impl->fps;
+}
+
+Tab &Program::active_tab() {
+	return _impl->active_tab();
+}
+
+const Tab &Program::active_tab() const {
+	return _impl->active_tab();
+}
+
+std::size_t Program::active_tab_index() const {
+	return _impl->active_tab_index;
+}
+
+void Program::set_active_tab(std::size_t idx) {
+	_impl->set_active_tab(idx);
+}
+
+Project &Program::active_project() {
+	return _impl->active_project();
+}
+
+const Project &Program::active_project() const {
+	return _impl->active_project();
+}
+
+ChannelState &Program::preview_channel() {
+	return _impl->preview_channel;
+}
+
+const ChannelState &Program::preview_channel() const {
+	return _impl->preview_channel;
+}
+
+void Program::new_tab() {
+	++_impl->queued_new_tabs;
+}
+
+std::span<Tab> Program::tabs() {
+	return _impl->tabs;
+}
+
+std::span<const Tab> Program::tabs() const {
+	return _impl->tabs;
 }
 
 void Program::open_project(std::filesystem::path file_path) {
-	auto result = Project::load(std::move(file_path));
-	if (!result.has_value()) {
-		_ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
-			SDL_Rect outer_bounds = ctx->screen_bounds;
-			constexpr int message_width = 400;
-			constexpr int message_height = 100;
-			SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
-
-			std::size_t button = ui::message_box(
-				ctx,
-				UNIQUE_SEQ_EDITOR_UI_ID,
-				bounds,
-				"Loading Failed",
-				fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
-				{"OK"},
-				ctx->prg->texture(ResID::icon_message_box_error)
-			);
-			if (button != 0) {
-				ctx->state->modal_dialog = nullptr;
-			}
-		};
-		return;
-	}
-
-	update_config().add_recent_file(std::string{misc::u8_to_char_string_view(result.value().path().u8string())});
-
-	if (active_tab().project().pristine()) {
-		active_tab().project() = std::move(result.value());
-	} else {
-		_active_tab = _tabs.size();
-		_tabs.emplace_back().project() = std::move(result.value());
-	}
+	_impl->open_project(std::move(file_path));
 }
 
 void Program::trigger_open() {
-	static const auto filters = std::to_array<SDL_DialogFileFilter>({
-		{"seq Sequence File", "seq"},
-		{"All Files", "*"},
-	});
-	show_file_picker(FilePickerAction::open_project, filters, false, config().last_project_dir);
+	_impl->trigger_open();
 }
 
 void Program::trigger_save() {
-	if (active_project().path().empty()) {
-		trigger_save_as();
-	} else {
-		handle_save();
-	}
+	_impl->trigger_save();
 }
 
 void Program::trigger_save_as() {
-	static const auto filters = std::to_array<SDL_DialogFileFilter>({{"seq Sequence File", "seq"}});
-	show_file_picker(FilePickerAction::save_project, filters, true, config().last_project_dir);
+	_impl->trigger_save_as();
 }
 
 void Program::trigger_export() {
-	static const auto filters = std::to_array<SDL_DialogFileFilter>({
-		{"WAV Audio", "wav"},
-		{"All Files", "*"},
-	});
-	show_file_picker(FilePickerAction::export_project, filters, true, config().last_export_dir);
-}
-
-void Program::show_ui(ui::Context *ctx) {
-	_ui_state.tooltip_shown = false;
-	_ui_state.hovered = ui::ID::null;
-
-	ui::show_modals(ctx);
-
-	bool show_tab_strip = _tabs.size() >= 2;
-	int target_tab_offset = show_tab_strip ? ui::button_size_large : 0;
-	_ui_tab_offset = ui::step_anim(_ui_tab_offset, target_tab_offset, ctx->delta_time);
-
-	if (int(_ui_tab_offset) > 0) {
-		SDL_Rect tab_strip_bounds{
-			0,
-			-ui::button_size_large + int(std::round(_ui_tab_offset)),
-			ctx->screen_bounds.w,
-			ui::button_size_large,
-		};
-		_tab_strip.show(ctx, tab_strip_bounds);
-	}
-
-	SDL_Rect tab_bounds{
-		0,
-		int(std::round(_ui_tab_offset)),
-		ctx->screen_bounds.w,
-		ctx->screen_bounds.h - int(std::round(_ui_tab_offset)),
-	};
-	active_tab().show_ui(ctx, tab_bounds);
-
-	if ((_held_buttons & SDL_BUTTON_LEFT) == 0) {
-		_ui_state.active = ui::ID::null;
-	}
-
-	// FIXME: should probably be handled by UI abstraction
-	if (!_ui_state.tooltip_shown) {
-		_ui_state.tooltip_duration = 0;
-	}
-}
-
-void Program::handle_shortcuts(ui::Context *ctx) {
-	if (ctx->key_pressed(SDL_SCANCODE_SPACE)) {
-		if (active_tab().playing()) {
-			active_tab().pause();
-		} else {
-			active_tab().play();
-		}
-	}
-
-	if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
-		if (ctx->key_pressed(SDL_SCANCODE_Z)) {
-			if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
-				if (active_project().can_redo()) {
-					active_project().redo();
-				}
-			} else {
-				if (active_project().can_undo()) {
-					active_project().undo();
-				}
-			}
-		} else if (ctx->key_pressed(SDL_SCANCODE_S)) {
-			if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
-				trigger_save_as();
-			} else {
-				trigger_save();
-			}
-		} else if (ctx->key_pressed(SDL_SCANCODE_O)) {
-			trigger_open();
-		}
-	}
-}
-
-void Program::update_sound() {
-	int queued = SDL_GetAudioStreamQueued(_audio_stream.get());
-	if (queued < 0) {
-		// FIXME: don't just ignore it you berk
-		return;
-	}
-	if (queued < buffer_size) {
-		int sample_count = buffer_size - queued;
-		static std::array<SampleInt, buffer_size> samples;
-		samples.fill(0);
-
-		for (Tab &tab : _tabs) {
-			static std::array<SampleInt, buffer_size> tab_samples;
-			tab_samples.fill(0);
-			tab.fill_sample_buffer({tab_samples.begin(), std::size_t(sample_count)});
-
-			for (int i = 0; i < sample_count; ++i) {
-				samples[i] = misc::add_saturating(samples[i], tab_samples[i]);
-			}
-		}
-
-		for (int i = 0; i < sample_count; ++i) {
-			SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().props().tuning, active_project().active_channel().voice());
-			samples[i] = misc::add_saturating(samples[i], preview_next);
-		}
-
-		SDL_PutAudioStreamData(_audio_stream.get(), samples.data(), int(sample_count * sizeof(std::int16_t)));
-	}
+	_impl->trigger_export();
 }
 
 void Tab::tick_playhead() {
@@ -786,175 +1132,8 @@ void Tab::tick_playhead() {
 		play_notes_at_playhead(this);
 	}
 }
-
-void Program::handle_save() {
-	auto result = active_project().save();
-	update_title();
-
-	if (!result.has_value()) {
-		// FIXME: this should be a dialog box instead of just printing to the console
-		fmt::println(stderr, "failed to save - err code: {}", int(result.error()));
-		return;
-	}
-}
-
-void Program::show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save, std::string initial_path) {
-	if (_file_picker_result != nullptr) {
-		return;
-	}
-
-	_file_picker_result = std::make_shared<FilePickerResult>(action);
-
-	auto callback = [result = _file_picker_result](std::string_view file_path_str) {
-		std::lock_guard result_lock{result->mutex};
-
-		auto file_path_u8 = misc::char_to_u8_string_view(file_path_str);
-		std::filesystem::path file_path{file_path_u8};
-		if (file_path.empty()) {
-			result->cancelled = true;
-			return;
-		}
-
-		result->path = file_path;
-	};
-
-	if (
-		!initial_path.empty()
-		&& !initial_path.ends_with(seq::platform::path_separator)
-		&& !initial_path.ends_with('/')
-	) {
-		// NOTE: just to ensure no weird behaviour (sometimes without the slash the parent directory is selected)
-		initial_path += seq::platform::path_separator;
-	}
-
-	if (save) {
-		SDL_ShowSaveFileDialog(
-			[next = std::move(callback)](const char *file, int) {
-				if (file == nullptr) {
-					next(std::string_view{});
-				} else {
-					next(file);
-				}
-			},
-			window(),
-			filters,
-			!initial_path.empty() ? initial_path.c_str() : nullptr
-		);
-	} else {
-		SDL_ShowOpenFileDialog(
-			[next = std::move(callback)](auto files, int) {
-				assert(files.empty() || files.size() == 1);
-				std::string_view path;
-				if (!files.empty()) {
-					path = files[0];
-				}
-
-				next(path);
-			},
-			window(),
-			filters,
-			!initial_path.empty() ? initial_path.c_str() : nullptr
-		);
-	}
-}
-
-void Program::handle_file_picker() {
-	if (_file_picker_result == nullptr) {
-		return;
-	}
-
-	if (_file_picker_result->cancelled) {
-		_file_picker_result.reset();
-		return;
-	}
-
-	if (!_file_picker_result->path.has_value()) {
-		return;
-	}
-
-	auto result = std::move(_file_picker_result);
-	auto &path = result->path.value();
-
-	std::string dir{misc::u8_to_char_string_view(path.parent_path().u8string())};
-	dir += seq::platform::path_separator;
-
-	switch (result->action) {
-	case FilePickerAction::open_project:
-		if (config().last_project_dir != dir) {
-			update_config().last_project_dir = dir;
-		}
-
-		open_project(std::move(path));
-		break;
-	case FilePickerAction::save_project: {
-		if (path.extension() != u8".seq") {
-			path += u8".seq";
-		}
-
-		auto &conf = update_config();
-		conf.add_recent_file(std::string{misc::u8_to_char_string_view(path.u8string())});
-		conf.last_project_dir = dir;
-
-		active_project().set_path(std::move(path));
-		handle_save();
-		break;
-	}
-	case FilePickerAction::export_project:
-		if (config().last_export_dir != dir) {
-			update_config().last_export_dir = dir;
-		}
-
-		std::ofstream out{std::move(path), std::ios::binary};
-
-		if (!export_wav(out, active_project(), samples_per_second)) {
-			fmt::println("failed to export wav file");
-			return;
-		}
-
-		out.close();
-		if (out.fail()) {
-			fmt::println("failed to close exported wav file");
-		}
-		break;
-	}
-}
-
-void Program::save_state() {
-	bool maximized = (SDL_GetWindowFlags(window()) & SDL_WINDOW_MAXIMIZED) != 0;
-	if (maximized) {
-		if (!_config.window_maximized) {
-			_config.window_maximized = true;
-		}
-	} else {
-		int w{}, h{};
-		SDL_GetWindowSize(window(), &w, &h);
-
-		if (
-			_config.window_maximized
-			|| _config.window_width != w
-			|| _config.window_height != h
-		) {
-			auto &conf = update_config();
-			conf.window_maximized = false;
-			conf.window_width = w;
-			conf.window_height = h;
-		}
-	}
-}
-
-void Program::update_title() const {
-	fmt::memory_buffer title;
-	if (active_project().has_unsaved_changes()) {
-		fmt::format_to(std::back_inserter(title), "{} * - seq", active_project().display_filename());
-	} else {
-		fmt::format_to(std::back_inserter(title), "{} - seq", active_project().display_filename());
-	}
-	title.push_back('\0');
-
-	SDL_SetWindowTitle(window(), title.data());
-}
 } // namespace seq::editor
 
 int main(int argc, char **argv) {
-	return seq::editor::main_impl(argc, argv);
+	return seq::editor::Program::Impl::main(argc, argv);
 }

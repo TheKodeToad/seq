@@ -1,13 +1,5 @@
 #pragma once
 
-#include <atomic>
-#include <bitset>
-#include <cassert>
-#include <cstdint>
-#include <mutex>
-#include <utility>
-#include <vector>
-
 #include <SDL3/SDL_dialog.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pixels.h>
@@ -19,11 +11,9 @@
 #include "config.hpp"
 #include "project.hpp"
 #include "resources.hpp"
-#include "sdl_util.hpp"
 #include "ui/piano_roll.hpp"
 #include "ui/side_pane.hpp"
 #include "ui/tab_strip.hpp"
-#include "ui/theme.hpp"
 #include "ui/toolbar.hpp"
 #include "ui/ui.hpp"
 
@@ -98,175 +88,77 @@ private:
 
 class Program {
 public:
-	static tl::expected<Program, std::string> init();
+	static constexpr const char *name = "seq";
+	static constexpr const char *id = "io.toadlabs.seq";
 
-	int exec(int argc, char **argv);
+	struct Impl;
 
-	const ui::Theme &theme() const {
-		return _theme;
-	}
+	Program(Impl *impl) : _impl{impl} {}
 
-	const Config &config() const {
-		return _config;
-	}
+	~Program() = default;
 
+	Program(const Program &) = delete;
+
+	Program(Program &&) = default;
+
+	Program &operator=(const Program &) = delete;
+
+	Program &operator=(Program &&) = default;
+
+	// config returns an immutable reference of the current configuration.
+	const Config &config() const;
+
+	// update_config returns a mutable reference of the current configuration and schedules it to be saved to ensure the changes are persistent.
 	Config &update_config();
 
-	tl::expected<TTF_Font *, std::string> ui_font(int size);
+	SDL_Window *window() const;
 
-	SDL_Cursor *system_cursor(SDL_SystemCursor cursor) {
-		return _system_cursors[cursor].get();
-	}
+	SDL_Renderer *renderer() const;
 
-	SDL_Window *window() const {
-		return _window.get();
-	}
-
-	SDL_Renderer *renderer() const {
-		return _renderer.get();
-	}
-
-	TTF_TextEngine *text_engine() const {
-		return _text_engine.get();
-	}
+	TTF_TextEngine *text_engine() const;
 
 	SDL_Texture *texture(ResID res) const;
 
-	int fps() const {
-		return _fps;
-	}
+	int fps() const;
 
-	Tab &active_tab() {
-		return _tabs[_active_tab];
-	}
+	Tab &active_tab();
+	const Tab &active_tab() const;
 
-	std::size_t active_tab_index() const {
-		return _active_tab;
-	}
+	std::size_t active_tab_index() const;
 
-	const Tab &active_tab() const {
-		return _tabs[_active_tab];
-	}
+	void set_active_tab(std::size_t idx);
 
-	void set_active_tab(std::size_t idx) {
-		assert(idx < _tabs.size());
-		_active_tab = idx;
-	}
+	// active_project returns the project of the active tab (shorthand for active_tab().project()).
+	Project &active_project();
+	const Project &active_project() const;
 
-	void new_tab() {
-		++_queued_new_tabs;
-	}
+	// preview_channel returns the channel used for previewing notes.
+	// Any playing notes will be played with the voice of the active channel.
+	ChannelState &preview_channel();
+	const ChannelState &preview_channel() const;
 
-	std::span<Tab> tabs() {
-		return _tabs;
-	}
+	// new_tab queues a new tab to be opened.
+	// The tab won't be added until the next frame.
+	void new_tab();
 
-	std::span<const Tab> tabs() const {
-		return _tabs;
-	}
-
-	Project &active_project() {
-		return active_tab().project();
-	}
-
-	const Project &active_project() const {
-		return active_tab().project();
-	}
+	std::span<Tab> tabs();
+	std::span<const Tab> tabs() const;
 
 	void open_project(std::filesystem::path file_path);
 
-	ChannelState preview_channel;
-
+	// trigger_open triggers the open action, which shows a file dialog to select a project file to be loaded.
 	void trigger_open();
 
+	// trigger_save triggers the save action, which saves the project to its current file - only showing a file dialog if the project is not yet associated with a file (i.e. it is untitled).
 	void trigger_save();
 
+	// trigger_save_as works the same as trigger_save, except the file dialog is always shown, and the project's associated file is always updated to whatever file is selected.
 	void trigger_save_as();
 
+	// trigger_export triggers the export action, which shows a file dialog to select where to save to
 	void trigger_export();
 
 private:
-	Program() = default;
-
-	enum class FilePickerAction {
-		open_project,
-		save_project,
-		export_project,
-	};
-
-	void render();
-
-	void handle_event(SDL_Event event);
-
-	void show_ui(ui::Context *ctx);
-
-	void handle_shortcuts(ui::Context *ctx);
-
-	void update_sound();
-
-	void release_all();
-
-	void handle_save();
-
-	void show_file_picker(FilePickerAction action, std::span<const SDL_DialogFileFilter> filters, bool save, std::string initial_path = "");
-
-	void handle_file_picker();
-
-	void save_state();
-
-	void update_title() const;
-
-	std::vector<Tab> _tabs;
-	int _queued_new_tabs = 0;
-	std::size_t _active_tab = 0;
-
-	Config _config;
-	std::filesystem::path _config_path;
-	bool _config_dirty = false;
-	std::uint64_t _last_config_change = 0;
-
-	ui::Theme _theme;
-	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> _system_cursors;
-	std::vector<TTF_Font *> _ui_font_by_size;
-	std::array<UniqueSDLPtr<SDL_Texture>, ResData::count> _textures;
-
-	UniqueSDLPtr<SDL_Window> _window;
-	UniqueSDLPtr<SDL_Renderer> _renderer;
-	UniqueSDLPtr<TTF_TextEngine> _text_engine;
-	UniqueSDLPtr<SDL_AudioStream> _audio_stream;
-
-	std::uint64_t _last_timestamp = 0;
-	int _fps = 0;
-	int _fps_counter = 0;
-	std::uint64_t _last_fps_sample = 0;
-
-	std::bitset<SDL_SCANCODE_COUNT> _held_keys;
-	std::bitset<SDL_SCANCODE_COUNT> _last_held_keys;
-	SDL_MouseButtonFlags _held_buttons = 0;
-	SDL_MouseButtonFlags _last_held_buttons = 0;
-	SDL_Point _mouse_pos{-1, -1};
-	bool _mouse_left = false;
-	SDL_Point _last_mouse_pos{};
-	SDL_Point _mouse_wheel_motion{};
-
-	ui::State _ui_state;
-	ui::DrawCommandBuffer _ui_draw_buf;
-	ui::TabStrip _tab_strip;
-	double _ui_tab_offset = 0;
-
-	struct TitleMemo {
-		bool was_unsaved = false;
-		std::size_t active_tab = 0;
-
-		bool operator==(const TitleMemo &other) const = default;
-	} _title_memo;
-
-	struct FilePickerResult {
-		FilePickerAction action;
-		std::mutex mutex;
-		bool cancelled = false;
-		std::optional<std::filesystem::path> path;
-	};
-	std::shared_ptr<FilePickerResult> _file_picker_result;
+	Impl *_impl;
 };
 } // namespace seq::editor

@@ -72,9 +72,9 @@ void PianoRoll::show(Context *ctx, SDL_Rect bounds) {
 		? screen_pos_cell(ctx->mouse_pos, bounds).y
 		: _floating_note_row;
 	if (_should_play_preview_key && valid_key_index(hovered_row)) {
-		replace_preview_key(ctx->prg->preview_channel, KeyIndex(hovered_row));
+		replace_preview_key(ctx->prg->preview_channel(), KeyIndex(hovered_row));
 	} else {
-		clear_preview_key(ctx->prg->preview_channel);
+		clear_preview_key(ctx->prg->preview_channel());
 	}
 }
 
