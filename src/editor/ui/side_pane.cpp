@@ -76,7 +76,7 @@ static void channel_button(Context *ctx, SDL_Rect bounds, ProjectChannel &channe
 			bounds.h,
 			bounds.h,
 		},
-		.tint = ctx->theme->fg,
+		.tint = ctx->theme->piano_roll_note(channel.props().color),
 	});
 
 	int action_spacing = (bounds.h - button_size_medium) / 2;
