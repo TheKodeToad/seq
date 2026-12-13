@@ -100,10 +100,12 @@ using DrawCommand = std::variant<
 
 class DrawCommandBuffer {
 public:
+	// draw appends a draw command. Commands are run in reverse order meaning that the first drawn elements are shown on top.
 	void draw(DrawCommand cmd) {
 		_commands.emplace_back(std::move(cmd));
 	}
 
+	// draw_on_top prepends a draw command. This shows on top due to commands being run in reverse order, as mentioned in draw.
 	void draw_on_top(DrawCommand cmd) {
 		_commands.emplace(_commands.begin(), std::move(cmd));
 	}
@@ -199,6 +201,11 @@ struct Context {
 
 void show_modals(Context *ctx);
 
+// clickable updates a clickable element. 
+// If the mouse is pressed while it is hovered, it will become the active element.
+// If the mouse is released while it is hovered and active, true will be returned to indicate a click.
+// It only handles the click logic, rendering and setting the cursor has to be done separately.
+// See also: button.
 bool clickable(Context *ctx, ID id, SDL_Rect bounds);
 
 struct ButtonPalette {
@@ -212,16 +219,18 @@ struct ButtonPalette {
 	static ButtonPalette danger(const Theme &theme);
 };
 
-// button, when no palette is provided, creates a transparent button.
+// button draws the background of a button and returns true if it is clicked.
+// It also implements the logic for changing the cursor.
 bool button(Context *ctx, ID id, SDL_Rect bounds, bool enabled = true);
-
-// button, when a palette is provided, creates a button with the chosen colours.
 bool button(Context *ctx, ID id, SDL_Rect bounds, bool enabled, ButtonPalette palette);
 
+// text_button shows a button with text and returns true if it is clicked.
+// The width should be determined with text_button_width and the height using a button_size_... constant.
 bool text_button(Context *ctx, ID id, SDL_Rect bounds, std::string_view text, bool enabled, ButtonPalette palette);
 
 int text_button_width(Context *ctx, std::string_view text);
 
+// slider shows a slider using the provided parameters, and returns the new value when it has been changed by the user.
 int slider(Context *ctx, ID id, SDL_Rect bounds, int current, int min, int max, int step, std::string_view suffix = {});
 
 bool should_show_tooltip(const State &state, ID id);
@@ -238,5 +247,7 @@ std::size_t message_box(
 	SDL_Texture *icon
 );
 
+// step_anim updates an animation based on the current and target value. delta should be passed from Context::delta_time.
+// The result should be converted to an integer using std::round, since the lack of precision can cause the animation to get stuck.
 double step_anim(double current, double target, double delta);
 } // namespace seq::editor::ui
