@@ -20,8 +20,8 @@ class Project;
 class ProjectChannel;
 
 struct ProjectProperties {
-	int tempo = 480;
-	int tuning = 440;
+	std::uint16_t tempo = 480;
+	std::uint16_t tuning = 440;
 };
 
 // Project represents a project's content as well as the in-editor state.

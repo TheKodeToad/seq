@@ -153,7 +153,6 @@ struct UpdateChannelProps {
 	}
 };
 
-
 struct UpdateVoice {
 	std::size_t channel_idx;
 	std::optional<Voice> old_voice;
@@ -198,7 +197,7 @@ struct MoveRegion {
 			target_range = channel.notes_starting_in_range(0, source.w);
 		} else {
 			target_range = channel.notes_starting_in_range(
-				target.x, 
+				target.x,
 				std::min(std::size_t(source.w), project->length() - target.x)
 			);
 		}
@@ -237,7 +236,7 @@ struct CloneRegion {
 			range = channel.notes_starting_in_range(0, source.w);
 		} else {
 			range = channel.notes_starting_in_range(
-				target.x, 
+				target.x,
 				std::min(std::size_t(source.w), project->length() - target.x)
 			);
 		}
@@ -376,11 +375,16 @@ tl::expected<Project, SequenceReadError> Project::load(std::filesystem::path pat
 	SequenceHeader &header = header_result.value();
 	result._props = ProjectProperties{
 		.tempo = header.tempo,
+		.tuning = header.tuning,
 	};
 	result.set_length_untracked(std::max<std::uint32_t>(1, header.length));
 
-	for (auto &channel : header.channels) {
-		result.create_channel_untracked().voice_untracked() = std::move(channel.voice);
+	for (auto &channel_desc : header.channels) {
+		auto &channel = result.create_channel_untracked();
+		channel.voice_untracked() = std::move(channel_desc.voice);
+		channel.props_untracked() = ProjectChannelProperties{
+			.color = channel_desc.color,
+		};
 	}
 
 	std::size_t col = 0;
@@ -470,14 +474,18 @@ tl::expected<void, SequenceWriteError> Project::save() {
 	channels.reserve(_channels.size());
 
 	for (const auto &channel : _channels) {
-		channels.push_back(SequenceHeader::Channel{.voice = {channel.voice()}});
+		channels.push_back(SequenceHeader::Channel{
+			.voice = channel.voice(),
+			.color = channel.props().color,
+		});
 	}
 
 	auto write_result = write_sequence_header(
 		SequenceHeader{
 			.version_major = 0, // it doesn't matter (shuttup warnings)
-			.tempo = std::uint16_t(_props.tempo),
+			.tempo = _props.tempo,
 			.length = std::uint32_t(_length),
+			.tuning = _props.tuning,
 			.channels = std::move(channels),
 		},
 		file

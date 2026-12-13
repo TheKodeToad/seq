@@ -15,7 +15,7 @@ namespace seq {
 constexpr auto sequence_header_magic = "seq\0"sv;
 
 constexpr std::uint16_t sequence_current_version_major = 0;
-constexpr std::uint16_t sequence_current_version_minor = 5;
+constexpr std::uint16_t sequence_current_version_minor = 6;
 
 std::string_view sequence_read_error_string(SequenceReadError err) {
 	using enum SequenceReadError;
@@ -118,6 +118,15 @@ static tl::expected<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 		return tl::unexpected{file.eof() ? invalid_header : io};
 	}
 
+	std::uint16_t tuning = 440;
+	if (minor_version >= 6) {
+		auto maybe_tuning = misc::read_little_endian<std::uint16_t>(file);
+		if (!maybe_tuning.has_value()) {
+			return tl::unexpected{file.eof() ? invalid_header : io};
+		}
+		tuning = maybe_tuning.value();
+	}
+
 	if (minor_version < 4) {
 		// leave some room for some more stuff
 		// (we only did this before version 4)
@@ -212,13 +221,26 @@ static tl::expected<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 			}
 		}
 
-		channels.push_back(SequenceHeader::Channel{.voice = std::move(voice)});
+		auto color = ChannelColor::blue;
+		if (minor_version >= 6) {
+			auto maybe_color = misc::read_little_endian<ChannelColor>(file);
+			if (!maybe_color.has_value()) {
+				return tl::unexpected(file.eof() ? invalid_channel_data : io);
+			}
+			color = maybe_color.value();
+		}
+
+		channels.push_back(SequenceHeader::Channel{
+			.voice = std::move(voice),
+			.color = color,
+		});
 	}
 
 	return SequenceHeader{
 		.version_major = 0,
 		.tempo = tempo.value(),
 		.length = length.value(),
+		.tuning = tuning,
 		.channels = std::move(channels),
 	};
 }
@@ -315,6 +337,11 @@ tl::expected<void, SequenceWriteError> write_sequence_header(const SequenceHeade
 		return tl::unexpected(io);
 	}
 
+	ok = misc::write_little_endian<std::uint16_t>(file, header.tuning);
+	if (!ok) {
+		return tl::unexpected(io);
+	}
+
 	std::size_t channel_count = header.channels.size();
 	if (channel_count < 1) {
 		return tl::unexpected(too_few_channels);
@@ -373,12 +400,24 @@ tl::expected<void, SequenceWriteError> write_sequence_header(const SequenceHeade
 				return tl::unexpected(io);
 			}
 
-			for (std::int8_t value : values) {
-				bool ok = misc::write_little_endian<std::uint8_t>(file, value);
+			for (int value : values) {
+				if (
+					value < std::numeric_limits<std::int8_t>::min()
+					|| value > std::numeric_limits<std::int8_t>::max()
+				) {
+					return tl::unexpected(envelope_value_out_of_range);
+				}
+
+				bool ok = misc::write_little_endian(file, std::int8_t(value));
 				if (!ok) {
 					return tl::unexpected(io);
 				}
 			}
+		}
+
+		ok = misc::write_little_endian(file, channel.color);
+		if (!ok) {
+			return tl::unexpected(io);
 		}
 	}
 

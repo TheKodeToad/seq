@@ -40,7 +40,7 @@ enum class SequenceWriteError {
 
 std::string_view sequence_write_error_string(SequenceWriteError err);
 
-enum class ChannelColor {
+enum class ChannelColor : std::uint8_t {
 	red,
 	orange,
 	yellow,
@@ -58,7 +58,6 @@ static const std::array all_channel_colors{
 	ChannelColor::blue,
 	ChannelColor::purple,
 	ChannelColor::pink,
-
 };
 
 struct SequenceHeader {
@@ -66,6 +65,7 @@ struct SequenceHeader {
 
 	std::uint16_t tempo;
 	std::uint32_t length;
+	std::uint16_t tuning;
 
 	struct Channel {
 		Voice voice;
