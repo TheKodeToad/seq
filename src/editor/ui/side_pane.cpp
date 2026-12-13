@@ -8,7 +8,6 @@
 
 #include "../editor.hpp"
 #include "../resources.hpp"
-#include "channel_properties.hpp"
 #include "sequence_properties.hpp"
 #include "side_pane.hpp"
 #include "theme.hpp"
@@ -145,38 +144,6 @@ static void channel_button(Context *ctx, SDL_Rect bounds, ProjectChannel &channe
 			ghost_bounds.x + ghost_bounds.w / 2,
 			ghost_bounds.y + ghost_bounds.h + spacing_small,
 			channel.ghost_notes ? "Hide Translucent Notes" : "Show Translucent Notes"
-		);
-	}
-
-	action_x -= button_size_medium + spacing_small;
-	SDL_Rect props_bounds{
-		bounds.x + bounds.w + action_x,
-		bounds.y + action_spacing,
-		button_size_medium,
-		button_size_medium,
-	};
-
-	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_properties),
-		.dst_rect = props_bounds,
-	});
-
-	ID props_id = UNIQUE_ID;
-	props_id.discrim = std::uintptr_t(&channel);
-	bool props_pressed = button(ctx, props_id, props_bounds);
-	if (props_pressed) {
-		ctx->state->modal_dialog = ChannelPropertiesEditor{
-			bounds.x,
-			bounds.y + bounds.h,
-			idx
-		};
-	}
-	if (should_show_tooltip(*ctx->state, props_id)) {
-		tooltip(
-			ctx,
-			props_bounds.x + props_bounds.w / 2,
-			props_bounds.y + props_bounds.h + spacing_small,
-			"Properties"
 		);
 	}
 
@@ -335,7 +302,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 	ctx->draw(ctx->make_text(
 		ctx->ui_font_large,
-		"Selected Channel",
+		"Channel Properties",
 		SDL_Point{inner_bounds.x, inner_bounds.y + y},
 		ctx->theme->fg
 	));
@@ -654,6 +621,48 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	}
 
 	y += spacing_medium;
+
+	ctx->draw(ctx->make_text(
+		ctx->ui_font_normal,
+		"Color:",
+		SDL_Point{inner_bounds.x, inner_bounds.y + y},
+		ctx->theme->fg
+	));
+	y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
+
+	int color_x = 0;
+	ID color_id_base = UNIQUE_ID;
+	for (ChannelColor color : all_channel_colors) {
+		ID color_id = color_id_base;
+		color_id.discrim = std::size_t(color);
+
+		SDL_Rect color_bounds{
+			inner_bounds.x + color_x,
+			inner_bounds.y + y,
+			button_size_small,
+			button_size_small,
+		};
+		if (color == channel.props().color) {
+			ctx->draw(DrawTexture{
+				.texture = ctx->prg->texture(ResID::icon_tick),
+				.dst_rect = color_bounds,
+			});
+		}
+		ctx->draw(DrawFilledRect{color_bounds, ctx->theme->piano_roll_note(color)});
+
+		bool clicked = clickable(ctx, color_id, color_bounds);
+		if (clicked) {
+			ProjectChannelProperties new_props = channel.props();
+			new_props.color = color;
+			channel.update_props(&project, new_props);
+		}
+		if (ctx->state->hovered == color_id || ctx->state->active == color_id) {
+			ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+		}
+
+		color_x += button_size_small + spacing_small;
+	}
+	y += button_size_small + spacing_medium;
 
 	std::string_view delete_text = "Delete Channel";
 	bool delete_pressed = text_button(

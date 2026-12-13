@@ -89,8 +89,6 @@ add_executable(seq
 	src/editor/resources.hpp
 	src/editor/sdl_util.cpp
 	src/editor/sdl_util.hpp
-	src/editor/ui/channel_properties.cpp
-	src/editor/ui/channel_properties.hpp
 	src/editor/ui/envelope_editor.cpp
 	src/editor/ui/envelope_editor.hpp
 	src/editor/ui/piano_roll.cpp
