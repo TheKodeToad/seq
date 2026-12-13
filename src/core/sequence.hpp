@@ -48,6 +48,8 @@ enum class ChannelColor : std::uint8_t {
 	blue,
 	purple,
 	pink,
+	brown,
+	gray,
 };
 
 static const std::array all_channel_colors{
@@ -58,6 +60,8 @@ static const std::array all_channel_colors{
 	ChannelColor::blue,
 	ChannelColor::purple,
 	ChannelColor::pink,
+	ChannelColor::brown,
+	ChannelColor::gray,
 };
 
 struct SequenceHeader {

@@ -889,7 +889,7 @@ void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active,
 				bounds.x + handle_width + handle_padding * 2,
 				bounds.y + (bounds.h - font_height) / 2,
 			},
-			ctx->theme->fg,
+			ctx->theme->piano_roll_note_fg,
 		});
 	}
 

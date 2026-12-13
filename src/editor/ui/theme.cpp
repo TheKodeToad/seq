@@ -126,6 +126,9 @@ tl::expected<void, std::string> Theme::parse(std::string_view content) {
 			MAP_COLOR(piano_roll_note_blue);
 			MAP_COLOR(piano_roll_note_purple);
 			MAP_COLOR(piano_roll_note_pink);
+			MAP_COLOR(piano_roll_note_brown);
+			MAP_COLOR(piano_roll_note_gray);
+			MAP_COLOR(piano_roll_note_fg);
 			MAP_COLOR(piano_roll_bg);
 			MAP_COLOR(piano_roll_grid);
 			MAP_COLOR(piano_roll_header);
@@ -153,6 +156,10 @@ SDL_Color Theme::piano_roll_note(ChannelColor color) const {
 		return piano_roll_note_purple;
 	case ChannelColor::pink:
 		return piano_roll_note_pink;
+	case ChannelColor::brown:
+		return piano_roll_note_brown;
+	case ChannelColor::gray:
+		return piano_roll_note_gray;
 	}
 
 	assert(false && "Unexpected ChannelColor");

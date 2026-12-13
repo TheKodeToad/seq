@@ -37,6 +37,9 @@ struct Theme {
 	SDL_Color piano_roll_note_blue{};
 	SDL_Color piano_roll_note_purple{};
 	SDL_Color piano_roll_note_pink{};
+	SDL_Color piano_roll_note_brown{};
+	SDL_Color piano_roll_note_gray{};
+	SDL_Color piano_roll_note_fg{};
 	SDL_Color piano_roll_bg{};
 	SDL_Color piano_roll_grid{};
 	SDL_Color piano_roll_header{};

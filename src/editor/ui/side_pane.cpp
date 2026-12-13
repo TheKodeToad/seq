@@ -646,6 +646,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			ctx->draw(DrawTexture{
 				.texture = ctx->prg->texture(ResID::icon_tick),
 				.dst_rect = color_bounds,
+				.tint = ctx->theme->piano_roll_note_fg,
 			});
 		}
 		ctx->draw(DrawFilledRect{color_bounds, ctx->theme->piano_roll_note(color)});
