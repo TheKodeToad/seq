@@ -325,7 +325,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	for (VoiceType type : all_voice_types) {
 		if (inner_bounds.x + voice_button_x + button_size_large > inner_bounds.x + inner_bounds.w) {
 			voice_button_x = 0;
-			y += button_size_large + spacing_medium;
+			y += button_size_large + spacing_small;
 		}
 
 		ID id = UNIQUE_ID;
@@ -367,7 +367,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			);
 		}
 
-		voice_button_x += button_size_large + spacing_medium;
+		voice_button_x += button_size_large + spacing_small;
 	}
 
 	y += button_size_large + spacing_medium;
