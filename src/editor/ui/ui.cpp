@@ -112,6 +112,53 @@ void DrawCommandBuffer::present(SDL_Renderer *renderer, float scale) {
 	_commands.clear();
 }
 
+bool Context::key_combo_pressed(KeyCombo combo) const {
+	if (!key_pressed(combo.key)) {
+		return false;
+	}
+
+	if ((combo.modifiers & SDL_KMOD_CTRL) != 0) {
+		if ((combo.modifiers & modifier_keys & SDL_KMOD_CTRL) == 0) {
+			// if either of the ctrl keys are required, and none of the required keys ctrl keys are present,
+			// then don't consider the combination active
+			return false;
+		}
+	} else if ((modifier_keys & SDL_KMOD_CTRL) != 0) {
+		// if the neither of the ctrl keys are required, but are pressed anyway
+		// then don't consider the combination active
+		return false;
+	}
+
+	// same as above
+	if ((combo.modifiers & SDL_KMOD_ALT) != 0) {
+		if ((combo.modifiers & modifier_keys & SDL_KMOD_ALT) == 0) {
+			return false;
+		}
+	} else if ((modifier_keys & SDL_KMOD_ALT) != 0) {
+		return false;
+	}
+
+	// same as above
+	if ((combo.modifiers & SDL_KMOD_SHIFT) != 0) {
+		if ((combo.modifiers & modifier_keys & SDL_KMOD_SHIFT) == 0) {
+			return false;
+		}
+	} else if ((modifier_keys & SDL_KMOD_SHIFT) != 0) {
+		return false;
+	}
+
+	// same as above
+	if ((combo.modifiers & SDL_KMOD_GUI) != 0) {
+		if ((combo.modifiers & modifier_keys & SDL_KMOD_GUI) == 0) {
+			return false;
+		}
+	} else if ((modifier_keys & SDL_KMOD_GUI) != 0) {
+		return false;
+	}
+
+	return true;
+}
+
 void Context::block_input() {
 	held_buttons = 0;
 	pressed_buttons = 0;

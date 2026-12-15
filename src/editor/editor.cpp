@@ -611,6 +611,7 @@ struct Program::Impl {
 			.pressed_buttons = held_buttons & ~last_held_buttons,
 			.held_keys = held_keys,
 			.pressed_keys = held_keys & ~last_held_keys,
+			.modifier_keys = SDL_GetModState(),
 			.mouse_pos = mouse_pos,
 			.mouse_motion = SDL_Point{mouse_pos.x - last_mouse_pos.x, mouse_pos.y - last_mouse_pos.y},
 			.mouse_wheel_motion = mouse_wheel_motion,
@@ -786,24 +787,20 @@ struct Program::Impl {
 			}
 		}
 
-		if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
-			if (ctx->key_pressed(SDL_SCANCODE_Z)) {
-				if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
-					if (active_project().can_redo()) {
-						active_project().redo();
-					}
-				} else {
-					if (active_project().can_undo()) {
-						active_project().undo();
-					}
+		if (ctx->modifier_keys != 0) {
+			if (ctx->key_combo_pressed(ui::shortcut_undo)) {
+				if (active_project().can_undo()) {
+					active_project().undo();
 				}
-			} else if (ctx->key_pressed(SDL_SCANCODE_S)) {
-				if (ctx->key_held(SDL_SCANCODE_LSHIFT)) {
-					trigger_save_as();
-				} else {
-					trigger_save();
+			} else if (ctx->key_combo_pressed(ui::shortcut_redo)) {
+				if (active_project().can_redo()) {
+					active_project().redo();
 				}
-			} else if (ctx->key_pressed(SDL_SCANCODE_O)) {
+			} else if (ctx->key_combo_pressed(ui::shortcut_save)) {
+				trigger_save();
+			} else if (ctx->key_combo_pressed(ui::shortcut_save_as)) {
+				trigger_save_as();
+			} else if (ctx->key_combo_pressed(ui::shortcut_open)) {
 				trigger_open();
 			}
 		}
@@ -1022,7 +1019,6 @@ struct Program::Impl {
 
 		bool operator==(const TitleMemo &other) const = default;
 	} title_memo;
-
 	struct FilePickerResult {
 		FilePickerAction action;
 		std::mutex mutex;

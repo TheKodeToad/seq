@@ -247,7 +247,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 		return;
 	}
 
-	if (ctx->key_held(SDL_SCANCODE_LCTRL) && ctx->key_pressed(SDL_SCANCODE_A)) {
+	if (ctx->key_combo_pressed(shortcut_select_all)) {
 		_selection = SDL_Rect{0, 0, _grid_width, int(key_index_max) + 1};
 	}
 

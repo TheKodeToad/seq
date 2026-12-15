@@ -130,6 +130,32 @@ constexpr int button_size_small = 16;
 constexpr int button_size_medium = 24;
 constexpr int button_size_large = 32;
 
+// KeyCombo represents a basic keyboard shortcut with modifiers are a key.
+// All modifiers must be matched, though SDL_KMOD_CTRL, SDL_KMOD_ALT etc. allows for matching either the left or right key.
+struct KeyCombo {
+	SDL_Keymod modifiers;
+	SDL_Scancode key;
+};
+
+// Some generic keyboard shortcuts for use with Context::key_combo_pressed follow.
+// These are useful for convenience and to avoid duplication.
+// If a shortcut ought to have multiple key combinations bound, it can easily be updated here.
+
+constexpr KeyCombo shortcut_save{SDL_KMOD_CTRL, SDL_SCANCODE_S};
+
+constexpr KeyCombo shortcut_save_as{SDL_KMOD_CTRL | SDL_KMOD_SHIFT, SDL_SCANCODE_S};
+
+constexpr KeyCombo shortcut_open{SDL_KMOD_CTRL, SDL_SCANCODE_O};
+
+constexpr KeyCombo shortcut_undo{SDL_KMOD_CTRL, SDL_SCANCODE_Z};
+
+constexpr KeyCombo shortcut_select_all{SDL_KMOD_CTRL, SDL_SCANCODE_A};
+
+constexpr std::array shortcut_redo{
+	KeyCombo{SDL_KMOD_CTRL | SDL_KMOD_SHIFT, SDL_SCANCODE_Z},
+	KeyCombo{SDL_KMOD_CTRL, SDL_SCANCODE_Y},
+};
+
 // Context provides a context for displaying UI elements.
 struct Context {
 	State *state = nullptr;
@@ -139,8 +165,11 @@ struct Context {
 	double delta_time = 0;
 	SDL_MouseButtonFlags held_buttons = 0;
 	SDL_MouseButtonFlags pressed_buttons = 0;
+	// held_keys represents the set of keys which are currently held (but not necessarily pressed on the current frame).
 	std::bitset<SDL_SCANCODE_COUNT> held_keys;
+	// pressed_keys represents the set of keys which were pressed on the current frame.
 	std::bitset<SDL_SCANCODE_COUNT> pressed_keys;
+	SDL_Keymod modifier_keys = 0;
 	SDL_Point mouse_pos{};
 	SDL_Point mouse_motion{};
 	SDL_Point mouse_wheel_motion{};
@@ -165,8 +194,23 @@ struct Context {
 		return held_keys[scancode];
 	}
 
+	// key_pressed returns true if the supplied key was pressed on the current frame.
 	bool key_pressed(SDL_Scancode scancode) const {
 		return pressed_keys[scancode];
+	}
+
+	// key_combo_pressed, given a single value, returns true if the supplied key combination was pressed on the current frame.
+	bool key_combo_pressed(KeyCombo combo) const;
+
+	// key_combo_pressed, given an array, returns true if any of the supplied key combinations were pressed on the current frame.
+	template <std::size_t N>
+	bool key_combo_pressed(std::array<KeyCombo, N> combos) const {
+		for (const auto &combo : combos) {
+			if (key_combo_pressed(combo)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void draw(DrawCommand cmd) const {
