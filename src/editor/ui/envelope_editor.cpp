@@ -131,7 +131,9 @@ void EnvelopeEditor::update_scroll(Context *ctx, SDL_Rect bounds) {
 	}
 	_target_scroll_x = std::max(_target_scroll_x, 0);
 
-	_animated_scroll_x = step_anim(_animated_scroll_x, _target_scroll_x, ctx->delta_time);
+	_animated_scroll_x = ctx->prg->config().smooth_scrolling
+		? step_anim(_animated_scroll_x, _target_scroll_x, ctx->delta_time)
+		: _target_scroll_x;
 }
 
 std::optional<std::vector<int>> EnvelopeEditor::show_values(Context *ctx, SDL_Rect bounds, const std::vector<int> &values, const ValueParams &params) {

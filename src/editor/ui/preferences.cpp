@@ -115,6 +115,19 @@ void preferences(Context *ctx) {
 
 	y += button_size_large + spacing_medium;
 
+	bool smooth_scrolling = checkbox(
+		ctx,
+		UNIQUE_ID,
+		bounds.x,
+		bounds.y + y,
+		conf.smooth_scrolling,
+		"Animate while scrolling"
+	);
+	if (smooth_scrolling != conf.smooth_scrolling) {
+		ctx->prg->update_config().smooth_scrolling = smooth_scrolling;
+	}
+	y += button_size_small + spacing_medium;
+
 	bool channel_ghost_default = checkbox(
 		ctx,
 		UNIQUE_ID,

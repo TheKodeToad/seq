@@ -16,6 +16,7 @@ public:
 	std::string last_project_dir;
 	std::string last_export_dir;
 	bool light_mode = false;
+	bool smooth_scrolling = true;
 	bool channel_ghost_notes_default = false;
 
 	void add_recent_file(std::string path);

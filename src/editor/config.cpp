@@ -86,6 +86,8 @@ tl::expected<Config, std::string> Config::load(const std::filesystem::path &path
 		} else if (reader.current_section == "preferences") {
 			if (entry.key == "light_mode") {
 				result.light_mode = parse<bool>(entry.value);
+			} else if (entry.key == "smooth_scrolling") {
+				result.smooth_scrolling = parse<bool>(entry.value);
 			} else if (entry.key == "channel_ghost_notes_default") {
 				result.channel_ghost_notes_default = parse<bool>(entry.value);
 			}
@@ -120,6 +122,7 @@ bool Config::save(const std::filesystem::path &path) const {
 	}
 	stream << "[preferences]\n";
 	stream << "light_mode=" << (light_mode ? "true" : "false") << '\n';
+	stream << "smooth_scrolling=" << (smooth_scrolling ? "true" : "false") << '\n';
 	stream << "channel_ghost_notes_default=" << (channel_ghost_notes_default ? "true" : "false") << '\n';
 	return stream.good();
 }

@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include <SDL3/SDL.h>
 
 #include "../editor.hpp"
@@ -33,9 +35,11 @@ void TabStrip::show(Context *ctx, SDL_Rect bounds) {
 	_target_scroll = std::max(_target_scroll, 0);
 	_target_scroll = std::min(_target_scroll, std::max(full_width - bounds.w, 0));
 
-	_scroll_anim = step_anim(_scroll_anim, _target_scroll, ctx->delta_time);
+	_scroll_anim = ctx->prg->config().smooth_scrolling
+		? step_anim(_scroll_anim, _target_scroll, ctx->delta_time)
+		: _target_scroll;
 
-	auto scroll = int(_scroll_anim);
+	auto scroll = int(std::round(_scroll_anim));
 
 	bool any_hovered = false;
 
