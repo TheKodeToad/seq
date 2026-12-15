@@ -71,6 +71,10 @@ public:
 
 	void fill_sample_buffer(std::span<SampleInt> samples);
 
+	ui::PianoRoll &piano_roll() {
+		return _piano_roll;
+	}
+
 private:
 	bool _playing = false;
 	int _playhead = 0;

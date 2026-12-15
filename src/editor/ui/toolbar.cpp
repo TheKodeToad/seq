@@ -86,11 +86,14 @@ static bool toolbar_dropdown(Context *ctx, Toolbar::Layout *layout, ID id, bool 
 	return button(ctx, id, bounds, enabled);
 }
 
-static void toolbar_clock(Context *ctx, Toolbar::Layout *layout) {
+void Toolbar::clock(Context *ctx, Toolbar::Layout *layout) {
 	layout->x += spacing_small;
 
 	std::string time = ctx->prg->active_tab().playhead_time();
 	SDL_Texture *texture = ctx->prg->texture(ResID::icon_clock_digits);
+
+	int start_x = layout->x;
+	constexpr int digit_size = 16;
 
 	for (char ch : time) {
 		int ch_idx;
@@ -108,11 +111,13 @@ static void toolbar_clock(Context *ctx, Toolbar::Layout *layout) {
 			src_rect.w = texture->w - src_rect.x;
 		}
 
+		float aspect_ratio = float(src_rect.w) / float(src_rect.h);
+
 		SDL_Rect dst_rect{
 			layout->bounds.x + layout->x,
-			layout->bounds.y + layout->bounds.h / 2 - texture->h,
-			src_rect.w * 2,
-			src_rect.h * 2,
+			layout->bounds.y + (layout->bounds.h - digit_size) / 2,
+			int(digit_size * aspect_ratio),
+			digit_size,
 		};
 
 		ctx->draw(DrawTexture{
@@ -123,6 +128,38 @@ static void toolbar_clock(Context *ctx, Toolbar::Layout *layout) {
 		});
 
 		layout->x += dst_rect.w;
+	}
+
+	Tab &tab = ctx->prg->active_tab();
+	SDL_Rect bounds{
+		layout->bounds.x + start_x,
+		layout->bounds.y,
+		layout->x - start_x,
+		layout->bounds.h,
+	};
+	ID id = UNIQUE_ID;
+	clickable(ctx, id, bounds);
+	if (ctx->state->active == id) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
+
+		if (!_dragging_clock) {
+			_dragging_clock = true;
+			_clock_drag_start = ctx->mouse_pos.x;
+			_clock_playhead_start = tab.playhead();
+		}
+
+		int new_playhead = _clock_playhead_start + ((ctx->mouse_pos.x - _clock_drag_start) * int(tab.project().length()) / (bounds.w * 4));
+		new_playhead = std::min(new_playhead, int(tab.project().length()));
+		if (ctx->mouse_motion.x != 0 && tab.playhead() != new_playhead) {
+			tab.seek(new_playhead);
+		}
+
+		tab.piano_roll().scroll_to_playhead();
+	} else {
+		_dragging_clock = false;
+		if (ctx->state->hovered == id) {
+			ctx->set_cursor(SDL_SYSTEM_CURSOR_POINTER);
+		}
 	}
 
 	layout->x += spacing_small;
@@ -372,7 +409,7 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 		ctx->prg->active_tab().seek(0);
 	}
 
-	toolbar_clock(ctx, &layout);
+	clock(ctx, &layout);
 
 	toolbar_waveform(ctx, &layout, _sample_scope);
 

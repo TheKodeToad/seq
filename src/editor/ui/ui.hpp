@@ -3,6 +3,7 @@
 #include <bitset>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -201,7 +202,7 @@ struct Context {
 
 void show_modals(Context *ctx);
 
-// clickable updates a clickable element. 
+// clickable updates a clickable element.
 // If the mouse is pressed while it is hovered, it will become the active element.
 // If the mouse is released while it is hovered and active, true will be returned to indicate a click.
 // It only handles the click logic, rendering and setting the cursor has to be done separately.

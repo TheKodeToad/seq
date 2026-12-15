@@ -97,6 +97,14 @@ void PianoRoll::update_header(Context *ctx, SDL_Rect bounds, int playhead_offset
 }
 
 void PianoRoll::update_scroll(Context *ctx, SDL_Rect bounds, SDL_Rect grid_bounds) {
+	if (_scroll_to_playhead) {
+		_target_x_scroll = int(ctx->prg->active_tab().playhead_fractional() * float(_x_scale)) - grid_bounds.w / 2;
+		if (std::abs(_target_x_scroll - _x_scroll_anim) < 10) {
+			_x_scroll_anim = _target_x_scroll;
+		}
+		_scroll_to_playhead = false;
+	}
+
 	if (SDL_PointInRect(&ctx->mouse_pos, &bounds)) {
 		if (ctx->key_held(SDL_SCANCODE_LCTRL)) {
 			auto scale_change = (ctx->mouse_wheel_motion.x + ctx->mouse_wheel_motion.y) * 5;

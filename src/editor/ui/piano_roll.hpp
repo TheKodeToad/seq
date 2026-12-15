@@ -26,6 +26,10 @@ class PianoRoll {
 public:
 	void show(Context *ctx, SDL_Rect bounds);
 
+	void scroll_to_playhead() {
+		_scroll_to_playhead = true;
+	}
+
 private:
 	void update_header(Context *ctx, SDL_Rect bounds, int playhead_offset);
 
@@ -82,6 +86,7 @@ private:
 	double _y_scroll_anim = _y_scroll;
 	int _target_x_scroll = _x_scroll;
 	int _target_y_scroll = _y_scroll;
+	bool _scroll_to_playhead = false;
 
 	bool _should_play_preview_key = false;
 	bool _playing_preview_key = false;
