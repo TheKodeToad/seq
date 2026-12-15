@@ -59,6 +59,62 @@ void preferences(Context *ctx) {
 
 	const auto &conf = ctx->prg->config();
 
+	ctx->draw(ctx->make_text(
+		ctx->ui_font_normal,
+		"Appearance:",
+		SDL_Point{bounds.x, bounds.y + y},
+		ctx->theme->fg
+	));
+	y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
+
+	SDL_Rect light_mode_bounds{
+		bounds.x,
+		bounds.y + y,
+		button_size_large,
+		button_size_large,
+	};
+
+	if (conf.light_mode) {
+		ctx->draw(DrawStrokedRect{
+			.rect = light_mode_bounds,
+			.color = ctx->theme->fg_faded,
+		});
+	}
+	ctx->draw(DrawTexture{
+		.texture = ctx->prg->texture(ResID::icon_light_mode),
+		.dst_rect = light_mode_bounds,
+	});
+
+	bool light_mode_pressed = button(ctx, UNIQUE_ID, light_mode_bounds);
+	if (light_mode_pressed) {
+		ctx->prg->update_config().light_mode = true;
+	}
+
+	SDL_Rect dark_mode_bounds{
+		bounds.x + button_size_large + spacing_small,
+		bounds.y + y,
+		button_size_large,
+		button_size_large,
+	};
+
+	if (!conf.light_mode) {
+		ctx->draw(DrawStrokedRect{
+			.rect = dark_mode_bounds,
+			.color = ctx->theme->fg_faded,
+		});
+	}
+	ctx->draw(DrawTexture{
+		.texture = ctx->prg->texture(ResID::icon_dark_mode),
+		.dst_rect = dark_mode_bounds,
+	});
+
+	bool dark_mode_pressed = button(ctx, UNIQUE_ID, dark_mode_bounds);
+	if (dark_mode_pressed) {
+		ctx->prg->update_config().light_mode = false;
+	}
+
+	y += button_size_large + spacing_medium;
+
 	bool channel_ghost_default = checkbox(
 		ctx,
 		UNIQUE_ID,
@@ -70,6 +126,7 @@ void preferences(Context *ctx) {
 	if (channel_ghost_default != conf.channel_ghost_notes_default) {
 		ctx->prg->update_config().channel_ghost_notes_default = channel_ghost_default;
 	}
+	y += button_size_small;
 
 	ctx->draw(DrawFilledRect{dialog_bounds, ctx->theme->bg});
 }

@@ -310,9 +310,16 @@ struct Program::Impl {
 		result.config = std::move(config.value());
 
 		auto dark_theme = ResData::get(ResID::theme_dark);
-		auto dark_theme_result = result.theme.parse(dark_theme.content);
+		auto dark_theme_result = result.theme_dark.parse(dark_theme.content);
 		if (!dark_theme_result.has_value()) {
 			return tl::unexpected(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
+		}
+
+		auto light_theme = ResData::get(ResID::theme_light);
+		result.theme_light = result.theme_dark;
+		auto light_theme_result = result.theme_light.parse(light_theme.content);
+		if (!light_theme_result.has_value()) {
+			return tl::unexpected(fmt::format("failed to load builtin light theme: {}", light_theme_result.error()));
 		}
 
 		for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i) {
@@ -609,7 +616,7 @@ struct Program::Impl {
 			.mouse_wheel_motion = mouse_wheel_motion,
 			.scale = scale,
 			.screen_bounds = SDL_Rect{0, 0, int(float(screen_w) / scale), int(float(screen_h) / scale)},
-			.theme = &theme,
+			.theme = config.light_mode ? &theme_light : &theme_dark,
 			.ui_font_normal = ui_font_normal.value(),
 			.ui_font_large = ui_font_large.value(),
 			.cursor_out = &chosen_cursor,
@@ -979,7 +986,8 @@ struct Program::Impl {
 	bool config_dirty = false;
 	std::uint64_t last_config_change = 0;
 
-	ui::Theme theme;
+	ui::Theme theme_dark;
+	ui::Theme theme_light;
 	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> system_cursors;
 	std::vector<TTF_Font *> ui_font_by_size;
 	std::array<UniqueSDLPtr<SDL_Texture>, ResData::count> textures;

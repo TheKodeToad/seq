@@ -23,6 +23,7 @@ set(EDITOR_RESOURCES
 	icon_channel_ghost_notes_off.png
 	icon_channel_ghost_notes_on.png
 	icon_clock_digits.png
+	icon_dark_mode.png
 	icon_dropdown.png
 	icon_envelope_restart_point.png
 	icon_file_export.png
@@ -30,6 +31,7 @@ set(EDITOR_RESOURCES
 	icon_file_open.png
 	icon_file_save.png
 	icon_file_save_as.png
+	icon_light_mode.png
 	icon_message_box_error.png
 	icon_message_box_warning.png
 	icon_pause.png
