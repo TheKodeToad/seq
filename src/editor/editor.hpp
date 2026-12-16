@@ -1,5 +1,7 @@
 #pragma once
 
+#include <variant>
+
 #include <SDL3/SDL_dialog.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pixels.h>
@@ -90,6 +92,16 @@ private:
 	bool _close_requested = false;
 };
 
+struct ClipboardEmpty {};
+
+struct ClipboardNotes {
+	SDL_Rect selection;
+	std::vector<ProjectChannel::Column> columns;
+};
+
+// Clipboard represents the content of the clipboard.
+using Clipboard = std::variant<ClipboardEmpty, ClipboardNotes>;
+
 class Program {
 public:
 	static constexpr const char *name = "seq";
@@ -161,6 +173,13 @@ public:
 
 	// trigger_export triggers the export action, which shows a file dialog to select where to save to
 	void trigger_export();
+
+	// clipboard returns the value of the internal clipboard, used for non text selections which are not useful to other applications.
+	// This is distinct from the system clipboard.
+	const Clipboard &clipboard();
+
+	// copy sets or "copies" a value to the internal clipboard, so that clipboard will return the same value.
+	void copy(Clipboard val);
 
 private:
 	Impl *_impl;

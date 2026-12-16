@@ -1028,6 +1028,8 @@ struct Program::Impl {
 	std::shared_ptr<FilePickerResult> file_picker_result;
 
 	ChannelState preview_channel;
+
+	Clipboard clipboard;
 };
 
 const Config &Program::config() const {
@@ -1120,6 +1122,14 @@ void Program::trigger_save_as() {
 
 void Program::trigger_export() {
 	_impl->trigger_export();
+}
+
+const Clipboard &Program::clipboard() {
+	return _impl->clipboard;
+}
+
+void Program::copy(Clipboard val) {
+	_impl->clipboard = std::move(val);
 }
 
 void Tab::tick_playhead() {

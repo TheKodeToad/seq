@@ -156,6 +156,12 @@ constexpr std::array shortcut_redo{
 	KeyCombo{SDL_KMOD_CTRL, SDL_SCANCODE_Y},
 };
 
+constexpr KeyCombo shortcut_copy{SDL_KMOD_CTRL, SDL_SCANCODE_C};
+
+constexpr KeyCombo shortcut_cut{SDL_KMOD_CTRL, SDL_SCANCODE_X};
+
+constexpr KeyCombo shortcut_paste{SDL_KMOD_CTRL, SDL_SCANCODE_V};
+
 // Context provides a context for displaying UI elements.
 struct Context {
 	State *state = nullptr;

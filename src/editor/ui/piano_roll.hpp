@@ -16,6 +16,7 @@ class ChannelState;
 }
 
 namespace seq::editor {
+class Project;
 class ProjectChannel;
 }
 
@@ -40,6 +41,8 @@ private:
 	void commit_floating_note(Context *ctx);
 
 	void commit_dragged_selection(Context *ctx);
+	
+	void commit_paste(Context *ctx, SDL_Point cell);
 
 	void render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds);
 
@@ -47,7 +50,15 @@ private:
 
 	void render_grid(Context *ctx, SDL_Rect bounds);
 
-	void render_note(Context *ctx, SDL_Rect bounds, int row, bool active, bool left_handle_active = false, bool right_handle_active = false);
+	struct NoteRenderParams {
+		int row = 0;
+		bool active = false;
+		bool left_handle_active = false;
+		bool right_handle_active = false;
+		float opacity = 1;
+	};
+
+	void render_note(Context *ctx, SDL_Rect bounds, NoteRenderParams params);
 
 	SDL_Rect note_bounds(SDL_Rect grid_bounds, int col, int row, int width) const;
 
@@ -96,6 +107,8 @@ private:
 	int _grid_width = 0;
 
 	bool _seeking = false;
+
+	bool _stamping_clipboard = false;
 
 	enum class FloatingNoteType {
 		none,

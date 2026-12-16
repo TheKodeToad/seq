@@ -169,10 +169,10 @@ void PianoRoll::update_scroll(Context *ctx, SDL_Rect bounds, SDL_Rect grid_bound
 	_target_y_scroll = std::min(std::max(_target_y_scroll, 0), max_y_scroll);
 	_y_scroll_anim = std::min(std::max(_y_scroll_anim, 0.0), double(max_y_scroll));
 
-	_x_scroll_anim = ctx->prg->config().smooth_scrolling 
+	_x_scroll_anim = ctx->prg->config().smooth_scrolling
 		? step_anim(_x_scroll_anim, _target_x_scroll, ctx->delta_time)
 		: _target_x_scroll;
-	_y_scroll_anim = ctx->prg->config().smooth_scrolling 
+	_y_scroll_anim = ctx->prg->config().smooth_scrolling
 		? step_anim(_y_scroll_anim, _target_y_scroll, ctx->delta_time)
 		: _target_y_scroll;
 	_x_scroll = int(std::round(_x_scroll_anim));
@@ -220,7 +220,8 @@ static SDL_Rect piano_roll_note_resize_zone_right(SDL_Rect note_bounds) {
 }
 
 void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
-	ProjectChannel &channel = ctx->prg->active_project().active_channel();
+	Project &project = ctx->prg->active_project();
+	ProjectChannel &channel = project.active_channel();
 
 	if (_resizing_grid) {
 		_grid_width = (_x_scroll + (ctx->mouse_pos.x - bounds.x)) / _x_scale;
@@ -228,27 +229,10 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 
 		if (!ctx->button_held(SDL_BUTTON_LEFT)) {
 			_resizing_grid = false;
-			ctx->prg->active_project().set_length(_grid_width);
+			project.set_length(_grid_width);
 		} else {
 			return;
 		}
-	}
-
-	_grid_width = int(ctx->prg->active_project().length());
-	int available_width = _grid_width * _x_scale - _x_scroll;
-
-	SDL_Rect resize_zone = piano_roll_resize_zone(bounds, available_width);
-
-	if (
-		ctx->button_pressed(SDL_BUTTON_LEFT)
-		&& SDL_PointInRect(&ctx->mouse_pos, &resize_zone)
-	) {
-		_resizing_grid = true;
-		return;
-	}
-
-	if (ctx->key_combo_pressed(shortcut_select_all)) {
-		_selection = SDL_Rect{0, 0, _grid_width, int(key_index_max) + 1};
 	}
 
 	SDL_Point hovered_cell = screen_pos_cell(ctx->mouse_pos, bounds);
@@ -283,8 +267,52 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 		return;
 	}
 
-	if (ctx->key_pressed(SDL_SCANCODE_DELETE)) {
-		channel.clear_region(&ctx->prg->active_project(), _selection);
+	if (ctx->key_combo_pressed(shortcut_paste)) {
+		_stamping_clipboard = true;
+		_selection = {};
+	}
+
+	if (_stamping_clipboard) {
+		if (!std::holds_alternative<ClipboardNotes>(ctx->prg->clipboard())) {
+			_stamping_clipboard = false;
+		} else if (ctx->button_pressed(SDL_BUTTON_LEFT)) {
+			commit_paste(ctx, hovered_cell);
+			// NOTE: wait another frame to avoid extra actions triggering
+			// maybe we should just consume the pressed status?
+			return;
+		} else {
+			return;
+		}
+	}
+
+	_grid_width = int(project.length());
+	int available_width = _grid_width * _x_scale - _x_scroll;
+
+	SDL_Rect resize_zone = piano_roll_resize_zone(bounds, available_width);
+
+	if (
+		ctx->button_pressed(SDL_BUTTON_LEFT)
+		&& SDL_PointInRect(&ctx->mouse_pos, &resize_zone)
+	) {
+		_resizing_grid = true;
+		return;
+	}
+
+	bool cut = ctx->key_combo_pressed(shortcut_cut);
+
+	if (ctx->key_combo_pressed(shortcut_copy) || cut) {
+		ctx->prg->copy(ClipboardNotes{
+			.selection = _selection,
+			.columns = channel.notes_starting_in_rect(_selection),
+		});
+	}
+
+	if (ctx->key_combo_pressed(shortcut_select_all)) {
+		_selection = SDL_Rect{0, 0, _grid_width, int(key_index_max) + 1};
+	}
+
+	if (ctx->key_pressed(SDL_SCANCODE_DELETE) || cut) {
+		channel.clear_region(&project, _selection);
 		_selection = SDL_Rect{};
 	}
 
@@ -307,7 +335,7 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 			note_hit = true;
 
 			if (ctx->button_held(SDL_BUTTON_RIGHT)) {
-				channel.delete_note(&ctx->prg->active_project(), col, note.key);
+				channel.delete_note(&project, col, note.key);
 				continue;
 			}
 
@@ -491,6 +519,31 @@ void PianoRoll::commit_dragged_selection(Context *ctx) {
 		break;
 	}
 	_selection_drag_mode = SelectionDragMode::none;
+}
+
+void PianoRoll::commit_paste(Context *ctx, SDL_Point cell) {
+	if (!_stamping_clipboard) {
+		return;
+	}
+	if (!std::holds_alternative<ClipboardNotes>(ctx->prg->clipboard())) {
+		return;
+	}
+
+	_stamping_clipboard = false;
+	auto clipboard_notes = std::get<ClipboardNotes>(ctx->prg->clipboard());
+
+	Project &project = ctx->prg->active_project();
+	ProjectChannel &channel = project.active_channel();
+
+	int top_row = clipboard_notes.selection.y + clipboard_notes.selection.h - 1;
+	channel.overlay_columns(&project, cell.x, clipboard_notes.columns, cell.y - top_row);
+
+	_selection = SDL_Rect{
+		cell.x,
+		cell.y - clipboard_notes.selection.h + 1,
+		clipboard_notes.selection.w,
+		clipboard_notes.selection.h,
+	};
 }
 
 void PianoRoll::render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds) {
@@ -679,7 +732,16 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 			right_handle_active = _floating_note_extent > 0;
 		}
 
-		render_note(ctx, note_bounds, _floating_note_row, true, left_handle_active, right_handle_active);
+		render_note(
+			ctx,
+			note_bounds,
+			NoteRenderParams{
+				.row = _floating_note_row,
+				.active = true,
+				.left_handle_active = left_handle_active,
+				.right_handle_active = right_handle_active,
+			}
+		);
 	}
 
 	switch (_floating_note_type) {
@@ -694,6 +756,55 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 	case FloatingNoteType::resize:
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
 		break;
+	}
+
+	// stamped notes
+
+	if (_stamping_clipboard) {
+		ctx->set_cursor(SDL_SYSTEM_CURSOR_MOVE);
+
+		SDL_Point hovered_cell = this->screen_pos_cell(ctx->mouse_pos, bounds);
+
+		ctx->draw(ctx->make_text(
+			ctx->ui_font_normal,
+			"(Click to Paste)",
+			SDL_Point{
+				ctx->mouse_pos.x,
+				ctx->mouse_pos.y - ctx->font_height(ctx->ui_font_normal),
+			},
+			ctx->theme->fg
+		));
+
+		assert(std::holds_alternative<ClipboardNotes>(ctx->prg->clipboard()));
+		const auto &clipboard_notes = std::get<ClipboardNotes>(ctx->prg->clipboard());
+
+		int top_row = clipboard_notes.selection.y + clipboard_notes.selection.h - 1;
+		int row_offset = hovered_cell.y - top_row;
+		for (std::size_t col = 0; col < clipboard_notes.columns.size(); ++col) {
+			const auto &notes = clipboard_notes.columns[col];
+
+			for (const SequenceNote &note : notes) {
+				if (note.duration == 0) {
+					continue;
+				}
+
+				int row = int(note.key) + row_offset;
+				SDL_Rect note_bounds = this->note_bounds(
+					bounds,
+					int(col) + hovered_cell.x,
+					row,
+					note.duration
+				);
+				render_note(
+					ctx,
+					note_bounds,
+					NoteRenderParams{
+						.row = int(note.key) + row_offset,
+						.active = false,
+					}
+				);
+			}
+		}
 	}
 
 	// grid notes
@@ -729,7 +840,14 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 					continue;
 				}
 
-				render_note(ctx, note_bounds, int(note.key) + _selection_drag_offset.y, true, false, false);
+				render_note(
+					ctx,
+					note_bounds,
+					NoteRenderParams{
+						.row = int(note.key) + _selection_drag_offset.y,
+						.active = true,
+					}
+				);
 			}
 		}
 	}
@@ -794,42 +912,54 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 			} else if (active) {
 				ctx->set_cursor(SDL_SYSTEM_CURSOR_MOVE);
 			}
-			render_note(ctx, note_bounds, int(note.key), touching_selection || active, left_handle_active, right_handle_active);
+			render_note(
+				ctx,
+				note_bounds,
+				NoteRenderParams{
+					.row = int(note.key),
+					.active = touching_selection || active,
+					.left_handle_active = left_handle_active,
+					.right_handle_active = right_handle_active,
+					.opacity = _stamping_clipboard ? 0.4F : 1.0F,
+				}
+			);
 		}
 	});
 
 	// ghost notes
-	for_each_note_col(bounds, ctx->prg->active_project().length(), [&](int col) {
-		for (const auto &other_channel : ctx->prg->active_project().channels()) {
-			if (&other_channel == &channel) {
-				continue;
-			}
-			if (!other_channel.ghost_notes) {
-				continue;
-			}
-
-			ProjectChannel::Column ghost_notes = other_channel.notes_starting_at(col);
-			for (const auto &ghost_note : ghost_notes) {
-				if (ghost_note.duration == 0) {
+	if (!_stamping_clipboard) {
+		for_each_note_col(bounds, ctx->prg->active_project().length(), [&](int col) {
+			for (const auto &other_channel : ctx->prg->active_project().channels()) {
+				if (&other_channel == &channel) {
+					continue;
+				}
+				if (!other_channel.ghost_notes) {
 					continue;
 				}
 
-				SDL_Rect note_bounds = this->note_bounds(bounds, col, int(ghost_note.key), ghost_note.duration);
-				if (note_bounds.w == 0) {
-					continue;
+				ProjectChannel::Column ghost_notes = other_channel.notes_starting_at(col);
+				for (const auto &ghost_note : ghost_notes) {
+					if (ghost_note.duration == 0) {
+						continue;
+					}
+
+					SDL_Rect note_bounds = this->note_bounds(bounds, col, int(ghost_note.key), ghost_note.duration);
+					if (note_bounds.w == 0) {
+						continue;
+					}
+
+					note_bounds.x += 1;
+					note_bounds.y += 1;
+					note_bounds.w -= 1;
+					note_bounds.h -= 1;
+
+					SDL_Color note_color = ctx->theme->piano_roll_note(other_channel.props().color);
+					note_color.a = std::uint8_t(note_color.a * 0.3);
+					ctx->draw(DrawFilledRect{note_bounds, note_color});
 				}
-
-				note_bounds.x += 1;
-				note_bounds.y += 1;
-				note_bounds.w -= 1;
-				note_bounds.h -= 1;
-
-				SDL_Color note_color = ctx->theme->piano_roll_note(other_channel.props().color);
-				note_color.a = std::uint8_t(note_color.a * 0.3);
-				ctx->draw(DrawFilledRect{note_bounds, note_color});
 			}
-		}
-	});
+		});
+	}
 
 	// selection cursor
 
@@ -865,7 +995,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 	});
 }
 
-void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active, bool left_handle_active, bool right_handle_active) {
+void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, NoteRenderParams params) {
 	if (bounds.w <= 0) {
 		return;
 	}
@@ -885,8 +1015,8 @@ void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active,
 	}
 
 	constexpr int min_width_for_label = 34;
-	if (valid_key_index(row) && bounds.w >= min_width_for_label) {
-		auto key_idx = KeyIndex(row);
+	if (valid_key_index(params.row) && bounds.w >= min_width_for_label) {
+		auto key_idx = KeyIndex(params.row);
 		const Key &key = key_by_index(key_idx);
 
 		TTF_Text *text = make_key_text(ctx, key_idx, key);
@@ -912,18 +1042,19 @@ void PianoRoll::render_note(Context *ctx, SDL_Rect bounds, int row, bool active,
 		SDL_Rect right_handle = left_handle;
 		right_handle.x = bounds.x + bounds.w - handle_padding - handle_width;
 
-		ctx->draw(DrawFilledRect{left_handle, left_handle_active ? active_color : handle_color});
+		ctx->draw(DrawFilledRect{left_handle, params.left_handle_active ? active_color : handle_color});
 
-		ctx->draw(DrawFilledRect{right_handle, right_handle_active ? active_color : handle_color});
+		ctx->draw(DrawFilledRect{right_handle, params.right_handle_active ? active_color : handle_color});
 	}
 
-	if (active) {
+	if (params.active) {
 		ctx->draw(DrawStrokedRect{bounds, active_color});
 	}
 
 	SDL_Color note_color = ctx->theme->piano_roll_note(
 		ctx->prg->active_project().active_channel().props().color
 	);
+	note_color.a = std::uint8_t(float(note_color.a) * params.opacity);
 	ctx->draw(DrawFilledRect{bounds, note_color});
 }
 

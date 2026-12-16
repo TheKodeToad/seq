@@ -193,6 +193,8 @@ public:
 
 	std::span<const Column> notes_starting_in_range(std::size_t start, std::size_t count) const;
 
+	std::vector<Column> notes_starting_in_rect(SDL_Rect rect) const;
+
 	bool create_note(Project *project, std::size_t start_col, SequenceNote note);
 
 	bool create_note_untracked(std::size_t start_col, SequenceNote note);
@@ -212,6 +214,12 @@ public:
 	void overwrite_column_untracked(std::size_t col, Column notes);
 
 	void overwrite_columns_untracked(std::size_t start, std::span<const Column> notes);
+
+	void overlay_column_untracked(std::size_t col, const Column &notes, int row_offset = 0);
+
+	void overlay_columns(Project *project, std::size_t start, std::span<const Column> notes, int row_offset = 0);
+
+	void overlay_columns_untracked(std::size_t start, std::span<const Column> notes, int row_offset = 0);
 
 	void move_region(Project *project, SDL_Rect source, SDL_Point target);
 

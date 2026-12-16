@@ -215,8 +215,8 @@ struct MoveRegion {
 		} else {
 			channel.overwrite_columns_untracked(target.x, old_target_columns);
 		}
-		old_source_columns = std::vector<ProjectChannel::Column>{};
-		old_target_columns = std::vector<ProjectChannel::Column>{};
+		old_source_columns = {};
+		old_target_columns = {};
 	}
 };
 
@@ -253,7 +253,38 @@ struct CloneRegion {
 		} else {
 			channel.overwrite_columns_untracked(target.x, old_target_columns);
 		}
-		old_target_columns = std::vector<ProjectChannel::Column>{};
+		old_target_columns = {};
+	}
+};
+
+struct OverwriteColumns {
+	std::size_t channel_idx;
+	std::size_t start_col;
+	std::vector<ProjectChannel::Column> old_columns;
+	std::vector<ProjectChannel::Column> new_columns{};
+
+	void apply(Project *project) {
+		assert(old_columns.empty());
+
+		ProjectChannel &channel = project->channels()[channel_idx];
+
+		auto range = channel.notes_starting_in_range(start_col, new_columns.size());
+		old_columns = {range.begin(), range.end()};
+
+		channel.overwrite_columns_untracked(start_col, new_columns);
+		new_columns = {};
+	}
+
+	void rollback(Project *project) {
+		assert(new_columns.empty());
+
+		ProjectChannel &channel = project->channels()[channel_idx];
+
+		auto range = channel.notes_starting_in_range(start_col, old_columns.size());
+		new_columns = {range.begin(), range.end()};
+
+		channel.overwrite_columns_untracked(start_col, old_columns);
+		old_columns = {};
 	}
 };
 
@@ -317,6 +348,7 @@ using AnyAction = std::variant<
 	UpdateVoice,
 	MoveRegion,
 	CloneRegion,
+	OverwriteColumns,
 	AdjustRegionDuration,
 	ClearRegion>;
 
@@ -734,6 +766,26 @@ std::span<const ProjectChannel::Column> ProjectChannel::notes_starting_in_range(
 	return {&_grid[start], count};
 }
 
+std::vector<ProjectChannel::Column> ProjectChannel::notes_starting_in_rect(SDL_Rect rect) const {
+	assert(rect.w >= 0);
+
+	auto view = notes_starting_in_range(rect.x, rect.w);
+	std::vector<ProjectChannel::Column> result{view.begin(), view.end()};
+
+	for (auto &col : result) {
+		for (auto &note : col) {
+			if (note.duration == 0) {
+				continue;
+			}
+			if (int(note.key) < rect.y || int(note.key) >= rect.y + rect.h) {
+				note.duration = 0;
+			}
+		}
+	}
+
+	return result;
+}
+
 bool ProjectChannel::create_note(Project *project, std::size_t col, SequenceNote note) {
 	if (!create_note_untracked(col, note)) {
 		return false;
@@ -834,6 +886,38 @@ void ProjectChannel::overwrite_columns_untracked(std::size_t start, std::span<co
 	}
 }
 
+void ProjectChannel::overlay_column_untracked(std::size_t col, const Column &notes, int row_offset) {
+	for (const auto &note : notes) {
+		int new_row = int(note.key) + row_offset;
+		if (!valid_key_index(new_row)) {
+			continue;
+		}
+
+		SequenceNote offset_note = note;
+		offset_note.key = KeyIndex(new_row);
+		create_note_untracked(col, offset_note);
+	}
+}
+
+void ProjectChannel::overlay_columns(Project *project, std::size_t start, std::span<const Column> notes, int row_offset) {
+	auto range = notes_starting_in_range(start, std::min(notes.size(), _grid.size() - start));
+	std::vector<Column> old_columns{range.begin(), range.end()};
+
+	overlay_columns_untracked(start, notes, row_offset);
+
+	project->push_action(OverwriteColumns{
+		.channel_idx = index_within(*project),
+		.start_col = start,
+		.old_columns = old_columns,
+	});
+}
+
+void ProjectChannel::overlay_columns_untracked(std::size_t start, std::span<const Column> notes, int row_offset) {
+	for (std::size_t col = 0; col < std::min(notes.size(), _grid.size() - start); ++col) {
+		overlay_column_untracked(start + col, notes[col], row_offset);
+	}
+}
+
 void ProjectChannel::move_region(Project *project, SDL_Rect source, SDL_Point target) {
 	if (source.x == target.x && source.y == target.y) {
 		return;
@@ -914,6 +998,10 @@ void ProjectChannel::adjust_region_duration_untracked(SDL_Rect region, int diffe
 }
 
 void ProjectChannel::clear_region(Project *project, SDL_Rect region) {
+	if (region.w == 0) {
+		return;
+	}
+
 	auto range = notes_starting_in_range(region.x, region.w);
 	std::vector<Column> old_columns{range.begin(), range.end()};
 
