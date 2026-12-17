@@ -35,7 +35,7 @@ public:
 
 	void play();
 
-	void pause();
+	void pause(bool reset_playhead);
 
 	int playhead() const {
 		return _playhead;

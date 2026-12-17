@@ -15,9 +15,11 @@ public:
 	std::array<std::string, 10> recent_files;
 	std::string last_project_dir;
 	std::string last_export_dir;
+
 	bool light_mode = false;
 	bool smooth_scrolling = true;
 	bool channel_ghost_notes_default = false;
+	bool reset_playhead_on_pause = true;
 
 	void add_recent_file(std::string path);
 

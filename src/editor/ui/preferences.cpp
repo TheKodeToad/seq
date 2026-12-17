@@ -139,7 +139,20 @@ void preferences(Context *ctx) {
 	if (channel_ghost_default != conf.channel_ghost_notes_default) {
 		ctx->prg->update_config().channel_ghost_notes_default = channel_ghost_default;
 	}
-	y += button_size_small;
+	y += button_size_small + spacing_medium;
+
+	bool reset_playhead_on_pause = checkbox(
+		ctx,
+		UNIQUE_ID,
+		bounds.x,
+		bounds.y + y,
+		conf.reset_playhead_on_pause,
+		"Reset playhead to its last position when pausing"
+	);
+	if (reset_playhead_on_pause != conf.reset_playhead_on_pause) {
+		ctx->prg->update_config().reset_playhead_on_pause = reset_playhead_on_pause;
+	}
+	y += button_size_small + spacing_medium;
 
 	ctx->draw(DrawFilledRect{dialog_bounds, ctx->theme->bg});
 }

@@ -390,7 +390,7 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 	bool play_pause_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, play_pause_icon, play_pause_text);
 	if (play_pause_pressed) {
 		if (ctx->prg->active_tab().playing()) {
-			ctx->prg->active_tab().pause();
+			ctx->prg->active_tab().pause(ctx->prg->config().reset_playhead_on_pause);
 		} else {
 			ctx->prg->active_tab().play();
 		}
@@ -405,7 +405,7 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 		can_rewind
 	);
 	if (rewind_pressed) {
-		ctx->prg->active_tab().pause();
+		ctx->prg->active_tab().pause(false);
 		ctx->prg->active_tab().seek(0);
 	}
 

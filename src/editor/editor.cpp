@@ -56,10 +56,12 @@ void Tab::play() {
 	play_notes_at_playhead(this);
 }
 
-void Tab::pause() {
+void Tab::pause(bool reset_playhead) {
 	_playing = false;
-	_playhead = _playhead_start;
-	_playhead_sub = 0;
+	if (reset_playhead) {
+		_playhead = _playhead_start;
+		_playhead_sub = 0;
+	}
 
 	for (ProjectChannel &channel : _project.channels()) {
 		channel.state.release_all();
@@ -781,7 +783,7 @@ struct Program::Impl {
 	void handle_shortcuts(ui::Context *ctx) {
 		if (ctx->key_pressed(SDL_SCANCODE_SPACE)) {
 			if (active_tab().playing()) {
-				active_tab().pause();
+				active_tab().pause(config.reset_playhead_on_pause);
 			} else {
 				active_tab().play();
 			}
