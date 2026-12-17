@@ -482,7 +482,11 @@ void tooltip(Context *ctx, int center_x, int y, std::string_view text) {
 	SDL_Color bg{ctx->theme->tooltip};
 	bg.a = std::uint8_t(bg.a * fade_in_progress);
 
+	SDL_Color outline{ctx->theme->tooltip_outline};
+	outline.a = std::uint8_t(outline.a * fade_in_progress);
+
 	ctx->draw_on_top(DrawFilledRect{tooltip_bounds, bg});
+	ctx->draw_on_top(DrawStrokedRect{tooltip_bounds, outline});
 
 	SDL_Color fg{ctx->theme->tooltip_fg};
 	fg.a = std::uint8_t(fg.a * fade_in_progress);

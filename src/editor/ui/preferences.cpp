@@ -9,7 +9,7 @@ namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
 void Preferences::operator()(Context *ctx) const {
-	constexpr int dialog_width = 300;
+	constexpr int dialog_width = 350;
 	constexpr int dialog_height = 200;
 
 	SDL_Rect dialog_bounds{
@@ -86,7 +86,7 @@ void Preferences::operator()(Context *ctx) const {
 		tooltip(
 			ctx,
 			light_mode_bounds.x + light_mode_bounds.w / 2,
-			light_mode_bounds.y + light_mode_bounds.h + spacing_medium,
+			light_mode_bounds.y + light_mode_bounds.h + spacing_small,
 			"Light Mode"
 		);
 	}

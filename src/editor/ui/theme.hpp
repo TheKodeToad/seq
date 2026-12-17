@@ -25,6 +25,7 @@ struct Theme {
 	SDL_Color danger_disabled{};
 	SDL_Color tooltip{};
 	SDL_Color tooltip_fg{};
+	SDL_Color tooltip_outline{};
 	SDL_Color playhead{};
 	SDL_Color piano_key{};
 	SDL_Color piano_key_hover{};
