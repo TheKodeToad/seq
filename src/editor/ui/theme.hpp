@@ -27,6 +27,7 @@ struct Theme {
 	SDL_Color tooltip_fg{};
 	SDL_Color tooltip_outline{};
 	SDL_Color playhead{};
+	SDL_Color playhead_line{};
 	SDL_Color piano_key{};
 	SDL_Color piano_key_hover{};
 	SDL_Color piano_key_sharp{};
@@ -44,6 +45,7 @@ struct Theme {
 	SDL_Color piano_roll_bg{};
 	SDL_Color piano_roll_grid{};
 	SDL_Color piano_roll_header{};
+	SDL_Color piano_roll_resize_grip{};
 	SDL_Color selection{};
 
 	tl::expected<void, std::string> parse(std::string_view content);

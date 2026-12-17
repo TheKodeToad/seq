@@ -671,13 +671,15 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 		}
 	};
 
-	draw_playhead(ctx->prg->active_tab().playhead_fractional(), ctx->theme->playhead);
+	if (ctx->prg->active_tab().playing()) {
+		draw_playhead(ctx->prg->active_tab().playhead_fractional(), ctx->theme->playhead_line);
+	}
 
-	if (_seeking && ctx->prg->active_tab().playing()) {
+	if (_seeking) {
 		int seek_col = screen_pos_cell(ctx->mouse_pos, bounds).x;
 		seek_col = std::clamp(seek_col, 0, _grid_width);
 
-		SDL_Color line_color = ctx->theme->playhead;
+		SDL_Color line_color = ctx->theme->playhead_line;
 		line_color.a /= 2;
 		draw_playhead(float(seek_col), line_color);
 	}
@@ -694,7 +696,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 	int resize_width = hovering_resize_zone ? 4 : 2;
 	ctx->draw(DrawFilledRect{
 		SDL_Rect{resize_x - resize_width / 2, bounds.y, resize_width, bounds.h},
-		ctx->theme->fg,
+		ctx->theme->piano_roll_resize_grip,
 	});
 
 	// selection

@@ -238,6 +238,7 @@ std::optional<std::vector<int>> EnvelopeEditor::show_values(Context *ctx, SDL_Re
 			grip_bounds.w,
 			grip_bounds.w,
 		},
+		.tint = ctx->theme->fg,
 	});
 
 	SDL_Rect visible_grip_bounds;

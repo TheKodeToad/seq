@@ -116,6 +116,7 @@ tl::expected<void, std::string> Theme::parse(std::string_view content) {
 			MAP_COLOR(tooltip_fg);
 			MAP_COLOR(tooltip_outline);
 			MAP_COLOR(playhead);
+			MAP_COLOR(playhead_line);
 			MAP_COLOR(piano_key);
 			MAP_COLOR(piano_key_hover);
 			MAP_COLOR(piano_key_sharp);
@@ -133,6 +134,7 @@ tl::expected<void, std::string> Theme::parse(std::string_view content) {
 			MAP_COLOR(piano_roll_bg);
 			MAP_COLOR(piano_roll_grid);
 			MAP_COLOR(piano_roll_header);
+			MAP_COLOR(piano_roll_resize_grip);
 			MAP_COLOR(selection);
 #undef MAP_COLOR
 		}
