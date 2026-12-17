@@ -278,7 +278,10 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 			|| ctx->key_pressed(SDL_SCANCODE_ESCAPE)
 		) {
 			_stamping_clipboard = false;
-		} else if (ctx->button_pressed(SDL_BUTTON_LEFT)) {
+		} else if (
+			SDL_PointInRect(&ctx->mouse_pos, &bounds)
+			&& ctx->button_pressed(SDL_BUTTON_LEFT)
+		) {
 			commit_paste(ctx, hovered_cell);
 			// NOTE: wait another frame to avoid extra actions triggering
 			// TODO: maybe we should just consume the pressed status?
@@ -552,6 +555,7 @@ void PianoRoll::commit_paste(Context *ctx, SDL_Point cell) {
 		clipboard_notes.selection.w,
 		clipboard_notes.selection.h,
 	};
+	clamp_selection(int(project.length() - 1));
 }
 
 void PianoRoll::render_keys(Context *ctx, SDL_Rect bounds, SDL_Rect outer_bounds) {
@@ -771,7 +775,7 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 
 	// stamped notes
 
-	if (_stamping_clipboard) {
+	if (_stamping_clipboard && SDL_PointInRect(&ctx->mouse_pos, &bounds)) {
 		ctx->set_cursor(SDL_SYSTEM_CURSOR_MOVE);
 
 		SDL_Point hovered_cell = this->screen_pos_cell(ctx->mouse_pos, bounds);

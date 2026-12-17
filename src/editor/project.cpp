@@ -899,21 +899,25 @@ void ProjectChannel::overlay_column_untracked(std::size_t col, const Column &not
 	}
 }
 
-void ProjectChannel::overlay_columns(Project *project, std::size_t start, std::span<const Column> notes, int row_offset) {
-	auto range = notes_starting_in_range(start, std::min(notes.size(), _grid.size() - start));
-	std::vector<Column> old_columns{range.begin(), range.end()};
+void ProjectChannel::overlay_columns(Project *project, int start, std::span<const Column> notes, int row_offset) {
+	std::size_t start_idx = std::max(start, 0);
+	std::size_t end_idx = std::min(start_idx + notes.size(), _grid.size());
+	std::vector<Column> old_columns{_grid.begin() + std::ptrdiff_t(start_idx), _grid.begin() + std::ptrdiff_t(end_idx)};
 
 	overlay_columns_untracked(start, notes, row_offset);
 
 	project->push_action(OverwriteColumns{
 		.channel_idx = index_within(*project),
-		.start_col = start,
+		.start_col = start_idx,
 		.old_columns = old_columns,
 	});
 }
 
-void ProjectChannel::overlay_columns_untracked(std::size_t start, std::span<const Column> notes, int row_offset) {
-	for (std::size_t col = 0; col < std::min(notes.size(), _grid.size() - start); ++col) {
+void ProjectChannel::overlay_columns_untracked(int start, std::span<const Column> notes, int row_offset) {
+	for (std::size_t col = std::max(0, -start); col < std::min(notes.size(), _grid.size() - start); ++col) {
+		if (start + col < 0) {
+			continue;
+		}
 		overlay_column_untracked(start + col, notes[col], row_offset);
 	}
 }

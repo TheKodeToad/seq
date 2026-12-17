@@ -217,9 +217,9 @@ public:
 
 	void overlay_column_untracked(std::size_t col, const Column &notes, int row_offset = 0);
 
-	void overlay_columns(Project *project, std::size_t start, std::span<const Column> notes, int row_offset = 0);
+	void overlay_columns(Project *project, int start, std::span<const Column> notes, int row_offset = 0);
 
-	void overlay_columns_untracked(std::size_t start, std::span<const Column> notes, int row_offset = 0);
+	void overlay_columns_untracked(int start, std::span<const Column> notes, int row_offset = 0);
 
 	void move_region(Project *project, SDL_Rect source, SDL_Point target);
 
