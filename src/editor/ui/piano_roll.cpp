@@ -273,7 +273,10 @@ void PianoRoll::update_grid(Context *ctx, SDL_Rect bounds) {
 	}
 
 	if (_stamping_clipboard) {
-		if (!std::holds_alternative<ClipboardNotes>(ctx->prg->clipboard())) {
+		if (
+			!std::holds_alternative<ClipboardNotes>(ctx->prg->clipboard())
+			|| ctx->key_pressed(SDL_SCANCODE_ESCAPE)
+		) {
 			_stamping_clipboard = false;
 		} else if (ctx->button_pressed(SDL_BUTTON_LEFT)) {
 			commit_paste(ctx, hovered_cell);
@@ -537,9 +540,9 @@ void PianoRoll::commit_paste(Context *ctx, SDL_Point cell) {
 
 	int middle_row = clipboard_notes.selection.y + clipboard_notes.selection.h / 2;
 	channel.overlay_columns(
-		&project, 
-		cell.x - clipboard_notes.selection.w / 2, 
-		clipboard_notes.columns, 
+		&project,
+		cell.x - clipboard_notes.selection.w / 2,
+		clipboard_notes.columns,
 		cell.y - middle_row
 	);
 
@@ -637,7 +640,7 @@ void PianoRoll::render_header(Context *ctx, SDL_Rect bounds, int playhead_offset
 }
 
 void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
-	// TODO: split this into separate methods 
+	// TODO: split this into separate methods
 	// (there isn't much value in having most of the rendering logic in one big function in this case)
 
 	ctx->push_clip(bounds);
