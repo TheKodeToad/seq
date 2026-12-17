@@ -60,6 +60,7 @@ struct CreateChannel {
 
 	static void apply(Project *project) {
 		project->create_channel_untracked();
+		project->set_active_channel(project->channels().size() - 1);
 	}
 
 	void rollback(Project *project) const {
@@ -78,6 +79,7 @@ struct DeleteChannel {
 
 	void rollback(Project *project) {
 		project->insert_channel_untracked(idx).restore(std::move(snapshot));
+		project->set_active_channel(project->channels().size() - 1);
 	}
 };
 
@@ -87,10 +89,12 @@ struct CreateNote {
 	SequenceNote note;
 
 	void apply(Project *project) const {
+		project->set_active_channel(channel_idx);
 		project->channels()[channel_idx].create_note_untracked(start_col, note);
 	}
 
 	void rollback(Project *project) const {
+		project->set_active_channel(channel_idx);
 		project->channels()[channel_idx].delete_note_untracked(start_col, note.key);
 	}
 };
@@ -101,10 +105,12 @@ struct DeleteNote {
 	SequenceNote note;
 
 	void apply(Project *project) const {
+		project->set_active_channel(channel_idx);
 		project->channels()[channel_idx].delete_note_untracked(start_col, note.key);
 	}
 
 	void rollback(Project *project) const {
+		project->set_active_channel(channel_idx);
 		project->channels()[channel_idx].create_note_untracked(start_col, note);
 	}
 };
@@ -117,12 +123,16 @@ struct UpdateNote {
 	SequenceNote target_note;
 
 	void apply(Project *project) const {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 		channel.delete_note_untracked(source_col, source_note.key);
 		channel.create_note_untracked(target_col, target_note);
 	}
 
 	void rollback(Project *project) const {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 		channel.delete_note_untracked(target_col, target_note.key);
 		channel.create_note_untracked(source_col, source_note);
@@ -135,6 +145,8 @@ struct UpdateChannelProps {
 	std::optional<ProjectChannelProperties> new_props;
 
 	void apply(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		assert(new_props.has_value() && !old_props.has_value());
 
 		ProjectChannel &channel = project->channels()[channel_idx];
@@ -144,6 +156,8 @@ struct UpdateChannelProps {
 	}
 
 	void rollback(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		assert(old_props.has_value() && !new_props.has_value());
 
 		ProjectChannel &channel = project->channels()[channel_idx];
@@ -159,6 +173,8 @@ struct UpdateVoice {
 	std::optional<Voice> new_voice;
 
 	void apply(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		assert(new_voice.has_value() && !old_voice.has_value());
 
 		ProjectChannel &channel = project->channels()[channel_idx];
@@ -168,6 +184,8 @@ struct UpdateVoice {
 	}
 
 	void rollback(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		assert(old_voice.has_value() && !new_voice.has_value());
 
 		ProjectChannel &channel = project->channels()[channel_idx];
@@ -185,6 +203,8 @@ struct MoveRegion {
 	std::vector<ProjectChannel::Column> old_target_columns;
 
 	void apply(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 
 		assert(old_source_columns.empty());
@@ -207,6 +227,8 @@ struct MoveRegion {
 	}
 
 	void rollback(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 
 		channel.overwrite_columns_untracked(source.x, old_source_columns);
@@ -227,6 +249,8 @@ struct CloneRegion {
 	std::vector<ProjectChannel::Column> old_target_columns;
 
 	void apply(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 
 		assert(old_target_columns.empty());
@@ -246,6 +270,8 @@ struct CloneRegion {
 	}
 
 	void rollback(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 
 		if (target.x < 0) {
@@ -264,6 +290,8 @@ struct OverwriteColumns {
 	std::vector<ProjectChannel::Column> new_columns{};
 
 	void apply(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		assert(old_columns.empty());
 
 		ProjectChannel &channel = project->channels()[channel_idx];
@@ -276,6 +304,8 @@ struct OverwriteColumns {
 	}
 
 	void rollback(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		assert(new_columns.empty());
 
 		ProjectChannel &channel = project->channels()[channel_idx];
@@ -295,6 +325,8 @@ struct AdjustRegionDuration {
 	int difference;
 
 	void apply(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 
 		assert(old_columns.empty());
@@ -305,6 +337,8 @@ struct AdjustRegionDuration {
 	}
 
 	void rollback(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 
 		channel.overwrite_columns_untracked(region.x, old_columns);
@@ -318,6 +352,8 @@ struct ClearRegion {
 	std::vector<ProjectChannel::Column> old_columns;
 
 	void apply(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 
 		assert(old_columns.empty());
@@ -328,6 +364,8 @@ struct ClearRegion {
 	}
 
 	void rollback(Project *project) {
+		project->set_active_channel(channel_idx);
+
 		ProjectChannel &channel = project->channels()[channel_idx];
 
 		channel.overwrite_columns_untracked(region.x, old_columns);
