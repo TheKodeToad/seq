@@ -180,6 +180,13 @@ struct Program::Impl {
 	}
 
 	void open_project(std::filesystem::path file_path) {
+		for (size_t i = 0; i < tabs.size(); ++i) {
+			if (tabs[i].project().path() == file_path) {
+				active_tab_index = i;
+				return;
+			}
+		}
+
 		auto result = Project::load(std::move(file_path));
 		if (!result.has_value()) {
 			ui_state.modal_dialog = [error = result.error()](ui::Context *ctx) {
