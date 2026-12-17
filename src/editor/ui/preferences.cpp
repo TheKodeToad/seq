@@ -8,13 +8,13 @@
 namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
-void preferences(Context *ctx) {
-	constexpr int dialog_width = 400;
+void Preferences::operator()(Context *ctx) const {
+	constexpr int dialog_width = 300;
 	constexpr int dialog_height = 200;
 
 	SDL_Rect dialog_bounds{
-		(ctx->screen_bounds.w - dialog_width) / 2,
-		(ctx->screen_bounds.h - dialog_height) / 2,
+		_x,
+		_y,
 		dialog_width,
 		dialog_height,
 	};
@@ -59,14 +59,6 @@ void preferences(Context *ctx) {
 
 	const auto &conf = ctx->prg->config();
 
-	ctx->draw(ctx->make_text(
-		ctx->ui_font_normal,
-		"Appearance:",
-		SDL_Point{bounds.x, bounds.y + y},
-		ctx->theme->fg
-	));
-	y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
-
 	SDL_Rect light_mode_bounds{
 		bounds.x,
 		bounds.y + y,
@@ -85,9 +77,18 @@ void preferences(Context *ctx) {
 		.dst_rect = light_mode_bounds,
 	});
 
-	bool light_mode_pressed = button(ctx, UNIQUE_ID, light_mode_bounds);
+	ID light_mode_id = UNIQUE_ID;
+	bool light_mode_pressed = button(ctx, light_mode_id, light_mode_bounds);
 	if (light_mode_pressed) {
 		ctx->prg->update_config().light_mode = true;
+	}
+	if (should_show_tooltip(*ctx->state, light_mode_id)) {
+		tooltip(
+			ctx,
+			light_mode_bounds.x + light_mode_bounds.w / 2,
+			light_mode_bounds.y + light_mode_bounds.h + spacing_medium,
+			"Light Mode"
+		);
 	}
 
 	SDL_Rect dark_mode_bounds{
@@ -108,9 +109,18 @@ void preferences(Context *ctx) {
 		.dst_rect = dark_mode_bounds,
 	});
 
-	bool dark_mode_pressed = button(ctx, UNIQUE_ID, dark_mode_bounds);
+	ID dark_mode_id = UNIQUE_ID;
+	bool dark_mode_pressed = button(ctx, dark_mode_id, dark_mode_bounds);
 	if (dark_mode_pressed) {
 		ctx->prg->update_config().light_mode = false;
+	}
+	if (should_show_tooltip(*ctx->state, dark_mode_id)) {
+		tooltip(
+			ctx,
+			dark_mode_bounds.x + dark_mode_bounds.w / 2,
+			dark_mode_bounds.y + dark_mode_bounds.h + spacing_small,
+			"Dark Mode"
+		);
 	}
 
 	y += button_size_large + spacing_medium;

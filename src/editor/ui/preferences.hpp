@@ -3,5 +3,14 @@
 namespace seq::editor::ui {
 struct Context;
 
-void preferences(Context *ctx);
+class Preferences {
+public:
+	Preferences(int x, int y) : _x{x}, _y{y} {}
+
+	void operator()(Context *ctx) const;
+
+private:
+	int _x;
+	int _y;
+};
 }; // namespace seq::editor::ui

@@ -385,6 +385,19 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 
 	toolbar_separator(ctx, &layout);
 
+	int preferences_x = layout.x;
+	bool preferences_pressed = toolbar_button(
+		ctx, &layout,
+		UNIQUE_ID,
+		ResID::icon_preferences,
+		"Preferences"
+	);
+	if (preferences_pressed) {
+		ctx->state->modal_dialog = Preferences{preferences_x, layout.bounds.y + layout.bounds.h};
+	}
+
+	toolbar_separator(ctx, &layout);
+
 	ResID play_pause_icon = ctx->prg->active_tab().playing() ? ResID::icon_pause : ResID::icon_play;
 	std::string_view play_pause_text = ctx->prg->active_tab().playing() ? "Pause" : "Play";
 	bool play_pause_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, play_pause_icon, play_pause_text);
@@ -412,18 +425,6 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 	clock(ctx, &layout);
 
 	toolbar_waveform(ctx, &layout, _sample_scope);
-
-	toolbar_separator(ctx, &layout);
-
-	bool preferences_pressed = toolbar_button(
-		ctx, &layout,
-		UNIQUE_ID,
-		ResID::icon_preferences,
-		"Preferences"
-	);
-	if (preferences_pressed) {
-		ctx->state->modal_dialog = preferences;
-	}
 
 	ctx->draw(DrawFilledRect{
 		layout.bounds,
