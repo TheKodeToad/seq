@@ -802,6 +802,19 @@ void PianoRoll::render_grid(Context *ctx, SDL_Rect bounds) {
 					row,
 					note.duration
 				);
+
+				if (note_bounds.x + note_bounds.w < 0) {
+					continue;
+				}
+
+				if (note_bounds.y + note_bounds.h < bounds.y) {
+					continue;
+				}
+
+				if (note_bounds.y > bounds.y + bounds.h) {
+					continue;
+				}
+
 				render_note(
 					ctx,
 					note_bounds,
