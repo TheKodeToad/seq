@@ -66,17 +66,21 @@ static void channel_button(Context *ctx, SDL_Rect bounds, ProjectChannel &channe
 		});
 	}
 
+	SDL_Rect icon_bounds{
+		bounds.x,
+		bounds.y,
+		bounds.h,
+		bounds.h,
+	};
+
 	SDL_Texture *channel_icon = ctx->prg->texture(voice_type_icon(channel.voice().type));
 	ctx->draw(DrawTexture{
 		.texture = channel_icon,
-		.dst_rect = SDL_Rect{
-			bounds.x,
-			bounds.y,
-			bounds.h,
-			bounds.h,
-		},
+		.dst_rect = icon_bounds,
 		.tint = ctx->theme->piano_roll_note(channel.props().color),
 	});
+
+	ctx->draw(DrawFilledRect{icon_bounds, ctx->theme->piano_roll_bg});
 
 	int action_spacing = (bounds.h - button_size_medium) / 2;
 	int action_x = -action_spacing;
@@ -646,6 +650,13 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 	));
 	y += ctx->font_height(ctx->ui_font_normal) + spacing_small;
 
+	SDL_Rect buttons_bounds{
+		inner_bounds.x,
+		inner_bounds.y + y,
+		spacing_small + all_channel_colors.size() * (button_size_small + spacing_small),
+		button_size_small + spacing_small * 2,
+	};
+
 	int color_x = 0;
 	ID color_id_base = UNIQUE_ID;
 	for (ChannelColor color : all_channel_colors) {
@@ -653,8 +664,8 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		color_id.discrim = std::size_t(color);
 
 		SDL_Rect color_bounds{
-			inner_bounds.x + color_x,
-			inner_bounds.y + y,
+			inner_bounds.x + spacing_small + color_x,
+			inner_bounds.y + y + spacing_small,
 			button_size_small,
 			button_size_small,
 		};
@@ -679,7 +690,9 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 
 		color_x += button_size_small + spacing_small;
 	}
-	y += button_size_small + spacing_medium;
+	y += buttons_bounds.h + spacing_medium;
+
+	ctx->draw(DrawFilledRect{buttons_bounds, ctx->theme->piano_roll_bg});
 
 	std::string_view delete_text = "Delete Channel";
 	bool delete_pressed = text_button(
