@@ -12,6 +12,39 @@ static void theme_buttons(Context *ctx, int x, int y) {
 	const auto &conf = ctx->prg->config();
 
 	// FIXME: copypasta
+	
+	SDL_Rect dark_mode_bounds{
+		x,
+		y,
+		button_size_large,
+		button_size_large,
+	};
+	x += button_size_large + spacing_small;
+
+	if (conf.theme_type == Config::ThemeType::dark) {
+		ctx->draw(DrawStrokedRect{
+			.rect = dark_mode_bounds,
+			.color = ctx->theme->fg_faded,
+		});
+	}
+	ctx->draw(DrawTexture{
+		.texture = ctx->prg->texture(ResID::icon_theme_dark),
+		.dst_rect = dark_mode_bounds,
+	});
+
+	ID dark_mode_id = UNIQUE_ID;
+	bool dark_mode_pressed = button(ctx, dark_mode_id, dark_mode_bounds);
+	if (dark_mode_pressed) {
+		ctx->prg->update_config().theme_type = Config::ThemeType::dark;
+	}
+	if (should_show_tooltip(*ctx->state, dark_mode_id)) {
+		tooltip(
+			ctx,
+			dark_mode_bounds.x + dark_mode_bounds.w / 2,
+			dark_mode_bounds.y + dark_mode_bounds.h + spacing_small,
+			"Dark Mode"
+		);
+	}
 
 	SDL_Rect light_mode_bounds{
 		x,
@@ -46,39 +79,6 @@ static void theme_buttons(Context *ctx, int x, int y) {
 		);
 	}
 
-	SDL_Rect dark_mode_bounds{
-		x,
-		y,
-		button_size_large,
-		button_size_large,
-	};
-	x += button_size_large + spacing_small;
-
-	if (conf.theme_type == Config::ThemeType::dark) {
-		ctx->draw(DrawStrokedRect{
-			.rect = dark_mode_bounds,
-			.color = ctx->theme->fg_faded,
-		});
-	}
-	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_theme_dark),
-		.dst_rect = dark_mode_bounds,
-	});
-
-	ID dark_mode_id = UNIQUE_ID;
-	bool dark_mode_pressed = button(ctx, dark_mode_id, dark_mode_bounds);
-	if (dark_mode_pressed) {
-		ctx->prg->update_config().theme_type = Config::ThemeType::dark;
-	}
-	if (should_show_tooltip(*ctx->state, dark_mode_id)) {
-		tooltip(
-			ctx,
-			dark_mode_bounds.x + dark_mode_bounds.w / 2,
-			dark_mode_bounds.y + dark_mode_bounds.h + spacing_small,
-			"Dark Mode"
-		);
-	}
-
 	SDL_Rect device_mode_bounds{
 		x,
 		y,
@@ -108,10 +108,9 @@ static void theme_buttons(Context *ctx, int x, int y) {
 			ctx,
 			device_mode_bounds.x + device_mode_bounds.w / 2,
 			device_mode_bounds.y + device_mode_bounds.h + spacing_small,
-			"Follow Device"
+			"Follow System Appearance"
 		);
 	}
-
 }
 
 void Preferences::operator()(Context *ctx) const {
