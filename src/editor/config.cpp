@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <charconv>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -48,6 +49,29 @@ void Config::add_recent_file(std::string path) {
 	recent_files[0] = std::move(path);
 }
 
+static std::string_view theme_type_to_string(Config::ThemeType type) {
+	switch (type) {
+	case Config::ThemeType::dark:
+		return "dark";
+	case Config::ThemeType::light:
+		return "light";
+	case Config::ThemeType::device:
+		return "device";
+	}
+}
+
+static std::optional<Config::ThemeType> theme_type_from_string(std::string_view type) {
+	if (type == "dark") {
+		return Config::ThemeType::dark;
+	} else if (type == "light") {
+		return Config::ThemeType::light;
+	} else if (type == "device") {
+		return Config::ThemeType::device;
+	} else {
+		return std::nullopt;
+	}
+}
+
 tl::expected<Config, std::string> Config::load(const std::filesystem::path &path) {
 	std::stringstream str;
 	std::ifstream stream{path};
@@ -84,8 +108,8 @@ tl::expected<Config, std::string> Config::load(const std::filesystem::path &path
 				result.recent_files[idx] = entry.value;
 			}
 		} else if (reader.current_section == "preferences") {
-			if (entry.key == "light_mode") {
-				result.light_mode = parse<bool>(entry.value);
+			if (entry.key == "theme_type") {
+				result.theme_type = theme_type_from_string(entry.value).value_or(result.theme_type);
 			} else if (entry.key == "smooth_scrolling") {
 				result.smooth_scrolling = parse<bool>(entry.value);
 			} else if (entry.key == "channel_ghost_notes_default") {
@@ -123,7 +147,7 @@ bool Config::save(const std::filesystem::path &path) const {
 		}
 	}
 	stream << "[preferences]\n";
-	stream << "light_mode=" << (light_mode ? "true" : "false") << '\n';
+	stream << "theme_type=" << theme_type_to_string(theme_type) << '\n';
 	stream << "smooth_scrolling=" << (smooth_scrolling ? "true" : "false") << '\n';
 	stream << "channel_ghost_notes_default=" << (channel_ghost_notes_default ? "true" : "false") << '\n';
 	stream << "reset_playhead_on_pause=" << (reset_playhead_on_pause ? "true" : "false") << '\n';

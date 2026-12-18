@@ -18,12 +18,11 @@ add_subdirectory(tools)
 set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
 set(EDITOR_RESOURCES 
 	font_ui.ttf
-	icon_channel_muted.png
-	icon_channel_unmuted.png
 	icon_channel_ghost_notes_off.png
 	icon_channel_ghost_notes_on.png
+	icon_channel_muted.png
+	icon_channel_unmuted.png
 	icon_clock_digits.png
-	icon_dark_mode.png
 	icon_dropdown.png
 	icon_envelope_restart_point.png
 	icon_file_export.png
@@ -31,7 +30,6 @@ set(EDITOR_RESOURCES
 	icon_file_open.png
 	icon_file_save.png
 	icon_file_save_as.png
-	icon_light_mode.png
 	icon_message_box_error.png
 	icon_message_box_warning.png
 	icon_pause.png
@@ -52,13 +50,16 @@ set(EDITOR_RESOURCES
 	icon_tab_left.png
 	icon_tab_playing.png
 	icon_tab_right.png
+	icon_theme_dark.png
+	icon_theme_follow_device.png
+	icon_theme_light.png
 	icon_tick.png
 	icon_undo.png
+	icon_wave_custom.png
 	icon_wave_pulse.png
 	icon_wave_saw.png
 	icon_wave_sine.png
 	icon_wave_tri.png
-	icon_wave_custom.png
 	theme_dark.ini
 	theme_light.ini
 )

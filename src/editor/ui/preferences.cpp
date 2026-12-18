@@ -8,6 +8,112 @@
 namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
+static void theme_buttons(Context *ctx, int x, int y) {
+	const auto &conf = ctx->prg->config();
+
+	// FIXME: copypasta
+
+	SDL_Rect light_mode_bounds{
+		x,
+		y,
+		button_size_large,
+		button_size_large,
+	};
+	x += button_size_large + spacing_small;
+
+	if (conf.theme_type == Config::ThemeType::light) {
+		ctx->draw(DrawStrokedRect{
+			.rect = light_mode_bounds,
+			.color = ctx->theme->fg_faded,
+		});
+	}
+	ctx->draw(DrawTexture{
+		.texture = ctx->prg->texture(ResID::icon_theme_light),
+		.dst_rect = light_mode_bounds,
+	});
+
+	ID light_mode_id = UNIQUE_ID;
+	bool light_mode_pressed = button(ctx, light_mode_id, light_mode_bounds);
+	if (light_mode_pressed) {
+		ctx->prg->update_config().theme_type = Config::ThemeType::light;
+	}
+	if (should_show_tooltip(*ctx->state, light_mode_id)) {
+		tooltip(
+			ctx,
+			light_mode_bounds.x + light_mode_bounds.w / 2,
+			light_mode_bounds.y + light_mode_bounds.h + spacing_small,
+			"Light Mode"
+		);
+	}
+
+	SDL_Rect dark_mode_bounds{
+		x,
+		y,
+		button_size_large,
+		button_size_large,
+	};
+	x += button_size_large + spacing_small;
+
+	if (conf.theme_type == Config::ThemeType::dark) {
+		ctx->draw(DrawStrokedRect{
+			.rect = dark_mode_bounds,
+			.color = ctx->theme->fg_faded,
+		});
+	}
+	ctx->draw(DrawTexture{
+		.texture = ctx->prg->texture(ResID::icon_theme_dark),
+		.dst_rect = dark_mode_bounds,
+	});
+
+	ID dark_mode_id = UNIQUE_ID;
+	bool dark_mode_pressed = button(ctx, dark_mode_id, dark_mode_bounds);
+	if (dark_mode_pressed) {
+		ctx->prg->update_config().theme_type = Config::ThemeType::dark;
+	}
+	if (should_show_tooltip(*ctx->state, dark_mode_id)) {
+		tooltip(
+			ctx,
+			dark_mode_bounds.x + dark_mode_bounds.w / 2,
+			dark_mode_bounds.y + dark_mode_bounds.h + spacing_small,
+			"Dark Mode"
+		);
+	}
+
+	SDL_Rect device_mode_bounds{
+		x,
+		y,
+		button_size_large,
+		button_size_large,
+	};
+	x += button_size_large + spacing_small;
+
+	if (conf.theme_type == Config::ThemeType::device) {
+		ctx->draw(DrawStrokedRect{
+			.rect = device_mode_bounds,
+			.color = ctx->theme->fg_faded,
+		});
+	}
+	ctx->draw(DrawTexture{
+		.texture = ctx->prg->texture(ResID::icon_theme_follow_device),
+		.dst_rect = device_mode_bounds,
+	});
+
+	ID device_mode_id = UNIQUE_ID;
+	bool device_mode_pressed = button(ctx, device_mode_id, device_mode_bounds);
+	if (device_mode_pressed) {
+		ctx->prg->update_config().theme_type = Config::ThemeType::device;
+	}
+	if (should_show_tooltip(*ctx->state, device_mode_id)) {
+		tooltip(
+			ctx,
+			device_mode_bounds.x + device_mode_bounds.w / 2,
+			device_mode_bounds.y + device_mode_bounds.h + spacing_small,
+			"Follow Device"
+		);
+	}
+
+}
+
 void Preferences::operator()(Context *ctx) const {
 	constexpr int dialog_width = 350;
 	constexpr int dialog_height = 200;
@@ -59,69 +165,7 @@ void Preferences::operator()(Context *ctx) const {
 
 	const auto &conf = ctx->prg->config();
 
-	SDL_Rect light_mode_bounds{
-		bounds.x,
-		bounds.y + y,
-		button_size_large,
-		button_size_large,
-	};
-
-	if (conf.light_mode) {
-		ctx->draw(DrawStrokedRect{
-			.rect = light_mode_bounds,
-			.color = ctx->theme->fg_faded,
-		});
-	}
-	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_light_mode),
-		.dst_rect = light_mode_bounds,
-	});
-
-	ID light_mode_id = UNIQUE_ID;
-	bool light_mode_pressed = button(ctx, light_mode_id, light_mode_bounds);
-	if (light_mode_pressed) {
-		ctx->prg->update_config().light_mode = true;
-	}
-	if (should_show_tooltip(*ctx->state, light_mode_id)) {
-		tooltip(
-			ctx,
-			light_mode_bounds.x + light_mode_bounds.w / 2,
-			light_mode_bounds.y + light_mode_bounds.h + spacing_small,
-			"Light Mode"
-		);
-	}
-
-	SDL_Rect dark_mode_bounds{
-		bounds.x + button_size_large + spacing_small,
-		bounds.y + y,
-		button_size_large,
-		button_size_large,
-	};
-
-	if (!conf.light_mode) {
-		ctx->draw(DrawStrokedRect{
-			.rect = dark_mode_bounds,
-			.color = ctx->theme->fg_faded,
-		});
-	}
-	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_dark_mode),
-		.dst_rect = dark_mode_bounds,
-	});
-
-	ID dark_mode_id = UNIQUE_ID;
-	bool dark_mode_pressed = button(ctx, dark_mode_id, dark_mode_bounds);
-	if (dark_mode_pressed) {
-		ctx->prg->update_config().light_mode = false;
-	}
-	if (should_show_tooltip(*ctx->state, dark_mode_id)) {
-		tooltip(
-			ctx,
-			dark_mode_bounds.x + dark_mode_bounds.w / 2,
-			dark_mode_bounds.y + dark_mode_bounds.h + spacing_small,
-			"Dark Mode"
-		);
-	}
+	theme_buttons(ctx, bounds.x, bounds.y + y);
 
 	y += button_size_large + spacing_medium;
 

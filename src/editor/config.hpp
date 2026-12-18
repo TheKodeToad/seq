@@ -16,7 +16,13 @@ public:
 	std::string last_project_dir;
 	std::string last_export_dir;
 
-	bool light_mode = false;
+	enum class ThemeType {
+		dark,
+		light,
+		device,
+	};
+
+	ThemeType theme_type = ThemeType::dark;
 	bool smooth_scrolling = true;
 	bool channel_ghost_notes_default = false;
 	bool reset_playhead_on_pause = true;

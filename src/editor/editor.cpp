@@ -533,6 +533,23 @@ struct Program::Impl {
 		}
 	}
 
+	const ui::Theme &current_theme() const {
+		switch (config.theme_type) {
+		case Config::ThemeType::dark:
+			return theme_dark;
+		case Config::ThemeType::light:
+			return theme_light;
+		case Config::ThemeType::device:
+			if (SDL_GetSystemTheme() == SDL_SYSTEM_THEME_LIGHT) {
+				return theme_light;
+			} else {
+				return theme_dark;
+			}
+		}
+
+		assert(false && "config.theme_type is not valid");
+	}
+
 	void render() {
 		for (auto tab = tabs.begin(); tab != tabs.end();) {
 			if (!tab->close_requested()) {
@@ -626,7 +643,7 @@ struct Program::Impl {
 			.mouse_wheel_motion = mouse_wheel_motion,
 			.scale = scale,
 			.screen_bounds = SDL_Rect{0, 0, int(float(screen_w) / scale), int(float(screen_h) / scale)},
-			.theme = config.light_mode ? &theme_light : &theme_dark,
+			.theme = &current_theme(),
 			.ui_font_normal = ui_font_normal.value(),
 			.ui_font_large = ui_font_large.value(),
 			.cursor_out = &chosen_cursor,
