@@ -88,8 +88,9 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 			loop_point = std::size_t(new_loop_point);
 		}
 
+		static Program::TextureRef icon_envelope_restart_point{"editor/icon_envelope_restart_point.png"};
 		ctx->draw(DrawTexture{
-			.texture = ctx->prg->texture(ResID::icon_envelope_restart_point),
+			.texture = icon_envelope_restart_point.get(ctx->prg),
 			.src_rect = {},
 			.dst_rect = SDL_Rect{
 				markers_bounds.x + int(loop_point) * envelope_editor_scale + (envelope_editor_scale - markers_height) / 2,
@@ -229,8 +230,9 @@ std::optional<std::vector<int>> EnvelopeEditor::show_values(Context *ctx, SDL_Re
 		graph_bounds.h,
 	};
 
+	static Program::TextureRef icon_resize_horizontal{"editor/icon_resize_horizontal.png"};
 	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_resize_horizontal),
+		.texture = icon_resize_horizontal.get(ctx->prg),
 		.src_rect = {},
 		.dst_rect = {
 			grip_bounds.x,

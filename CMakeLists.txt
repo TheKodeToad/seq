@@ -15,68 +15,70 @@ find_package(tl-expected REQUIRED)
 
 add_subdirectory(tools)
 
-set(EDITOR_RES_DIR ${PROJECT_SOURCE_DIR}/src/editor/res)
-set(EDITOR_RESOURCES 
-	font_ui.ttf
-	icon_channel_ghost_notes_off.png
-	icon_channel_ghost_notes_on.png
-	icon_channel_muted.png
-	icon_channel_unmuted.png
-	icon_clock_digits.png
-	icon_dropdown.png
-	icon_envelope_restart_point.png
-	icon_file_export.png
-	icon_file_new.png
-	icon_file_open.png
-	icon_file_save.png
-	icon_file_save_as.png
-	icon_message_box_error.png
-	icon_message_box_warning.png
-	icon_pause.png
-	icon_play.png
-	icon_playhead_stem.png
-	icon_preferences.png
-	icon_properties.png
-	icon_redo.png
-	icon_resize_horizontal.png
-	icon_rewind.png
-	icon_selection_clear.png
-	icon_selection_duration.png
-	icon_selection_move.png
-	icon_set_envelope.png
-	icon_set_envelope_done.png
-	icon_tab_close.png
-	icon_tab_close_unsaved.png
-	icon_tab_left.png
-	icon_tab_playing.png
-	icon_tab_right.png
-	icon_theme_dark.png
-	icon_theme_follow_device.png
-	icon_theme_light.png
-	icon_tick.png
-	icon_undo.png
-	icon_wave_custom.png
-	icon_wave_pulse.png
-	icon_wave_saw.png
-	icon_wave_sine.png
-	icon_wave_tri.png
-	theme_dark.ini
-	theme_light.ini
+set(RES_DIR ${PROJECT_SOURCE_DIR}/res)
+set(RESOURCES 
+	editor/font_ui.ttf
+	editor/icon_channel_ghost_notes_off.png
+	editor/icon_channel_ghost_notes_on.png
+	editor/icon_channel_muted.png
+	editor/icon_channel_unmuted.png
+	editor/icon_clock_digits.png
+	editor/icon_dropdown.png
+	editor/icon_envelope_restart_point.png
+	editor/icon_file_export.png
+	editor/icon_file_new.png
+	editor/icon_file_open.png
+	editor/icon_file_save.png
+	editor/icon_file_save_as.png
+	editor/icon_message_box_error.png
+	editor/icon_message_box_warning.png
+	editor/icon_pause.png
+	editor/icon_play.png
+	editor/icon_playhead_stem.png
+	editor/icon_preferences.png
+	editor/icon_properties.png
+	editor/icon_redo.png
+	editor/icon_resize_horizontal.png
+	editor/icon_rewind.png
+	editor/icon_selection_clear.png
+	editor/icon_selection_duration.png
+	editor/icon_selection_move.png
+	editor/icon_set_envelope.png
+	editor/icon_set_envelope_done.png
+	editor/icon_tab_close.png
+	editor/icon_tab_close_unsaved.png
+	editor/icon_tab_left.png
+	editor/icon_tab_playing.png
+	editor/icon_tab_right.png
+	editor/icon_theme_dark.png
+	editor/icon_theme_follow_device.png
+	editor/icon_theme_light.png
+	editor/icon_tick.png
+	editor/icon_undo.png
+	editor/icon_wave_custom.png
+	editor/icon_wave_pulse.png
+	editor/icon_wave_saw.png
+	editor/icon_wave_sine.png
+	editor/icon_wave_tri.png
+	editor/theme_dark.ini
+	editor/theme_light.ini
 )
-set(EDITOR_RESOURCES_PREFIXED ${EDITOR_RESOURCES})
-list(TRANSFORM EDITOR_RESOURCES_PREFIXED PREPEND ${EDITOR_RES_DIR}/)
+set(RESOURCES_PREFIXED ${EDITOR_RESOURCES})
+list(TRANSFORM RESOURCES_PREFIXED PREPEND ${RES_DIR}/)
 
 add_custom_command(
-	OUTPUT ${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
-	DEPENDS resource_bundler ${EDITOR_RESOURCES_PREFIXED}
-	COMMAND resource_bundler ${PROJECT_BINARY_DIR}/editor_resources.gen.hpp editor_resources_array ${EDITOR_RESOURCES}
-	WORKING_DIRECTORY ${EDITOR_RES_DIR}
+	OUTPUT ${PROJECT_BINARY_DIR}/resources.gen.hpp
+	DEPENDS resource_bundler ${RESOURCES_PREFIXED}
+	COMMAND resource_bundler ${PROJECT_BINARY_DIR}/resources.gen.hpp embedded_resources ${RESOURCES}
+	WORKING_DIRECTORY ${RES_DIR}
 	VERBATIM
 )
 
 add_executable(seq 
 	src/core/key.cpp
 	src/core/key.hpp
+	src/core/resources.cpp
+	src/core/resources.hpp
 	src/core/sequence.hpp
 	src/core/sequence_io.cpp
 	src/core/sound.cpp
@@ -89,8 +91,6 @@ add_executable(seq
 	src/editor/export.hpp
 	src/editor/project.cpp
 	src/editor/project.hpp
-	src/editor/resources.cpp
-	src/editor/resources.hpp
 	src/editor/sdl_util.cpp
 	src/editor/sdl_util.hpp
 	src/editor/ui/envelope_editor.cpp
@@ -119,7 +119,7 @@ add_executable(seq
 	src/platform/platform.cpp
 	src/platform/platform.hpp
 
-	${PROJECT_BINARY_DIR}/editor_resources.gen.hpp
+	$<$<NOT:$<CONFIG:DEBUG>>:${PROJECT_BINARY_DIR}/resources.gen.hpp>
 )
 target_link_libraries(seq SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image fmt::fmt tl::expected)
 
@@ -140,3 +140,9 @@ if(ASAN)
 endif()
 
 target_compile_options(seq PRIVATE $<$<CONFIG:Debug>:-D_GLIBCXX_DEBUG> -DWIN32_LEAN_AND_MEAN -DNOMINMAX)
+
+target_compile_definitions(
+	seq 
+	PRIVATE 
+	$<IF:$<CONFIG:DEBUG>,SEQ_RESOURCES_DIR="${RES_DIR}",SEQ_EMBED_RESOURCES>
+)

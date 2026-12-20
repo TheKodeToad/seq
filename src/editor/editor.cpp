@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -21,8 +22,8 @@
 
 #include "editor.hpp"
 #include "export.hpp"
-#include "resources.hpp"
 #include "sdl_util.hpp"
+#include "src/core/resources.hpp"
 #include "src/misc/misc.hpp"
 #include "src/platform/platform.hpp"
 #include "ui/theme.hpp"
@@ -159,11 +160,48 @@ struct Program::Impl {
 		return config;
 	}
 
-	SDL_Texture *texture(ResID res) const {
-		assert(std::size_t(res) < textures.size());
-		SDL_Texture *result = textures[std::size_t(res)].get();
-		assert(result != nullptr);
-		return result;
+	SDL_Texture *get_invalid_texture() {
+		if (invalid_texture != nullptr) {
+			return invalid_texture.get();
+		}
+
+		invalid_texture.reset(SDL_CreateTexture(renderer.get(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STATIC, 1, 1));
+
+		SDL_Rect rect{0, 0, 1, 1};
+		std::uint32_t color = 0xFF00FFFF;
+
+		SDL_UpdateTexture(invalid_texture.get(), &rect, &color, sizeof color);
+		return invalid_texture.get();
+	}
+
+	SDL_Texture *texture(const std::string &name) {
+		auto existing = textures.find(name);
+		if (existing != textures.end()) {
+			auto *ptr = (*existing).second.get();
+			if (ptr == nullptr) {
+				return get_invalid_texture();
+			}
+			return ptr;
+		}
+
+		auto &entry = textures[name];
+
+		auto content = get_resource(name);
+		if (content == std::nullopt) {
+			fmt::println("error loading texture from resource '{}': resource not available\n", name);
+			return get_invalid_texture();
+		}
+
+		SDL_Texture *texture = IMG_LoadTexture_IO(renderer.get(), SDL_IOFromConstMem(content.value()), true);
+		if (texture == nullptr) {
+			fmt::println("error loading texture from resource '{}': {}", name, SDL_GetError());
+			return get_invalid_texture();
+		}
+		entry.reset(texture);
+
+		SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+
+		return texture;
 	}
 
 	Tab &active_tab() {
@@ -195,6 +233,7 @@ struct Program::Impl {
 				constexpr int message_height = 100;
 				SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
 
+				static TextureRef icon_message_box_error{"editor/icon_message_box_error.png"};
 				std::size_t button = ui::message_box(
 					ctx,
 					UNIQUE_SEQ_EDITOR_UI_ID,
@@ -202,7 +241,7 @@ struct Program::Impl {
 					"Loading Failed",
 					fmt::format("The selected file could not be loaded properly.\nReason: {}.", sequence_read_error_string(error)),
 					{"OK"},
-					ctx->prg->texture(ResID::icon_message_box_error)
+					icon_message_box_error.get(ctx->prg)
 				);
 				if (button != 0) {
 					ctx->state->modal_dialog = nullptr;
@@ -318,15 +357,21 @@ struct Program::Impl {
 		}
 		result.config = std::move(config.value());
 
-		auto dark_theme = ResData::get(ResID::theme_dark);
-		auto dark_theme_result = result.theme_dark.parse(dark_theme.content);
+		auto dark_theme_ini = get_resource("editor/theme_dark.ini");
+		if (!dark_theme_ini.has_value()) {
+			return tl::unexpected(fmt::format("missing dark theme resource"));
+		}
+		auto dark_theme_result = result.theme_dark.parse(dark_theme_ini.value());
 		if (!dark_theme_result.has_value()) {
 			return tl::unexpected(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
 		}
 
-		auto light_theme = ResData::get(ResID::theme_light);
+		auto light_theme_ini = get_resource("editor/theme_light.ini");
+		if (!light_theme_ini.has_value()) {
+			return tl::unexpected(fmt::format("missing light theme resource"));
+		}
 		result.theme_light = result.theme_dark;
-		auto light_theme_result = result.theme_light.parse(light_theme.content);
+		auto light_theme_result = result.theme_light.parse(light_theme_ini.value());
 		if (!light_theme_result.has_value()) {
 			return tl::unexpected(fmt::format("failed to load builtin light theme: {}", light_theme_result.error()));
 		}
@@ -389,22 +434,6 @@ struct Program::Impl {
 
 		SDL_ResumeAudioStreamDevice(audio_stream);
 
-		for (int i = 0; i < int(ResID::end); ++i) {
-			auto res = ResData::get(ResID(i));
-			if (!res.filename.ends_with(".png")) {
-				continue;
-			}
-
-			SDL_Texture *texture = IMG_LoadTexture_IO(renderer, SDL_IOFromConstMem(res.content), true);
-			if (texture == nullptr) {
-				return tl::unexpected(fmt::format("failed to load texture from resource {}: {}", res.filename, SDL_GetError()));
-			}
-
-			SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-
-			result.textures[i].reset(texture);
-		}
-
 		Tab &initial_tab = result.tabs.emplace_back();
 		for (ProjectChannel &channel : initial_tab.project().channels()) {
 			channel.ghost_notes = result.config.channel_ghost_notes_default;
@@ -412,7 +441,7 @@ struct Program::Impl {
 
 		result.update_title();
 
-		return std::move(result);
+		return result;
 	}
 
 	int exec(int, char **) {
@@ -503,6 +532,7 @@ struct Program::Impl {
 		constexpr int message_height = 100;
 		SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
 
+		static TextureRef icon_message_box_error{"editor/icon_message_box_warning.png"};
 		std::size_t selected = ui::message_box(
 			ctx,
 			UNIQUE_SEQ_EDITOR_UI_ID,
@@ -510,7 +540,7 @@ struct Program::Impl {
 			"Unsaved Changes",
 			"You are closing a tab with unsaved changes.\nWould you like to save them before closing?",
 			{"Cancel", "Don't Save", "Save"},
-			ctx->prg->texture(ResID::icon_message_box_warning)
+			icon_message_box_error.get(ctx->prg)
 		);
 		switch (selected) {
 		default:
@@ -756,8 +786,12 @@ struct Program::Impl {
 			return entry;
 		}
 
-		auto font_content = ResData::get(ResID::font_ui).content;
-		TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content), true, float(size));
+		auto font_content = get_resource("editor/font_ui.ttf");
+		if (!font_content.has_value()) {
+			return tl::unexpected(fmt::format("cannot find ui font resource"));
+		}
+
+		TTF_Font *font = TTF_OpenFontIO(SDL_IOFromConstMem(font_content.value()), true, float(size));
 		if (font == nullptr) {
 			return tl::unexpected(std::string{SDL_GetError()});
 		}
@@ -1013,7 +1047,9 @@ struct Program::Impl {
 	ui::Theme theme_light;
 	std::array<UniqueSDLPtr<SDL_Cursor>, SDL_SYSTEM_CURSOR_COUNT> system_cursors;
 	std::vector<TTF_Font *> ui_font_by_size;
-	std::array<UniqueSDLPtr<SDL_Texture>, ResData::count> textures;
+	UniqueSDLPtr<SDL_Texture> invalid_texture;
+	std::unordered_map<std::string, UniqueSDLPtr<SDL_Texture>> textures;
+	int textures_key = 0;
 
 	UniqueSDLPtr<SDL_Window> window;
 	UniqueSDLPtr<SDL_Renderer> renderer;
@@ -1078,8 +1114,17 @@ TTF_TextEngine *Program::text_engine() const {
 	return _impl->text_engine.get();
 }
 
-SDL_Texture *Program::texture(ResID res) const {
-	return _impl->texture(res);
+SDL_Texture *Program::TextureRef::get(Program *prg) {
+	int current_key = prg->_impl->textures_key;
+	if (_key != current_key || _cached == nullptr) {
+		_cached = prg->texture(_name);
+		_key = current_key;
+	}
+	return _cached;
+}
+
+SDL_Texture *Program::texture(const std::string &name) const {
+	return _impl->texture(name);
 }
 
 int Program::fps() const {

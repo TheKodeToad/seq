@@ -165,6 +165,6 @@ SDL_Color Theme::piano_roll_note(ChannelColor color) const {
 		return piano_roll_note_gray;
 	}
 
-	assert(false && "Unexpected ChannelColor");
+	assert(false && "invalid ChannelColor encountered");
 }
 } // namespace seq::editor::ui

@@ -98,8 +98,10 @@ bool TabStrip::show_tab(Context *ctx, ID close_button_id, Tab *tab, SDL_Rect bou
 			playing_icon_size,
 			playing_icon_size,
 		};
+
+		static Program::TextureRef icon_tab_playing{"editor/icon_tab_playing.png"};
 		ctx->draw(DrawTexture{
-			.texture = ctx->prg->texture(ResID::icon_tab_playing),
+			.texture = icon_tab_playing.get(ctx->prg),
 			.dst_rect = playing_icon_bounds,
 			.tint = ctx->theme->fg,
 		});
@@ -135,9 +137,11 @@ bool TabStrip::show_tab(Context *ctx, ID close_button_id, Tab *tab, SDL_Rect bou
 	}
 
 	bool show_unsaved = tab->project().has_unsaved_changes() && ctx->state->hovered != close_button_id;
-	ResID close_icon = show_unsaved ? ResID::icon_tab_close_unsaved : ResID::icon_tab_close;
+	static Program::TextureRef icon_tab_close_unsaved{"editor/icon_tab_close_unsaved.png"};
+	static Program::TextureRef icon_tab_close{"editor/icon_tab_close.png"};
+	SDL_Texture *close_icon = show_unsaved ? icon_tab_close_unsaved.get(ctx->prg) : icon_tab_close.get(ctx->prg);
 	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(close_icon),
+		.texture = close_icon,
 		.dst_rect = close_button_bounds,
 		.tint = ctx->theme->fg,
 	});
@@ -169,14 +173,17 @@ bool TabStrip::show_tab(Context *ctx, ID close_button_id, Tab *tab, SDL_Rect bou
 			bounds.h,
 		};
 
+		static Program::TextureRef icon_tab_left{"editor/icon_tab_left.png"};
+		static Program::TextureRef icon_tab_right{"editor/icon_tab_right.png"};
+
 		ctx->draw(DrawTexture{
-			.texture = ctx->prg->texture(ResID::icon_tab_left),
+			.texture = icon_tab_left.get(ctx->prg),
 			.dst_rect = left_bounds,
 			.tint = fill_color,
 		});
 		ctx->draw(DrawFilledRect{mid_bounds, fill_color});
 		ctx->draw(DrawTexture{
-			.texture = ctx->prg->texture(ResID::icon_tab_right),
+			.texture = icon_tab_right.get(ctx->prg),
 			.dst_rect = right_bounds,
 			.tint = fill_color,
 		});

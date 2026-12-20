@@ -1,5 +1,6 @@
 #pragma once
 
+#include <utility>
 #include <variant>
 
 #include <SDL3/SDL_dialog.h>
@@ -12,7 +13,6 @@
 
 #include "config.hpp"
 #include "project.hpp"
-#include "resources.hpp"
 #include "ui/piano_roll.hpp"
 #include "ui/side_pane.hpp"
 #include "ui/tab_strip.hpp"
@@ -133,7 +133,19 @@ public:
 
 	TTF_TextEngine *text_engine() const;
 
-	SDL_Texture *texture(ResID res) const;
+	class TextureRef {
+	public:
+		TextureRef(std::string name) : _name{std::move(name)} {}
+
+		SDL_Texture *get(Program *prg);
+
+	private:
+		std::string _name;
+		SDL_Texture *_cached = nullptr;
+		int _key = 0;
+	};
+
+	SDL_Texture *texture(const std::string &name) const;
 
 	int fps() const;
 

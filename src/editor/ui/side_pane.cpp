@@ -7,7 +7,6 @@
 #include <fmt/format.h>
 
 #include "../editor.hpp"
-#include "../resources.hpp"
 #include "sequence_properties.hpp"
 #include "side_pane.hpp"
 #include "theme.hpp"
@@ -16,27 +15,40 @@
 namespace seq::editor::ui {
 #define UNIQUE_ID UNIQUE_SEQ_EDITOR_UI_ID
 
-static ResID voice_type_icon(VoiceType type) {
+static Program::TextureRef &voice_type_icon(VoiceType type) {
 	switch (type) {
-	case VoiceType::sine:
-		return ResID::icon_wave_sine;
-	case VoiceType::pulse:
-		return ResID::icon_wave_pulse;
-	case VoiceType::sawtooth:
-		return ResID::icon_wave_saw;
-	case VoiceType::triangle:
-		return ResID::icon_wave_tri;
-	case VoiceType::custom_waveform:
-		return ResID::icon_wave_custom;
+	case VoiceType::sine: {
+		static Program::TextureRef ref{"editor/icon_wave_sine.png"};
+		return ref;
+	}
+	case VoiceType::pulse: {
+		static Program::TextureRef ref{"editor/icon_wave_pulse.png"};
+		return ref;
+	}
+	case VoiceType::sawtooth: {
+		static Program::TextureRef ref{"editor/icon_wave_saw.png"};
+		return ref;
+	}
+
+	case VoiceType::triangle: {
+		static Program::TextureRef ref{"editor/icon_wave_tri.png"};
+		return ref;
+	}
+	case VoiceType::custom_waveform: {
+		static Program::TextureRef ref{"editor/icon_wave_custom.png"};
+		return ref;
+	}
 	}
 
 	assert(false && "invalid VoiceType encountered");
 }
 
 static bool envelope_toggle(Context *ctx, ID id, SDL_Rect bounds, bool active) {
-	ResID icon = active ? ResID::icon_set_envelope_done : ResID::icon_set_envelope;
+	static Program::TextureRef icon_set_envelope_done{"editor/icon_set_envelope_done.png"};
+	static Program::TextureRef icon_set_envelope{"editor/icon_set_envelope_done.png"};
+	SDL_Texture *icon = active ? icon_set_envelope_done.get(ctx->prg) : icon_set_envelope.get(ctx->prg);
 	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(icon),
+		.texture = icon,
 		.src_rect = {},
 		.dst_rect = bounds,
 	});
@@ -73,7 +85,7 @@ static void channel_button(Context *ctx, SDL_Rect bounds, ProjectChannel &channe
 		bounds.h,
 	};
 
-	SDL_Texture *channel_icon = ctx->prg->texture(voice_type_icon(channel.voice().type));
+	SDL_Texture *channel_icon = voice_type_icon(channel.voice().type).get(ctx->prg);
 	ctx->draw(DrawTexture{
 		.texture = channel_icon,
 		.dst_rect = icon_bounds,
@@ -93,11 +105,9 @@ static void channel_button(Context *ctx, SDL_Rect bounds, ProjectChannel &channe
 		button_size_medium,
 	};
 
-	SDL_Texture *mute_icon = ctx->prg->texture(
-		channel.muted
-			? ResID::icon_channel_muted
-			: ResID::icon_channel_unmuted
-	);
+	static Program::TextureRef icon_channel_muted{"editor/icon_channel_muted.png"};
+	static Program::TextureRef icon_channel_unmuted{"editor/icon_channel_unmuted.png"};
+	SDL_Texture *mute_icon = channel.muted ? icon_channel_muted.get(ctx->prg) : icon_channel_unmuted.get(ctx->prg);
 	ctx->draw(DrawTexture{
 		.texture = mute_icon,
 		.dst_rect = mute_bounds,
@@ -126,11 +136,11 @@ static void channel_button(Context *ctx, SDL_Rect bounds, ProjectChannel &channe
 		button_size_medium,
 	};
 
-	SDL_Texture *ghost_icon = ctx->prg->texture(
-		channel.ghost_notes
-			? ResID::icon_channel_ghost_notes_on
-			: ResID::icon_channel_ghost_notes_off
-	);
+	static Program::TextureRef icon_channel_ghost_notes_on{"editor/icon_channel_ghost_notes_on.png"};
+	static Program::TextureRef icon_channel_ghost_notes_off{"editor/icon_channel_ghost_notes_off.png"};
+	SDL_Texture *ghost_icon = channel.ghost_notes
+		? icon_channel_ghost_notes_on.get(ctx->prg)
+		: icon_channel_ghost_notes_off.get(ctx->prg);
 	ctx->draw(DrawTexture{
 		.texture = ghost_icon,
 		.dst_rect = ghost_bounds,
@@ -212,8 +222,9 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 		button_size_medium,
 	};
 
+	static Program::TextureRef icon_properties{"editor/icon_properties.png"};
 	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_properties),
+		.texture = icon_properties.get(ctx->prg),
 		.dst_rect = properties_bounds,
 	});
 
@@ -349,7 +360,7 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			});
 		}
 
-		SDL_Texture *texture = ctx->prg->texture(voice_type_icon(type));
+		SDL_Texture *texture = voice_type_icon(type).get(ctx->prg);
 		ctx->draw(DrawTexture{
 			.texture = texture,
 			.dst_rect = button_bounds,
@@ -669,9 +680,10 @@ void SidePane::show(Context *ctx, SDL_Rect bounds) {
 			button_size_small,
 			button_size_small,
 		};
+		static Program::TextureRef icon_tick{"editor/icon_tick.png"};
 		if (color == channel.props().color) {
 			ctx->draw(DrawTexture{
-				.texture = ctx->prg->texture(ResID::icon_tick),
+				.texture = icon_tick.get(ctx->prg),
 				.dst_rect = color_bounds,
 				.tint = ctx->theme->piano_roll_note_fg,
 			});

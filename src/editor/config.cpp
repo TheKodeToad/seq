@@ -58,6 +58,7 @@ static std::string_view theme_type_to_string(Config::ThemeType type) {
 	case Config::ThemeType::device:
 		return "device";
 	}
+	assert(false && "invalid Config::ThemeType encountered");
 }
 
 static std::optional<Config::ThemeType> theme_type_from_string(std::string_view type) {

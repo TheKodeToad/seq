@@ -27,8 +27,10 @@ static void theme_buttons(Context *ctx, int x, int y) {
 			.color = ctx->theme->fg_faded,
 		});
 	}
+
+	static Program::TextureRef icon_theme_dark{"editor/icon_theme_dark.png"};
 	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_theme_dark),
+		.texture = icon_theme_dark.get(ctx->prg),
 		.dst_rect = dark_mode_bounds,
 	});
 
@@ -60,8 +62,10 @@ static void theme_buttons(Context *ctx, int x, int y) {
 			.color = ctx->theme->fg_faded,
 		});
 	}
+
+	static Program::TextureRef icon_theme_light{"editor/icon_theme_light.png"};
 	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_theme_light),
+		.texture = icon_theme_light.get(ctx->prg),
 		.dst_rect = light_mode_bounds,
 	});
 
@@ -93,8 +97,10 @@ static void theme_buttons(Context *ctx, int x, int y) {
 			.color = ctx->theme->fg_faded,
 		});
 	}
+
+	static Program::TextureRef icon_theme_follow_device{"editor/icon_theme_follow_device.png"};
 	ctx->draw(DrawTexture{
-		.texture = ctx->prg->texture(ResID::icon_theme_follow_device),
+		.texture = icon_theme_follow_device.get(ctx->prg),
 		.dst_rect = device_mode_bounds,
 	});
 

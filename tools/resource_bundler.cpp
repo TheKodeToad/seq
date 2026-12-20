@@ -5,15 +5,6 @@
 #include <span>
 #include <vector>
 
-static std::string without_ext(std::string_view str) {
-	std::size_t end = str.find('.');
-	if (end == std::string_view::npos) {
-		end = str.size();
-	}
-
-	return std::string{str.substr(0, end)};
-}
-
 static bool write_resources_header(std::ostream &out, const char *identifier, std::span<char *> resources) {
 	std::vector<std::size_t> resource_sizes;
 	resource_sizes.reserve(resources.size());
@@ -48,13 +39,11 @@ static bool write_resources_header(std::ostream &out, const char *identifier, st
 		}
 	}
 
-	out << "static const auto " << identifier << " = []{\n";
-	out << "std::array<ResourceData, " << resources.size() << "> result{};\n";
+	out << "static const std::unordered_map<std::string, std::string_view> " << identifier << "{\n";
 	for (std::size_t i = 0; i < resources.size(); ++i) {
-		out << "result[std::size_t(Resource::" << without_ext(resources[i]) << ")] = {\"" << resources[i] << "\", {" << identifier << "_data_" << i << "," << resource_sizes[i] << "}};\n";
+		out << "{\"" << resources[i] << "\", {" << identifier << "_data_" << i << "," << resource_sizes[i] << "}},\n";
 	}
-	out << "return result;\n";
-	out << "}();\n";
+	out << "};\n";
 
 	if (out.bad()) {
 		std::cerr << "error writing resource array to header\n";

@@ -633,9 +633,9 @@ void PianoRoll::render_header(Context *ctx, SDL_Rect bounds, int playhead_offset
 
 	int playhead_x = playhead_offset + this->playhead_x(playhead_pos);
 
-	SDL_Texture *stem = ctx->prg->texture(ResID::icon_playhead_stem);
+	static Program::TextureRef icon_playhead_stem{"editor/icon_playhead_stem.png"};
 	ctx->draw(DrawTexture{
-		.texture = stem,
+		.texture = icon_playhead_stem.get(ctx->prg),
 		.dst_rect = SDL_Rect{bounds.x + playhead_x - bounds.h / 2, bounds.y, bounds.h, bounds.h},
 		.tint = ctx->theme->playhead,
 	});

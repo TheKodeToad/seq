@@ -411,9 +411,10 @@ bool checkbox(Context *ctx, ID id, int x, int y, bool value, std::string_view te
 		checkbox_size,
 	};
 
+	static Program::TextureRef icon_tick{"editor/icon_tick.png"};
 	if (value) {
 		ctx->draw(DrawTexture{
-			.texture = ctx->prg->texture(ResID::icon_tick),
+			.texture = icon_tick.get(ctx->prg),
 			.dst_rect = tick_bounds,
 			.tint = ctx->theme->fg,
 		});
