@@ -32,7 +32,6 @@
 
 namespace seq::editor {
 constexpr int samples_per_second = 44'100;
-constexpr int buffer_size = samples_per_second / 10;
 
 static void play_notes_at_playhead(Tab *tab) {
 	if (std::size_t(tab->playhead()) >= tab->project().length()) {
@@ -311,12 +310,13 @@ struct Program::Impl {
 		}
 		misc::ScopeGuard auto_ttf_quit{TTF_Quit};
 
-		auto prg_result = init();
-		if (!prg_result.has_value()) {
-			return tl::unexpected(fmt::format("Program::init failed: {}", prg_result.error()));
+		Impl program;
+		auto init_result = program.init();
+		if (!init_result.has_value()) {
+			return tl::unexpected(fmt::format("Program::init failed: {}", init_result.error()));
 		}
 
-		return prg_result.value().exec(argc, argv);
+		return program.exec(argc, argv);
 	}
 
 	// internals
@@ -339,9 +339,7 @@ struct Program::Impl {
 		return result.value();
 	}
 
-	static tl::expected<Impl, std::string> init() {
-		Impl result;
-
+	tl::expected<void, std::string> init() {
 		auto config_base = seq::platform::config_base();
 		if (!config_base.has_value()) {
 			return tl::unexpected(fmt::format("could not find application data folder"));
@@ -349,19 +347,19 @@ struct Program::Impl {
 
 		std::filesystem::path app_data_dir = config_base.value() / Program::name;
 
-		result.config_path = app_data_dir / "config.ini";
+		config_path = app_data_dir / "config.ini";
 
-		auto config = Config::load(result.config_path);
-		if (!config.has_value()) {
-			return tl::unexpected(fmt::format("failed to load config: {}", config.error()));
+		auto config_result = Config::load(config_path);
+		if (!config_result.has_value()) {
+			return tl::unexpected(fmt::format("failed to load config: {}", config_result.error()));
 		}
-		result.config = std::move(config.value());
+		config = std::move(config_result.value());
 
 		auto dark_theme_ini = get_resource("editor/theme_dark.ini");
 		if (!dark_theme_ini.has_value()) {
 			return tl::unexpected(fmt::format("missing dark theme resource"));
 		}
-		auto dark_theme_result = result.theme_dark.parse(dark_theme_ini.value());
+		auto dark_theme_result = theme_dark.parse(dark_theme_ini.value());
 		if (!dark_theme_result.has_value()) {
 			return tl::unexpected(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
 		}
@@ -370,8 +368,8 @@ struct Program::Impl {
 		if (!light_theme_ini.has_value()) {
 			return tl::unexpected(fmt::format("missing light theme resource"));
 		}
-		result.theme_light = result.theme_dark;
-		auto light_theme_result = result.theme_light.parse(light_theme_ini.value());
+		theme_light = theme_dark;
+		auto light_theme_result = theme_light.parse(light_theme_ini.value());
 		if (!light_theme_result.has_value()) {
 			return tl::unexpected(fmt::format("failed to load builtin light theme: {}", light_theme_result.error()));
 		}
@@ -382,21 +380,21 @@ struct Program::Impl {
 				return tl::unexpected(fmt::format("failed to load system cursor {}: {}", i, SDL_GetError()));
 			}
 
-			result.system_cursors[i].reset(cursor);
+			system_cursors[i].reset(cursor);
 		}
 
 		SDL_Window *window = nullptr;
 		SDL_Renderer *renderer = nullptr;
 
 		SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-		if (result.config.window_maximized) {
+		if (config.window_maximized) {
 			flags |= SDL_WINDOW_MAXIMIZED;
 		}
 
 		bool ok = SDL_CreateWindowAndRenderer(
 			"seq",
-			result.config.window_width,
-			result.config.window_height,
+			config.window_width,
+			config.window_height,
 			flags,
 			&window,
 			&renderer
@@ -405,8 +403,8 @@ struct Program::Impl {
 			return tl::unexpected(fmt::format("failed to create window: {}", SDL_GetError()));
 		}
 
-		result.window.reset(window);
-		result.renderer.reset(renderer);
+		this->window.reset(window);
+		this->renderer.reset(renderer);
 
 		SDL_SetRenderVSync(renderer, 1);
 
@@ -414,7 +412,7 @@ struct Program::Impl {
 		if (text_engine == nullptr) {
 			return tl::unexpected(fmt::format("failed to create text engine: {}", SDL_GetError()));
 		}
-		result.text_engine.reset(text_engine);
+		this->text_engine.reset(text_engine);
 
 		SDL_AudioSpec spec{
 			.format = SDL_AUDIO_S16,
@@ -426,22 +424,30 @@ struct Program::Impl {
 			return tl::unexpected(fmt::format("failed to create audio device: {}", SDL_GetError()));
 		}
 
-		SDL_AudioStream *audio_stream = SDL_OpenAudioDeviceStream(audio_device_id, &spec, nullptr, nullptr);
+		SDL_AudioStream *audio_stream = SDL_OpenAudioDeviceStream(
+			audio_device_id,
+			&spec,
+			[](void *userdata, SDL_AudioStream * /*stream*/, int additional_amount, int /*total_amount*/) {
+				auto *self = static_cast<Impl *>(userdata);
+				std::scoped_lock frame_lock{self->frame_mutex};
+				self->render_audio(additional_amount / int(sizeof(SampleInt)));
+			},
+			this
+		);
 		if (audio_stream == nullptr) {
 			return tl::unexpected(fmt::format("failed to create audio stream: {}", SDL_GetError()));
 		}
-		result.audio_stream.reset(audio_stream);
+		this->audio_stream.reset(audio_stream);
 
 		SDL_ResumeAudioStreamDevice(audio_stream);
 
-		Tab &initial_tab = result.tabs.emplace_back();
+		Tab &initial_tab = tabs.emplace_back();
 		for (ProjectChannel &channel : initial_tab.project().channels()) {
-			channel.ghost_notes = result.config.channel_ghost_notes_default;
+			channel.ghost_notes = config.channel_ghost_notes_default;
 		}
 
-		result.update_title();
-
-		return result;
+		update_title();
+		return {};
 	}
 
 	int exec(int, char **) {
@@ -453,17 +459,22 @@ struct Program::Impl {
 		};
 
 		while (!tabs.empty()) {
-			if (config_dirty && SDL_GetTicks() >= last_config_change + 1000) {
-				fmt::println("Automatically saving config from timer");
-				auto_config_save();
+			{
+				std::scoped_lock frame_lock{frame_mutex};
+				if (config_dirty && SDL_GetTicks() >= last_config_change + 1000) {
+					fmt::println("Automatically saving config from timer");
+					auto_config_save();
+				}
+
+				SDL_Event event;
+				while (SDL_PollEvent(&event)) {
+					handle_event(event);
+				}
+
+				render();
 			}
 
-			SDL_Event event;
-			while (SDL_PollEvent(&event)) {
-				handle_event(event);
-			}
-
-			render();
+			SDL_RenderPresent(renderer.get());
 		}
 
 		if (config_dirty) {
@@ -631,7 +642,6 @@ struct Program::Impl {
 		}
 		last_timestamp = pre_frame_ns;
 
-		update_sound();
 		handle_file_picker();
 
 		SDL_Point mouse_pos = this->mouse_pos;
@@ -696,7 +706,6 @@ struct Program::Impl {
 		}
 
 		SDL_SetRenderDrawColor(renderer.get(), 255, 255, 255, 255);
-		SDL_RenderPresent(renderer.get());
 
 		TitleMemo title_memo{
 			.was_unsaved = active_project().has_unsaved_changes(),
@@ -734,6 +743,36 @@ struct Program::Impl {
 			last_fps_sample = post_frame_ms;
 			fps = fps_counter;
 			fps_counter = 0;
+		}
+	}
+
+	void render_audio(int count) {
+		static std::uint64_t last_sample = 0;
+		last_sample = SDL_GetTicks();
+
+		static constexpr int buffer_size = 8192;
+		int remaining = count;
+		while (remaining > 0) {
+			int sample_count = std::min(remaining, buffer_size);
+			std::array<SampleInt, buffer_size> samples{};
+
+			for (Tab &tab : tabs) {
+				std::array<SampleInt, buffer_size> tab_samples{};
+				tab.fill_sample_buffer({tab_samples.begin(), std::size_t(sample_count)});
+
+				for (int i = 0; i < sample_count; ++i) {
+					samples[i] = misc::add_saturating(samples[i], tab_samples[i]);
+				}
+			}
+
+			for (int i = 0; i < sample_count; ++i) {
+				SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().props().tuning, active_project().active_channel().voice());
+				samples[i] = misc::add_saturating(samples[i], preview_next);
+			}
+
+			SDL_PutAudioStreamData(audio_stream.get(), samples.data(), int(sample_count * sizeof(SampleInt)));
+
+			remaining -= sample_count;
 		}
 	}
 
@@ -866,36 +905,6 @@ struct Program::Impl {
 		}
 	}
 
-	void update_sound() {
-		int queued = SDL_GetAudioStreamQueued(audio_stream.get());
-		if (queued < 0) {
-			// FIXME: don't just ignore it you berk
-			return;
-		}
-		if (queued < buffer_size) {
-			int sample_count = buffer_size - queued;
-			static std::array<SampleInt, buffer_size> samples;
-			samples.fill(0);
-
-			for (Tab &tab : tabs) {
-				static std::array<SampleInt, buffer_size> tab_samples;
-				tab_samples.fill(0);
-				tab.fill_sample_buffer({tab_samples.begin(), std::size_t(sample_count)});
-
-				for (int i = 0; i < sample_count; ++i) {
-					samples[i] = misc::add_saturating(samples[i], tab_samples[i]);
-				}
-			}
-
-			for (int i = 0; i < sample_count; ++i) {
-				SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().props().tuning, active_project().active_channel().voice());
-				samples[i] = misc::add_saturating(samples[i], preview_next);
-			}
-
-			SDL_PutAudioStreamData(audio_stream.get(), samples.data(), int(sample_count * sizeof(std::int16_t)));
-		}
-	}
-
 	void handle_save() {
 		auto result = active_project().save();
 		update_title();
@@ -921,7 +930,7 @@ struct Program::Impl {
 		file_picker_result = std::make_shared<FilePickerResult>(action);
 
 		auto callback = [result = file_picker_result](std::string_view file_path_str) {
-			std::lock_guard result_lock{result->mutex};
+			std::scoped_lock result_lock{result->mutex};
 
 			auto file_path_u8 = misc::char_to_u8_string_view(file_path_str);
 			std::filesystem::path file_path{file_path_u8};
@@ -1033,6 +1042,9 @@ struct Program::Impl {
 			break;
 		}
 	}
+
+	/// frame_mutex is held when an audio or visual frame is being processed, in order to prevent them happening at the same time (since they share data).
+	std::mutex frame_mutex;
 
 	std::vector<Tab> tabs;
 	int queued_new_tabs = 0;
