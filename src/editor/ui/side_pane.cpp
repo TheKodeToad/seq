@@ -45,7 +45,7 @@ static Program::TextureRef &voice_type_icon(VoiceType type) {
 
 static bool envelope_toggle(Context *ctx, ID id, SDL_Rect bounds, bool active) {
 	static Program::TextureRef icon_set_envelope_done{"editor/icon_set_envelope_done.png"};
-	static Program::TextureRef icon_set_envelope{"editor/icon_set_envelope_done.png"};
+	static Program::TextureRef icon_set_envelope{"editor/icon_set_envelope.png"};
 	SDL_Texture *icon = active ? icon_set_envelope_done.get(ctx->prg) : icon_set_envelope.get(ctx->prg);
 	ctx->draw(DrawTexture{
 		.texture = icon,
