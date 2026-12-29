@@ -747,9 +747,6 @@ struct Program::Impl {
 	}
 
 	void render_audio(int count) {
-		static std::uint64_t last_sample = 0;
-		last_sample = SDL_GetTicks();
-
 		static constexpr int buffer_size = 8192;
 		int remaining = count;
 		while (remaining > 0) {
@@ -765,9 +762,11 @@ struct Program::Impl {
 				}
 			}
 
-			for (int i = 0; i < sample_count; ++i) {
-				SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().props().tuning, active_project().active_channel().voice());
-				samples[i] = misc::add_saturating(samples[i], preview_next);
+			if (!tabs.empty()) {
+				for (int i = 0; i < sample_count; ++i) {
+					SampleInt preview_next = preview_channel.next_sample(samples_per_second, active_project().props().tuning, active_project().active_channel().voice());
+					samples[i] = misc::add_saturating(samples[i], preview_next);
+				}
 			}
 
 			SDL_PutAudioStreamData(audio_stream.get(), samples.data(), int(sample_count * sizeof(SampleInt)));
