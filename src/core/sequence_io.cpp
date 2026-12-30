@@ -8,6 +8,7 @@
 #include "seq/sequence.hpp"
 #include "seq/sound.hpp"
 #include "src/misc/io.hpp"
+#include "src/misc/misc.hpp"
 
 using namespace std::literals;
 
@@ -15,7 +16,7 @@ namespace seq {
 constexpr auto sequence_header_magic = "seq\0"sv;
 
 constexpr std::uint16_t sequence_current_version_major = 0;
-constexpr std::uint16_t sequence_current_version_minor = 6;
+constexpr std::uint16_t sequence_current_version_minor = 7;
 
 const char *sequence_read_error_string(SequenceReadError err) {
 	using enum SequenceReadError;
@@ -219,6 +220,14 @@ static tl::expected<SequenceHeader, SequenceReadError> read_sequence_header_v0(s
 
 				voice.custom_waveform.push_back(val.value());
 			}
+
+			if (minor_version >= 7) {
+				auto maybe_interpolated = misc::read_little_endian<bool>(file);
+				if (!maybe_interpolated.has_value()) {
+					return tl::unexpected(file.eof() ? invalid_channel_data : io);
+				}
+				voice.interpolated = maybe_interpolated.value();
+			}
 		}
 
 		auto color = ChannelColor::blue;
@@ -413,6 +422,11 @@ tl::expected<void, SequenceWriteError> write_sequence_header(const SequenceHeade
 					return tl::unexpected(io);
 				}
 			}
+
+			ok = misc::write_little_endian<bool>(file, channel.voice.interpolated);
+			if (!ok) {
+				return tl::unexpected(io);
+			}
 		}
 
 		ok = misc::write_little_endian(file, channel.color);
@@ -519,7 +533,6 @@ tl::expected<Sequence, SequenceReadError> read_sequence(std::ifstream &file) {
 
 		events.emplace_back(std::move(event.value()));
 	}
-
 
 	return Sequence{std::move(header), std::move(events)};
 }

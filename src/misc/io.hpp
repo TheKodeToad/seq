@@ -1,14 +1,13 @@
 #pragma once
 
 #include <bit>
+#include <cstdint>
 #include <istream>
 #include <optional>
 #include <ostream>
 #include <span>
 
 #include <tl/expected.hpp>
-
-#include "misc.hpp"
 
 namespace seq::misc {
 template <std::streamsize N>
@@ -46,6 +45,17 @@ static std::optional<T> read_little_endian(std::istream &in) {
 		}
 		return result;
 	}
+}
+
+[[nodiscard]]
+static std::optional<bool> read_little_endian(std::istream &in) {
+	auto result = read_little_endian<std::uint8_t>(in);
+	if (!result.has_value()) {
+		return result;
+	}
+
+	// NOTE: avoiding weird behaviour when reading into a bool var (such as it no longer containing 0 or 1)
+	return result.value();
 }
 
 [[nodiscard]]
