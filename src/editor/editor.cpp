@@ -23,7 +23,7 @@
 #include "editor.hpp"
 #include "export.hpp"
 #include "sdl_util.hpp"
-#include "src/core/resources.hpp"
+#include "src/editor/resources.hpp"
 #include "src/misc/misc.hpp"
 #include "src/platform/platform.hpp"
 #include "ui/theme.hpp"
@@ -185,7 +185,7 @@ struct Program::Impl {
 
 		auto &entry = textures[name];
 
-		auto content = get_resource(name);
+		auto content = editor_resource(name);
 		if (content == std::nullopt) {
 			fmt::println("error loading texture from resource '{}': resource not available\n", name);
 			return get_invalid_texture();
@@ -232,7 +232,7 @@ struct Program::Impl {
 				constexpr int message_height = 100;
 				SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
 
-				static TextureRef icon_message_box_error{"editor/icon_message_box_error.png"};
+				static TextureRef icon_message_box_error{"icon_message_box_error.png"};
 				std::size_t button = ui::message_box(
 					ctx,
 					UNIQUE_SEQ_EDITOR_UI_ID,
@@ -355,7 +355,7 @@ struct Program::Impl {
 		}
 		config = std::move(config_result.value());
 
-		auto dark_theme_ini = get_resource("editor/theme_dark.ini");
+		auto dark_theme_ini = editor_resource("theme_dark.ini");
 		if (!dark_theme_ini.has_value()) {
 			return tl::unexpected(fmt::format("missing dark theme resource"));
 		}
@@ -364,7 +364,7 @@ struct Program::Impl {
 			return tl::unexpected(fmt::format("failed to load builtin dark theme: {}", dark_theme_result.error()));
 		}
 
-		auto light_theme_ini = get_resource("editor/theme_light.ini");
+		auto light_theme_ini = editor_resource("theme_light.ini");
 		if (!light_theme_ini.has_value()) {
 			return tl::unexpected(fmt::format("missing light theme resource"));
 		}
@@ -543,7 +543,7 @@ struct Program::Impl {
 		constexpr int message_height = 100;
 		SDL_Rect bounds = {(outer_bounds.w - message_width) / 2, (outer_bounds.h - message_height) / 2, message_width, message_height};
 
-		static TextureRef icon_message_box_error{"editor/icon_message_box_warning.png"};
+		static TextureRef icon_message_box_error{"icon_message_box_warning.png"};
 		std::size_t selected = ui::message_box(
 			ctx,
 			UNIQUE_SEQ_EDITOR_UI_ID,
@@ -824,7 +824,7 @@ struct Program::Impl {
 			return entry;
 		}
 
-		auto font_content = get_resource("editor/font_ui.ttf");
+		auto font_content = editor_resource("font_ui.ttf");
 		if (!font_content.has_value()) {
 			return tl::unexpected(fmt::format("cannot find ui font resource"));
 		}

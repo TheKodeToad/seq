@@ -72,7 +72,7 @@ static bool toolbar_dropdown(Context *ctx, Toolbar::Layout *layout, ID id, bool 
 		tint.a = 100;
 	}
 
-	static Program::TextureRef icon_dropdown{"editor/icon_dropdown.png"};
+	static Program::TextureRef icon_dropdown{"icon_dropdown.png"};
 	ctx->draw(DrawTexture{
 		.texture = icon_dropdown.get(ctx->prg),
 		.dst_rect = SDL_Rect{
@@ -90,7 +90,7 @@ static bool toolbar_dropdown(Context *ctx, Toolbar::Layout *layout, ID id, bool 
 void Toolbar::clock(Context *ctx, Toolbar::Layout *layout) {
 	layout->x += spacing_small;
 
-	static Program::TextureRef icon_clock_digits{"editor/icon_clock_digits.png"};
+	static Program::TextureRef icon_clock_digits{"icon_clock_digits.png"};
 	std::string time = ctx->prg->active_tab().playhead_time();
 	SDL_Texture *texture = icon_clock_digits.get(ctx->prg);
 
@@ -321,13 +321,13 @@ static void recents_overlay(Context *ctx, SDL_Point pos) {
 void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 	Toolbar::Layout layout{bounds};
 
-	static Program::TextureRef icon_file_new{"editor/icon_file_new.png"};
+	static Program::TextureRef icon_file_new{"icon_file_new.png"};
 	bool new_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, icon_file_new.get(ctx->prg), "New");
 	if (new_pressed) {
 		ctx->prg->new_tab();
 	}
 
-	static Program::TextureRef icon_file_open{"editor/icon_file_open.png"};
+	static Program::TextureRef icon_file_open{"icon_file_open.png"};
 	int open_x = layout.x;
 	bool open_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, icon_file_open.get(ctx->prg), "Open...");
 	if (open_pressed) {
@@ -342,8 +342,8 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 		}
 	}
 
-	static Program::TextureRef icon_file_save{"editor/icon_file_save.png"};
-	static Program::TextureRef icon_file_save_as{"editor/icon_file_save_as.png"};
+	static Program::TextureRef icon_file_save{"icon_file_save.png"};
+	static Program::TextureRef icon_file_save_as{"icon_file_save_as.png"};
 	bool unsaved = ctx->prg->active_project().has_unsaved_changes();
 	bool save_as = ctx->key_held(SDL_SCANCODE_LSHIFT);
 	SDL_Texture *save_icon = save_as ? icon_file_save_as.get(ctx->prg) : icon_file_save.get(ctx->prg);
@@ -362,13 +362,13 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 		}
 	}
 
-	static Program::TextureRef icon_file_export{"editor/icon_file_export.png"};
+	static Program::TextureRef icon_file_export{"icon_file_export.png"};
 	bool export_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, icon_file_export.get(ctx->prg), "Export...");
 	if (export_pressed) {
 		ctx->prg->trigger_export();
 	}
 
-	static Program::TextureRef icon_undo{"editor/icon_undo.png"};
+	static Program::TextureRef icon_undo{"icon_undo.png"};
 	bool undo_pressed = toolbar_button(
 		ctx, &layout,
 		UNIQUE_ID,
@@ -380,7 +380,7 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 		ctx->prg->active_project().undo();
 	}
 
-	static Program::TextureRef icon_redo{"editor/icon_redo.png"};
+	static Program::TextureRef icon_redo{"icon_redo.png"};
 	bool redo_pressed = toolbar_button(
 		ctx, &layout,
 		UNIQUE_ID,
@@ -394,7 +394,7 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 
 	toolbar_separator(ctx, &layout);
 
-	static Program::TextureRef icon_preferences{"editor/icon_preferences.png"};
+	static Program::TextureRef icon_preferences{"icon_preferences.png"};
 	int preferences_x = layout.x;
 	bool preferences_pressed = toolbar_button(
 		ctx, &layout,
@@ -408,8 +408,8 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 
 	toolbar_separator(ctx, &layout);
 
-	static Program::TextureRef icon_pause{"editor/icon_pause.png"};
-	static Program::TextureRef icon_play{"editor/icon_play.png"};
+	static Program::TextureRef icon_pause{"icon_pause.png"};
+	static Program::TextureRef icon_play{"icon_play.png"};
 	SDL_Texture *play_pause_icon = ctx->prg->active_tab().playing() ? icon_pause.get(ctx->prg) : icon_play.get(ctx->prg);
 	std::string_view play_pause_text = ctx->prg->active_tab().playing() ? "Pause" : "Play";
 	bool play_pause_pressed = toolbar_button(ctx, &layout, UNIQUE_ID, play_pause_icon, play_pause_text);
@@ -421,7 +421,7 @@ void Toolbar::show(Context *ctx, SDL_Rect bounds) {
 		}
 	}
 
-	static Program::TextureRef icon_rewind{"editor/icon_rewind.png"};
+	static Program::TextureRef icon_rewind{"icon_rewind.png"};
 	bool can_rewind = ctx->prg->active_tab().playing() || ctx->prg->active_tab().playhead_fractional() != 0;
 	bool rewind_pressed = toolbar_button(
 		ctx, &layout,

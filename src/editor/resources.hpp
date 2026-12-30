@@ -4,6 +4,6 @@
 #include <string>
 #include <tl/expected.hpp>
 
-namespace seq {
-std::optional<std::string_view> get_resource(const std::string &filename);
+namespace seq::editor {
+std::optional<std::string_view> editor_resource(const std::string &filename);
 } // namespace seq::editor

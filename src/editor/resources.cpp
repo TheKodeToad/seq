@@ -1,23 +1,22 @@
 #include <cassert>
 #include <fstream>
+#include <optional>
 #include <sstream>
-#ifdef SEQ_EMBED_RESOURCES
 #include <unordered_map>
-#endif
 
 #include "resources.hpp"
 
-#ifdef SEQ_EMBED_RESOURCES
-#include "resources.gen.hpp"
+#ifdef SEQ_EDITOR_EMBED_RESOURCES
+extern const std::unordered_map<std::string, std::string_view> seq_editor_embedded_resources;
 #else
 static std::unordered_map<std::string, std::optional<std::string>> cached_resources;
 #endif
 
-namespace seq {
-std::optional<std::string_view> get_resource(const std::string &filename) {
-#ifdef SEQ_EMBED_RESOURCES
-	auto result = embedded_resources.find(filename);
-	if (result == embedded_resources.end()) {
+namespace seq::editor {
+std::optional<std::string_view> editor_resource(const std::string &filename) {
+#ifdef SEQ_EDITOR_EMBED_RESOURCES
+	auto result = seq_editor_embedded_resources.find(filename);
+	if (result == seq_editor_embedded_resources.end()) {
 		return std::nullopt;
 	}
 	return (*result).second;
@@ -29,7 +28,7 @@ std::optional<std::string_view> get_resource(const std::string &filename) {
 
 	auto &entry = cached_resources[filename];
 
-	std::ifstream file{std::string{SEQ_RESOURCES_DIR "/"} + filename};
+	std::ifstream file{std::string{SEQ_EDITOR_RESOURCES_DIR "/"} + filename};
 
 	if (file.fail()) {
 		return std::nullopt;

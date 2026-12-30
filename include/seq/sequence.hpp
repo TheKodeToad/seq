@@ -7,12 +7,12 @@
 
 #include <tl/expected.hpp>
 
-#include "src/core/key.hpp"
-#include "src/core/sound.hpp"
+#include "key.hpp"
+#include "sound.hpp"
 
 namespace seq {
 enum class SequenceReadError {
-	io,
+	io = 1,
 	missing_magic,
 	missing_version,
 	unsupported_version,
@@ -22,12 +22,11 @@ enum class SequenceReadError {
 	invalid_channel_data,
 	invalid_event_type,
 	invalid_event_data,
-	// FIXME: only used in editor Project, maybe there's a better way of handling this...
 	events_exceed_length,
 	end_of_events,
 };
 
-std::string_view sequence_read_error_string(SequenceReadError err);
+const char *sequence_read_error_string(SequenceReadError err);
 
 enum class SequenceWriteError {
 	io,
@@ -38,7 +37,7 @@ enum class SequenceWriteError {
 	envelope_value_out_of_range,
 };
 
-std::string_view sequence_write_error_string(SequenceWriteError err);
+const char *sequence_write_error_string(SequenceWriteError err);
 
 enum class ChannelColor : std::uint8_t {
 	red,
@@ -62,20 +61,6 @@ static const std::array all_channel_colors{
 	ChannelColor::pink,
 	ChannelColor::brown,
 	ChannelColor::gray,
-};
-
-struct SequenceHeader {
-	std::uint16_t version_major;
-
-	std::uint16_t tempo;
-	std::uint32_t length;
-	std::uint16_t tuning;
-
-	struct Channel {
-		Voice voice;
-		ChannelColor color{};
-	};
-	std::vector<Channel> channels;
 };
 
 struct SequenceNote {
@@ -118,6 +103,20 @@ struct SequenceEvent {
 	}
 };
 
+struct SequenceHeader {
+	std::uint16_t version_major;
+
+	std::uint16_t tempo;
+	std::uint32_t length;
+	std::uint16_t tuning;
+
+	struct Channel {
+		Voice voice;
+		ChannelColor color{};
+	};
+	std::vector<Channel> channels;
+};
+
 // read_sequence_header reads and parses the header of a sequence file.
 // Nothing should be read from the file before calling this.
 // After the header is read, sequence events can be read with read_sequence_event.
@@ -135,4 +134,11 @@ tl::expected<SequenceEvent, SequenceReadError> read_sequence_event(std::ifstream
 bool write_sequence_rest_event(std::ofstream &file, std::uint16_t duration);
 
 bool write_sequence_note_event(std::ofstream &file, std::uint8_t channel_idx, SequenceNote note);
+
+struct Sequence {
+	SequenceHeader header;
+	std::vector<SequenceEvent> events;
+};
+
+tl::expected<Sequence, SequenceReadError> read_sequence(std::ifstream &file);
 } // namespace seq

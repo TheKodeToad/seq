@@ -6,7 +6,7 @@
 #include <SDL3/SDL_pixels.h>
 #include <tl/expected.hpp>
 
-#include "src/core/sequence.hpp"
+#include "seq/sequence.hpp"
 
 namespace seq::editor::ui {
 struct Theme {

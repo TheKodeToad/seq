@@ -4,7 +4,7 @@
 #include <cstdint>
 
 #include "../sdl_util.hpp"
-#include "src/core/key.hpp"
+#include "seq/key.hpp"
 
 struct SDL_Renderer;
 struct SDL_Point;

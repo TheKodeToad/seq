@@ -9,6 +9,10 @@ static bool write_resources_header(std::ostream &out, const char *identifier, st
 	std::vector<std::size_t> resource_sizes;
 	resource_sizes.reserve(resources.size());
 
+	out << "#include <string>\n";
+	out << "#include <string_view>\n";
+	out << "#include <unordered_map>\n";
+
 	for (std::size_t i = 0; i < resources.size(); ++i) {
 		const char *resource_name = resources[i];
 		std::ifstream resource{resource_name, std::ios::binary};
@@ -17,6 +21,7 @@ static bool write_resources_header(std::ostream &out, const char *identifier, st
 			return false;
 		}
 
+		// NOTE: using C-style arrays as MSVC can't handle std::array if it's too big
 		out << "static const char " << identifier << "_data_" << i << "[] = {";
 
 		std::array<char, 8192> buf{};
@@ -39,7 +44,9 @@ static bool write_resources_header(std::ostream &out, const char *identifier, st
 		}
 	}
 
-	out << "static const std::unordered_map<std::string, std::string_view> " << identifier << "{\n";
+	// NOTE: explicit extern is needed
+	// apparently const is implicitly static (did not know this before today, 29/12/26)
+	out << "extern const std::unordered_map<std::string, std::string_view> " << identifier << "{\n";
 	for (std::size_t i = 0; i < resources.size(); ++i) {
 		out << "{\"" << resources[i] << "\", {" << identifier << "_data_" << i << "," << resource_sizes[i] << "}},\n";
 	}

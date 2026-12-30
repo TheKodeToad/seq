@@ -8,9 +8,9 @@
 
 #include <tl/expected.hpp>
 
-#include "src/core/key.hpp"
-#include "src/core/sequence.hpp"
-#include "src/core/sound.hpp"
+#include "seq/key.hpp"
+#include "seq/sequence.hpp"
+#include "seq/sound.hpp"
 
 struct SDL_Point;
 struct SDL_Rect;

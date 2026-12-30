@@ -99,7 +99,7 @@ bool TabStrip::show_tab(Context *ctx, ID close_button_id, Tab *tab, SDL_Rect bou
 			playing_icon_size,
 		};
 
-		static Program::TextureRef icon_tab_playing{"editor/icon_tab_playing.png"};
+		static Program::TextureRef icon_tab_playing{"icon_tab_playing.png"};
 		ctx->draw(DrawTexture{
 			.texture = icon_tab_playing.get(ctx->prg),
 			.dst_rect = playing_icon_bounds,
@@ -137,8 +137,8 @@ bool TabStrip::show_tab(Context *ctx, ID close_button_id, Tab *tab, SDL_Rect bou
 	}
 
 	bool show_unsaved = tab->project().has_unsaved_changes() && ctx->state->hovered != close_button_id;
-	static Program::TextureRef icon_tab_close_unsaved{"editor/icon_tab_close_unsaved.png"};
-	static Program::TextureRef icon_tab_close{"editor/icon_tab_close.png"};
+	static Program::TextureRef icon_tab_close_unsaved{"icon_tab_close_unsaved.png"};
+	static Program::TextureRef icon_tab_close{"icon_tab_close.png"};
 	SDL_Texture *close_icon = show_unsaved ? icon_tab_close_unsaved.get(ctx->prg) : icon_tab_close.get(ctx->prg);
 	ctx->draw(DrawTexture{
 		.texture = close_icon,
@@ -173,8 +173,8 @@ bool TabStrip::show_tab(Context *ctx, ID close_button_id, Tab *tab, SDL_Rect bou
 			bounds.h,
 		};
 
-		static Program::TextureRef icon_tab_left{"editor/icon_tab_left.png"};
-		static Program::TextureRef icon_tab_right{"editor/icon_tab_right.png"};
+		static Program::TextureRef icon_tab_left{"icon_tab_left.png"};
+		static Program::TextureRef icon_tab_right{"icon_tab_right.png"};
 
 		ctx->draw(DrawTexture{
 			.texture = icon_tab_left.get(ctx->prg),

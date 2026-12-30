@@ -4,7 +4,7 @@
 
 #include <SDL3/SDL_rect.h>
 
-#include "src/core/sound.hpp"
+#include "seq/sound.hpp"
 
 namespace seq::editor::ui {
 struct Context;

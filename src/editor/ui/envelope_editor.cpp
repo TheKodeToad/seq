@@ -5,7 +5,7 @@
 
 #include "../editor.hpp"
 #include "envelope_editor.hpp"
-#include "src/core/sound.hpp"
+#include "seq/sound.hpp"
 #include "src/misc/misc.hpp"
 #include "theme.hpp"
 #include "ui.hpp"
@@ -88,7 +88,7 @@ std::optional<Envelope> EnvelopeEditor::show(Context *ctx, SDL_Rect bounds, cons
 			loop_point = std::size_t(new_loop_point);
 		}
 
-		static Program::TextureRef icon_envelope_restart_point{"editor/icon_envelope_restart_point.png"};
+		static Program::TextureRef icon_envelope_restart_point{"icon_envelope_restart_point.png"};
 		ctx->draw(DrawTexture{
 			.texture = icon_envelope_restart_point.get(ctx->prg),
 			.src_rect = {},
@@ -230,7 +230,7 @@ std::optional<std::vector<int>> EnvelopeEditor::show_values(Context *ctx, SDL_Re
 		graph_bounds.h,
 	};
 
-	static Program::TextureRef icon_resize_horizontal{"editor/icon_resize_horizontal.png"};
+	static Program::TextureRef icon_resize_horizontal{"icon_resize_horizontal.png"};
 	ctx->draw(DrawTexture{
 		.texture = icon_resize_horizontal.get(ctx->prg),
 		.src_rect = {},

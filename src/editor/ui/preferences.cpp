@@ -28,7 +28,7 @@ static void theme_buttons(Context *ctx, int x, int y) {
 		});
 	}
 
-	static Program::TextureRef icon_theme_dark{"editor/icon_theme_dark.png"};
+	static Program::TextureRef icon_theme_dark{"icon_theme_dark.png"};
 	ctx->draw(DrawTexture{
 		.texture = icon_theme_dark.get(ctx->prg),
 		.dst_rect = dark_mode_bounds,
@@ -63,7 +63,7 @@ static void theme_buttons(Context *ctx, int x, int y) {
 		});
 	}
 
-	static Program::TextureRef icon_theme_light{"editor/icon_theme_light.png"};
+	static Program::TextureRef icon_theme_light{"icon_theme_light.png"};
 	ctx->draw(DrawTexture{
 		.texture = icon_theme_light.get(ctx->prg),
 		.dst_rect = light_mode_bounds,
@@ -98,7 +98,7 @@ static void theme_buttons(Context *ctx, int x, int y) {
 		});
 	}
 
-	static Program::TextureRef icon_theme_follow_device{"editor/icon_theme_follow_device.png"};
+	static Program::TextureRef icon_theme_follow_device{"icon_theme_follow_device.png"};
 	ctx->draw(DrawTexture{
 		.texture = icon_theme_follow_device.get(ctx->prg),
 		.dst_rect = device_mode_bounds,

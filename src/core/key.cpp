@@ -2,13 +2,11 @@
 #include <cassert>
 #include <cstddef>
 
-#include <fmt/format.h>
-
-#include "key.hpp"
+#include "seq/key.hpp"
 
 namespace seq {
 std::string Key::display_name() const {
-	return fmt::format("{}{}", note_name, octave);
+	return std::string{note_name} + std::to_string(octave);
 }
 
 template <int N>

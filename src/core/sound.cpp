@@ -5,7 +5,7 @@
 #include <limits>
 #include <numbers>
 
-#include "sound.hpp"
+#include "seq/sound.hpp"
 #include "src/misc/misc.hpp"
 
 namespace seq {
@@ -198,21 +198,19 @@ bool ChannelState::key_playing(KeyIndex key) const {
 	return false;
 }
 
-
 void ChannelState::remove_expired() {
-	for (std::size_t i = _key_state_count; i-- > 0; ) {
+	for (std::size_t i = _key_state_count; i-- > 0;) {
 		auto &state = _key_states[i];
 
 		if (state.duration < 0) {
 			continue;
 		}
 
-
 		int pressed_time = _sample_counter - state.pressed_at;
 		if (pressed_time < state.duration) {
 			continue;
 		}
-		
+
 		remove_key(i);
 	}
 }

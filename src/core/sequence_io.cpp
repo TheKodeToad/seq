@@ -5,8 +5,8 @@
 #include <fstream>
 #include <tl/expected.hpp>
 
-#include "sequence.hpp"
-#include "sound.hpp"
+#include "seq/sequence.hpp"
+#include "seq/sound.hpp"
 #include "src/misc/io.hpp"
 
 using namespace std::literals;
@@ -17,58 +17,58 @@ constexpr auto sequence_header_magic = "seq\0"sv;
 constexpr std::uint16_t sequence_current_version_major = 0;
 constexpr std::uint16_t sequence_current_version_minor = 6;
 
-std::string_view sequence_read_error_string(SequenceReadError err) {
+const char *sequence_read_error_string(SequenceReadError err) {
 	using enum SequenceReadError;
 
 	switch (err) {
 	case io:
-		return "I/O error"sv;
+		return "I/O error";
 	case missing_magic:
-		return "wrong file type"sv;
+		return "wrong file type";
 	case unsupported_version:
-		return "unsupported file version"sv;
+		return "unsupported file version";
 	case missing_version:
-		return "missing_version"sv;
+		return "missing_version";
 	case invalid_header:
-		return "invalid_header"sv;
+		return "invalid_header";
 	case missing_channels:
-		return "missing_channels"sv;
+		return "missing_channels";
 	case invalid_voice_type:
-		return "invalid_voice_type"sv;
+		return "invalid_voice_type";
 	case invalid_channel_data:
-		return "invalid_channel_data"sv;
+		return "invalid_channel_data";
 	case invalid_event_type:
-		return "invalid_event_type"sv;
+		return "invalid_event_type";
 	case invalid_event_data:
-		return "invalid_event_data"sv;
+		return "invalid_event_data";
 	case events_exceed_length:
-		return "events_exceed_length"sv;
+		return "events_exceed_length";
 	case end_of_events:
-		return "end_of_events"sv;
+		return "end_of_events";
 	}
 
-	assert(false && "invalid SequenceReadError encountered");
+	return "N/A";
 }
 
-std::string_view sequence_write_error_string(SequenceWriteError err) {
+const char *sequence_write_error_string(SequenceWriteError err) {
 	using enum SequenceWriteError;
 
 	switch (err) {
 	case io:
-		return "I/O error"sv;
+		return "I/O error";
 	case invalid_length:
-		return "invalid_length"sv;
+		return "invalid_length";
 	case too_few_channels:
-		return "too_few_channels"sv;
+		return "too_few_channels";
 	case too_many_channels:
-		return "too_many_channels"sv;
+		return "too_many_channels";
 	case envelope_too_large:
-		return "envelope_too_large"sv;
+		return "envelope_too_large";
 	case envelope_value_out_of_range:
-		return "envelope_value_out_of_range"sv;
+		return "envelope_value_out_of_range";
 	}
 
-	assert(false && "invalid SequenceWriteError encountered");
+	return "N/A";
 }
 
 template <typename TValue>
@@ -487,5 +487,40 @@ bool write_sequence_note_event(std::ofstream &file, std::uint8_t channel_idx, Se
 		&& misc::write_little_endian(file, channel_idx)
 		&& misc::write_little_endian(file, note.key)
 		&& misc::write_little_endian(file, note.duration);
+}
+
+tl::expected<Sequence, SequenceReadError> read_sequence(std::ifstream &file) {
+	auto header_result = read_sequence_header(file);
+	if (!header_result.has_value()) {
+		return tl::unexpected(header_result.error());
+	}
+	auto header = header_result.value();
+
+	std::vector<SequenceEvent> events;
+	events.reserve(header.length);
+
+	std::size_t col = 0;
+	while (true) {
+		auto event = read_sequence_event(file, header.version_major);
+		if (!event.has_value()) {
+			if (event.error() == SequenceReadError::end_of_events) {
+				break;
+			} else {
+				return tl::unexpected(event.error());
+			}
+		}
+
+		if (event.value().type() == SequenceEvent::rest) {
+			col += event.value().get<SequenceEvent::rest>();
+			if (col >= header.length) {
+				return tl::unexpected(SequenceReadError::events_exceed_length);
+			}
+		}
+
+		events.emplace_back(std::move(event.value()));
+	}
+
+
+	return Sequence{std::move(header), std::move(events)};
 }
 } // namespace seq

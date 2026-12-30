@@ -3,7 +3,7 @@
 #include <fstream>
 #include <vector>
 
-#include "src/core/sound.hpp"
+#include "seq/sound.hpp"
 
 namespace seq::editor {
 class Project;
